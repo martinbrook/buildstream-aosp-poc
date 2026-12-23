@@ -1,21 +1,16 @@
-# Hello World element - demonstrates BuildStream build
-# Uses manual element to compile C++ source with explicit commands
+# The smallest Android 17 binary
 
-kind: manual
+kind: aosp_cc
 
-depends:
-- base-sdk.bst
+build-depends:
+- base/aosp-sdk.bst
 
 sources:
 - kind: local
   path: sources/hello
 
-config:
-  build-commands:
-  - g++ -Wall -O2 -o hello hello.cpp
-
-  install-commands:
-  - install -D hello "%{install-root}%{bindir}/hello"
-
 variables:
-  bindir: /usr/bin
+  module-name: hello
+  build-type: binary
+  srcs: hello.cpp
+  external: "false"

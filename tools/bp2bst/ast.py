@@ -4,7 +4,7 @@ Mirrors the Go AST in build/blueprint/parser/ast.go, simplified for Python.
 """
 
 from dataclasses import dataclass, field
-from typing import Union
+from typing import Optional, Union
 
 
 # --- Expression nodes ---
@@ -75,20 +75,48 @@ class OperatorExpr:
 
 
 @dataclass
+class UnsetExpr:
+    """The "unset" keyword: a select branch that leaves the property alone."""
+
+    def __repr__(self):
+        return "UnsetExpr()"
+
+
+@dataclass
+class SelectCondition:
+    """A condition such as release_flag("RELEASE_FOO") or arch()."""
+    name: str
+    args: list = field(default_factory=list)  # list of strings
+
+    def __repr__(self):
+        return f"{self.name}({', '.join(map(repr, self.args))})"
+
+
+@dataclass
+class SelectPattern:
+    """What a condition is compared with in one branch of a select."""
+    kind: str  # "value", "any" or "default"
+    value: Union[str, bool, int, None] = None  # for "value"
+    binding: Optional[str] = None  # for "any @ name"
+
+
+@dataclass
 class SelectExpr:
-    """select(condition_func("arg1", "arg2"), { ... }) expression."""
-    func_name: str
-    func_args: list  # list of strings
+    """select(condition, { pattern: value, ... }) expression.
+
+    With several conditions, each case has as many patterns.
+    """
+    conditions: list  # list of SelectCondition
     cases: list = field(default_factory=list)  # list of (patterns, value) tuples
 
     def __repr__(self):
-        return f"SelectExpr({self.func_name}({self.func_args}), {len(self.cases)} cases)"
+        return f"SelectExpr({self.conditions}, {len(self.cases)} cases)"
 
 
 # Union type for all expressions
 Expression = Union[
     StringExpr, BoolExpr, IntExpr, ListExpr, MapExpr,
-    VariableRef, OperatorExpr, SelectExpr,
+    VariableRef, OperatorExpr, SelectExpr, UnsetExpr,
 ]
 
 
