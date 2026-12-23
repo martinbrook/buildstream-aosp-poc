@@ -1,11 +1,9 @@
 """AOSP C/C++ build element plugin for BuildStream.
 
-Handles cc_library_static, cc_library_shared, and cc_binary module types
-using AOSP's prebuilt Clang toolchain. Supports srcs, cflags, include_dirs,
-shared_libs, static_libs, and export_include_dirs as YAML configuration keys.
-
-The heavy lifting is done by command templates in aosp_cc.yaml; this class
-extends BuildElement with minimal overrides.
+Builds what Soong calls cc_library, cc_library_static, cc_library_shared,
+cc_library_headers and cc_binary for an Android device, with the compiler
+flags that Soong uses. The variables to set and the command templates are in
+aosp_cc.yaml.
 """
 
 from buildstream import BuildElement

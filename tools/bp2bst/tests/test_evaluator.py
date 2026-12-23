@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from bp2bst.parser import parse_string
-from bp2bst.evaluator import Evaluator, extract_string, extract_string_list
+from bp2bst.evaluator import BuildConfig, EvalError, Evaluator, extract_string_list
 from bp2bst.defaults import DefaultsResolver
 from bp2bst import ast
 
@@ -153,43 +153,59 @@ class TestDefaultsResolver(unittest.TestCase):
         self.assertIsNotNone(x86, "x86 arch should be present from module")
 
 
-class TestDefaultsResolverRealFiles(unittest.TestCase):
-    """Tests against real Android.bp files."""
-
-    AOSP_ROOT = "/home/vgrade/AAOS-RE/aosp"
-
-    def _skip_if_no_aosp(self):
-        if not os.path.isdir(self.AOSP_ROOT):
-            self.skipTest("AOSP tree not available")
-
-    def test_zlib_defaults_resolution(self):
-        """Test that zlib's cc_defaults chain resolves correctly."""
-        self._skip_if_no_aosp()
-        from bp2bst.parser import parse_file
-
-        f = parse_file(os.path.join(self.AOSP_ROOT, "external/zlib/Android.bp"))
-        ev = Evaluator()
-        ev.add_file_variables(f)
-        modules = [ev.evaluate_module(m) for m in f.modules]
-
+    def test_precedence(self):
+        """See applyDefaults() in build/soong/android/defaults.go."""
+        f = parse_string('''
+            cc_defaults { name: "a", stl: "a", cflags: ["-Da"], c_std: "a" }
+            cc_defaults { name: "b", stl: "b", cflags: ["-Db"], cpp_std: "b" }
+            cc_library { name: "lib", defaults: ["a", "b"], cflags: ["-Dlib"], c_std: "lib" }
+        ''')
         dr = DefaultsResolver()
-        dr.register_defaults(modules)
+        dr.register_defaults(f.modules)
+        resolved = dr.resolve(f.modules[2])
 
-        # Find libz_static
-        libz_static = None
-        for m in modules:
-            if m.name == "libz_static":
-                libz_static = dr.resolve(m)
-                break
-        self.assertIsNotNone(libz_static)
-        self.assertEqual(libz_static.name, "libz_static")
+        self.assertEqual(extract_string_list(resolved.get("cflags")), ["-Db", "-Da", "-Dlib"])
+        self.assertEqual(resolved.get("stl").value, "a")
+        self.assertEqual(resolved.get("c_std").value, "lib")
+        self.assertEqual(resolved.get("cpp_std").value, "b")
 
-        srcs = extract_string_list(libz_static.get("srcs"))
-        self.assertIn("adler32.c", srcs)
-        self.assertIn("deflate.c", srcs)
+    def test_unknown_defaults(self):
+        f = parse_string('cc_library { name: "lib", defaults: ["elsewhere"] }')
+        self.assertEqual(DefaultsResolver().resolve_with_unknown(f.modules[0])[1], ["elsewhere"])
 
-        cflags = extract_string_list(libz_static.get("cflags"))
-        self.assertIn("-DHAVE_HIDDEN", cflags)
+
+class TestSelect(unittest.TestCase):
+
+    def _evaluate(self, expression, **config):
+        evaluator = Evaluator(config=BuildConfig(**config))
+        return evaluator.evaluate(parse_string(f"x = {expression}").assignments[0].value)
+
+    def test_release_flag(self):
+        expression = 'select(release_flag("F"), { true: "yes", "x": "text", default: "no" })'
+        for value, expected in ((True, "yes"), ("x", "text"), (False, "no"), ("true", "no")):
+            self.assertEqual(self._evaluate(expression, release_flags={"F": value}).value, expected)
+        self.assertEqual(self._evaluate(expression).value, "no")
+
+    def test_any_needs_a_value(self):
+        expression = 'select(release_flag("F"), { any @ v: "is " + v, default: "undefined" })'
+        self.assertEqual(self._evaluate(expression, release_flags={"F": "x"}).value, "is x")
+        self.assertEqual(self._evaluate(expression).value, "undefined")
+
+    def test_multiple_conditions(self):
+        expression = '''["a"] + select((os(), arch()), {
+            ("android", "arm64"): ["b"],
+            (default, default): unset,
+        })'''
+        self.assertEqual(extract_string_list(self._evaluate(expression, arch="arm64")), ["a", "b"])
+        self.assertEqual(extract_string_list(self._evaluate(expression, arch="x86_64")), ["a"])
+
+    def test_unset_property(self):
+        f = parse_string('cc_library { name: "lib", stl: select(arch(), { default: unset }) }')
+        self.assertIsNone(Evaluator().evaluate_module(f.modules[0]).get("stl"))
+
+    def test_no_match(self):
+        with self.assertRaises(EvalError):
+            self._evaluate('select(arch(), { "riscv64": "a" })')
 
 
 if __name__ == "__main__":

@@ -1,274 +1,148 @@
 # BuildStream AOSP Proof of Concept
 
-Converting the Android 15 (AAOS) build system from Soong to [BuildStream 2.6.0](https://docs.buildstream.build/), with [Buildbarn](https://github.com/buildbarn) for remote execution via REAPI v2.
+Building C and C++ modules of **Android 17** with [BuildStream](https://docs.buildstream.build/) instead of Soong.
 
-## What This PoC Demonstrates
+The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`), for x86_64 and arm64. The previous version of this proof of concept targeted Android 15.
 
-1. **AOSP Clang toolchain** running inside BuildStream's bubblewrap sandbox
-2. **Android.bp to .bst converter** (`bp2bst`) — recursive descent parser achieving 99.8% parse success on 1000 AOSP files
-3. **Real AOSP module builds** — bzip2, expat, zlib, libpng, libffi, lz4, pcre converted and building with AOSP Clang r522817
-4. **Buildbarn compatibility** — BuildStream's `SandboxBuildBoxRun` constructs standard REAPI v2 `Action` protobufs, directly compatible with Buildbarn for remote execution
-5. **Custom BuildStream plugins** — `aosp_cc` element plugin and `local_external` source plugin
+## What it demonstrates
 
-## Architecture
+1. **Android's own toolchain in the BuildStream sandbox**: clang-r596125 (Clang 22), linking against bionic. Nothing in the sandbox comes from the host or from another distribution.
+2. **Pinned sources**: everything is fetched from [android.googlesource.com](https://android.googlesource.com/) at fixed commits. A `repo` checkout is not needed, but [can be used](#using-a-local-aosp-tree).
+3. **`bp2bst`, an Android.bp to BuildStream converter**: 16 modules of 9 AOSP projects (bzip2, expat, fmtlib, libffi, libpng, lz4, pcre, zlib and zstd) are generated, and build without manual changes.
+4. **Soong's compiler flags**: they are extracted from `build/soong` at the same tag.
+5. **Device binaries**: they use `/system/bin/linker64`, are laid out as on a device, and are aligned for 16 KB pages.
 
-### AOSP Toolchain in Sandbox
+### What was run
 
-```
-BuildStream sandbox (bubblewrap)
-├── /bin/sh                          ← Alpine base-sdk (busybox)
-├── /lib/x86_64-linux-gnu/           ← Host glibc (for clang-18)
-│   ├── ld-linux-x86-64.so.2
-│   ├── libc.so.6, libm.so.6, ...
-├── /aosp/prebuilts/
-│   ├── clang/host/linux-x86/clang-r522817/  ← AOSP Clang
-│   ├── build-tools/
-│   │   ├── linux-x86/bin/           ← make, ninja, bison, flex
-│   │   └── sysroots/x86_64-unknown-linux-musl/  ← musl sysroot
-│   └── jdk/jdk17/linux-x86/        ← JDK 17 (future)
-└── /buildstream-install/            ← Build output
-```
+| | x86_64 | arm64 (on an x86_64 machine) |
+|---|---|---|
+| `bst build all.bst` | builds | builds |
+| C library used to run the tests | Android 17's, in its workstation build | API level 34, under QEMU |
+| `hello`, `smoke` (calls 9 of the converted libraries) | pass | pass |
+| `api37` (calls `sched_getattr()`, new in API level 37) | passes | fails to link, as expected with that C library |
 
-Key discovery: AOSP's `clang` binary is a Go wrapper that shells out to `clang.real` → `clang-18`. The Go wrapper fails in the sandbox, so we call `clang-18` directly with `--driver-mode=g++` for C++.
+**None of this has been run on an Android 17 device or emulator.** See [Running the results](#running-the-results).
 
-### Remote Execution with Buildbarn
+## Quick start
 
-```
-BuildStream (bst build)
-  → buildbox-casd        → [gRPC REAPI v2] → Buildbarn (:8980)
-  → buildbox-run-bubblewrap                    ├── bb-storage (CAS + AC)
-                                               ├── bb-scheduler
-                                               └── bb-worker / bb-runner
-```
-
-BuildStream's sandbox internally constructs standard REAPI v2 `Action` protobufs — the same protocol Buildbarn implements. The only protocol mismatch is for *artifact caching* (BuildStream uses Remote Asset API), not remote execution.
-
-### Element Dependency Graph
-
-```
-base-sdk.bst (Alpine — provides /bin/sh)
-toolchains/host-glibc.bst (glibc for clang-18)
-toolchains/clang-r522817.bst (AOSP Clang)
-toolchains/bionic-sysroot.bst (musl sysroot)
-toolchains/build-tools.bst (make, ninja, etc.)
-    └── base/aosp-sdk.bst (stack combining all above)
-            ├── external/bzip2/libbz.bst (static library)
-            │   └── external/bzip2/bzip2.bst (binary)
-            ├── external/zlib/libz.bst
-            │   └── external/libpng/libpng.bst
-            ├── external/expat/libexpat.bst
-            └── ...
-```
-
-## Project Structure
-
-```
-buildstream-poc/
-├── project.conf                    # BuildStream config, plugin registration
-├── plugins/
-│   ├── elements/
-│   │   ├── aosp_cc.py              # C/C++ build element plugin
-│   │   └── aosp_cc.yaml            # Command templates (compile/link/install)
-│   └── sources/
-│       └── local_external.py       # Source plugin for absolute paths
-├── elements/
-│   ├── base-sdk.bst                # Alpine Linux sysroot
-│   ├── base/aosp-sdk.bst           # AOSP toolchain stack
-│   ├── toolchains/
-│   │   ├── clang-r522817.bst       # AOSP Clang r522817
-│   │   ├── bionic-sysroot.bst      # musl sysroot
-│   │   ├── build-tools.bst         # make, ninja, bison, flex
-│   │   ├── host-glibc.bst          # Host glibc for clang-18
-│   │   └── jdk17.bst               # JDK 17 (for future Java phases)
-│   ├── external/                   # Converted AOSP modules
-│   │   ├── bzip2/                  # libbz.bst, bzip2.bst
-│   │   ├── expat/                  # libexpat.bst
-│   │   ├── zlib/                   # libz.bst + 4 variants
-│   │   ├── libpng/                 # libpng.bst, libpng_ndk.bst
-│   │   ├── libffi/                 # libffi.bst
-│   │   ├── lz4/                    # liblz4.bst
-│   │   └── pcre/                   # libpcre2.bst
-│   ├── hello.bst                   # Simple C++ test (Alpine GCC)
-│   ├── libgreet.bst                # Shared library example
-│   └── greet-app.bst               # App linking to libgreet
-├── tools/bp2bst/                   # Android.bp → .bst converter
-│   ├── parser.py                   # Recursive descent Blueprint parser
-│   ├── ast.py                      # AST node types
-│   ├── evaluator.py                # Variable resolution
-│   ├── defaults.py                 # cc_defaults inheritance
-│   ├── converter.py                # AST → .bst YAML generation
-│   ├── module_types.py             # Per-type handler registry
-│   ├── cli.py                      # CLI interface
-│   └── tests/                      # 28 tests (parser, evaluator, converter)
-└── sources/                        # Local source trees
-    ├── hello/, libgreet/, greet-app/
-    ├── sysroot/                    # Alpine rootfs (gitignored, 224MB)
-    └── host-glibc/                 # glibc libs (gitignored)
-```
-
-## Quick Start
-
-### Prerequisites
-
-- Python 3.11+
-- BuildStream 2.6.0 (`pip install buildstream`)
-- AOSP source tree at `/home/vgrade/AAOS-RE/aosp` (for toolchain elements)
-- bubblewrap (`apt install bubblewrap`)
-
-### Setup
+This needs an x86_64 Linux machine with Python 3.10 or later, git and bubblewrap (`apt install bubblewrap`). It was tested with BuildStream 2.8.2.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install buildstream buildstream-plugins pyyaml pytest
+pip install BuildStream==2.8.2 pyyaml pytest
+
+bst build all.bst                               # x86_64
+bst --option target_arch arm64 build all.bst    # arm64
+
+# Everything that belongs on a device, as /system/bin and /system/lib64
+bst artifact checkout --deps none --directory out system.bst
+
+tools/run-on-bionic.sh hello
+tools/run-on-bionic.sh smoke
 ```
 
-### Building AOSP Modules
+`./run-poc.sh` is a shortcut that also sets up the virtual environment.
+
+## Running the results
+
+On a device or emulator, push `system.bst`'s binaries and libraries to `/data/local/tmp` and set `LD_LIBRARY_PATH`. This is the obvious next test and has not been done.
+
+`tools/run-on-bionic.sh [x86_64|arm64] COMMAND` runs them without a device, using a bionic from Android's prebuilts:
+
+- **x86_64** uses the workstation build (`linux_bionic`) from the Android 17 runtime SDK. Its memory allocator recurses endlessly when started this way, so `runtime/malloc-shim.bst` replaces `malloc()`. The shim is only for this script and is not in `system.bst`.
+- **arm64** uses the runtime APEX that is checked in at the Android 17 tag. That file is old: its symbols stop at API level 34. This also needs `unzip`, `debugfs` (e2fsprogs) and, on an x86_64 machine, `qemu-aarch64-static`.
+
+## How it fits together
+
+```
+toolchains/clang.bst         prebuilts/clang/host/linux-x86 (only what C and C++ need)
+toolchains/bionic.bst        prebuilts/runtime: headers, crt objects and stub libraries
+toolchains/build-tools.bst   prebuilts/build-tools: shell and utilities
+toolchains/host-glibc.bst    the C library that the prebuilt tools themselves run on
+    └── base/aosp-sdk.bst    all of the above
+            ├── external/**  generated from Android.bp
+            ├── hello.bst, libgreet.bst, greet-app.bst
+            └── tests/smoke.bst, tests/api37.bst
+                    └── system.bst   the files for a device
+```
+
+| Path | Contents |
+|---|---|
+| `aosp-modules.yaml` | The Android tag, release configuration and projects to convert |
+| `elements/external/`, `include/` | Generated by `bp2bst`, do not edit |
+| `plugins/elements/aosp_cc.*` | Builds a C or C++ module (static, shared, both, binary or headers) |
+| `plugins/sources/aosp_git.py` | Fetches selected files of a git project at a pinned commit |
+| `tools/bp2bst/` | The converter and its tests |
+
+The `aosp_git` source exists because AOSP's prebuilts repositories are too large to mirror. It downloads only the files that an element names. It replaces `local_external`, which used absolute paths on one machine and did not notice changed files.
+
+## The converter
 
 ```bash
-source .venv/bin/activate
-
-# Build bzip2 static library with AOSP Clang
-bst build external/bzip2/libbz.bst
-
-# Build bzip2 binary (depends on libbz)
-bst build external/bzip2/bzip2.bst
-
-# Checkout and verify
-bst artifact checkout external/bzip2/bzip2.bst --directory /tmp/bzip2-output
-file /tmp/bzip2-output/usr/bin/bzip2
-# Output: ELF 64-bit LSB executable, x86-64, statically linked
+python3 -m tools.bp2bst.cli regenerate             # update elements/external and include
+python3 -m tools.bp2bst.cli info path/Android.bp   # summary of the modules
+python3 -m tools.bp2bst.cli parse path/Android.bp  # the syntax tree
+pytest tools
 ```
 
-### Using the bp2bst Converter
+It handles `cc_library*`, `cc_binary` and `cc_defaults`, including properties per architecture and target. `select()` is resolved with the flags of the release configuration. Dependencies between converted projects are found by module name.
+
+The parser reads all of the 3,438 Android.bp files that it was tried on, from 19 Android 17 repositories. That is parsing only: far fewer could be converted and built.
+
+To add a project, add it to `aosp-modules.yaml` and run `regenerate`, which reports what it skips or ignores.
+
+### Known limits
+
+- Only C and C++ device modules for 64-bit. Rust, Java, AIDL, generated sources, tests, fuzzers and host tools are skipped.
+- Android 17 uses a Rust implementation of `libbz`. This builds the C one, which AOSP keeps as `libbz_cc`.
+- `sanitize` (libexpat) and `afdo` profiles (libz) are ignored, so these two are not built exactly as Android does.
+- The output has not been compared to that of Soong.
+
+## Moving to another tag
+
+1. Set `tag` and `release-config` in `aosp-modules.yaml`, and run `regenerate`.
+2. Replace the tag after `track:` in `elements/toolchains/` and `elements/runtime/`, and run `bst source track` on these elements.
+3. If `clang-version` in `include/android-release.yml` changed, update `clang-major` in `project.conf` and the paths in the toolchain and runtime elements that name the version.
+4. Run `bst build all.bst` for both architectures, and the tests above.
+
+## Using a local AOSP tree
+
+BuildStream can fetch from a local `repo` checkout instead of the network. The projects have to be found below a directory called `platform`:
 
 ```bash
-source .venv/bin/activate
-
-# Convert an Android.bp file to BuildStream elements
-python3 -m tools.bp2bst.cli convert \
-    /path/to/aosp/external/bzip2/Android.bp \
-    --prefix external/bzip2 \
-    --output-dir elements/
-
-# Parse and dump AST (for debugging)
-python3 -m tools.bp2bst.cli parse /path/to/Android.bp
-
-# Show module summary
-python3 -m tools.bp2bst.cli info /path/to/Android.bp
+mkdir -p ~/aosp-mirror
+ln -s /path/to/aosp ~/aosp-mirror/platform
 ```
 
-### Running Tests
-
-```bash
-source .venv/bin/activate
-pytest tools/bp2bst/tests/ -v
-# 28 tests covering parser, evaluator, defaults resolution, and end-to-end conversion
-```
-
-### Building Alpine Examples
-
-```bash
-./run-poc.sh build          # Build hello.bst with Alpine GCC
-./run-poc.sh run            # Build, checkout, run in container
-
-# Multi-element dependency chain
-bst build greet-app.bst
-bst artifact checkout greet-app.bst --directory /tmp/greet-output
-docker run --rm -v /tmp/greet-output:/app alpine:3.19 \
-    sh -c "export LD_LIBRARY_PATH=/app/usr/lib && /app/usr/bin/greet-app World"
-```
-
-## bp2bst Converter
-
-The `tools/bp2bst/` converter parses Android.bp (Blueprint) files and generates BuildStream `.bst` element definitions.
-
-### Supported Module Types
-
-| Blueprint Type | BuildStream Mapping | Status |
-|---|---|---|
-| `cc_library_static` | `aosp_cc` (build-type: static) | Working |
-| `cc_library_shared` | `aosp_cc` (build-type: shared) | Working |
-| `cc_library` | Generates both static + shared | Working |
-| `cc_binary` | `aosp_cc` (build-type: binary) | Working |
-| `cc_defaults` | Resolved during conversion | Working |
-| `prebuilt_etc` | `import` | Working |
-
-### Parser Capabilities
-
-- Module definitions, variable assignments (`=`, `+=`)
-- String/list concatenation (`+` operator)
-- Nested maps (`arch: { arm: { ... } }`)
-- `select()` expressions
-- `//` and `/* */` comments
-- Booleans, integers, variable references
-- `cc_defaults` chained inheritance (5+ levels)
-
-### Known Limitations
-
-- Cross-module dependency paths need manual fixup (converter generates `external/{lib}.bst` but actual path may be `external/{subdir}/{lib}.bst`)
-- `filegroup(...)` function call syntax not supported (1 failure in 1000 files)
-- Architecture-specific properties (`arch: { x86_64: { ... } }`) parsed but not yet applied during conversion
-
-## Custom Plugins
-
-### `aosp_cc` Element Plugin
-
-Handles C/C++ compilation using AOSP Clang. Configured via variables:
+Then add this to `~/.config/buildstream.conf`:
 
 ```yaml
-kind: aosp_cc
-variables:
-  build-type: static|shared|binary
-  lang: c|c++
-  src-files: "file1.c file2.c"
-  lib-name: libfoo          # for static/shared
-  binary-name: foo           # for binary
-  extra-cflags: "-Wall"
-  extra-ldflags: "-lz"
-  include-flags: "-I."
+projects:
+  buildstream-aosp-poc:
+    mirrors:
+    - name: local
+      aliases:
+        aosp:
+        - file:///home/you/aosp-mirror/
+    default-mirror: local
 ```
 
-### `local_external` Source Plugin
+The pinned commits have to be present in the tree, so it has to be at the same tag. Otherwise BuildStream falls back to the network. This was tested with a clone of `external/zlib` in that layout, not with a complete checkout.
 
-References absolute paths outside the project directory — necessary because BuildStream's built-in `local` source rejects symlinks and paths outside the project root.
+## Remote execution
 
-```yaml
-sources:
-- kind: local_external
-  path: /home/user/aosp/external/bzip2
-```
+Buildbarn and remote execution were **not revisited** for Android 17. The earlier findings, which still need to be tested, were:
 
-## Key Technical Findings
-
-### Buildbarn Integration
-
-- **Remote execution**: BuildStream's `SandboxBuildBoxRun` extends `SandboxREAPI` and constructs standard REAPI v2 `Action` protobufs — directly compatible with Buildbarn
-- **Artifact caching**: Protocol mismatch — BuildStream uses Remote Asset API (`build.bazel.remote.asset.v1.Fetch`), Buildbarn uses REAPI ActionCache. Bridgeable via BuildGrid middleware
-- **Conclusion**: Buildbarn integration for remote execution is viable without middleware; only artifact caching needs bridging
-
-### AOSP Clang in Sandbox
-
-- AOSP's `clang` is a Go wrapper → fails in sandbox → call `clang-18` directly
-- `clang-18` is dynamically linked against glibc → need host glibc in sandbox (`host-glibc.bst`)
-- For static linking with musl sysroot: `--rtlib=compiler-rt -unwindlib=none` (musl has no libgcc)
+- BuildStream's sandbox creates standard REAPI v2 actions, so running builds on Buildbarn looked possible.
+- BuildStream caches artifacts with the Remote Asset API, which Buildbarn did not provide by itself. BuildGrid could bridge that.
 
 ## Roadmap
 
-- [x] Phase 0: Toolchain import — AOSP Clang building C code in sandbox
-- [x] Phase 1: Android.bp parser + basic C/C++ conversion (7 modules)
-- [ ] Phase 2: Cross-compilation + architecture variants (50+ modules)
-- [ ] Phase 3: Buildbox remote execution with Buildbarn
-- [ ] Phase 4: Java/Android plugins (`java_library`, `android_app`)
-- [ ] Phase 5: Rust, AIDL, Protobuf module types
-- [ ] Phase 6: Full system integration (partition images, APEX)
-
-## References
-
-- [BuildStream Documentation](https://docs.buildstream.build/)
-- [BuildStream Remote Execution](https://docs.buildstream.build/master/using_configuring_remote_execution.html)
-- [Buildbarn](https://github.com/buildbarn)
-- [REAPI Proto](https://github.com/bazelbuild/remote-apis/blob/main/build/bazel/remote/execution/v2/remote_execution.proto)
-- [Android Blueprint Format](https://source.android.com/docs/setup/reference/androidbp)
-- [BuildGrid](https://buildgrid.build/) (for artifact cache bridging)
-- [buildbox-common](https://gitlab.com/BuildGrid/buildbox/buildbox-common)
+- [x] Phase 0: AOSP's toolchain in the sandbox
+- [x] Phase 1: Android.bp parser and basic C and C++ conversion
+- [ ] Phase 2: Cross-compilation and architecture variants (x86_64 and arm64 work, with 16 of the 50 or more modules planned)
+- [ ] Phase 3: Remote execution with Buildbarn
+- [ ] Phase 4: Java and Android apps
+- [ ] Phase 5: Rust, AIDL and Protobuf. More important than before, as Android 17 replaces C libraries such as `libbz` with Rust
+- [ ] Phase 6: Partition images and APEX

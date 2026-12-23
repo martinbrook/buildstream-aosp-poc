@@ -6,7 +6,8 @@ Handles:
 - Variable references: srcs: my_var
 - List concatenation: my_var + ["c"]
 - Nested maps: arch: { arm: { cflags: [...] } }
-- select() expressions
+- select() expressions, with multiple conditions and "any @ name" bindings
+- `raw` strings
 - // and /* */ comments
 - += assignments
 """
@@ -51,6 +52,7 @@ TOK_COMMA = "COMMA"      # ,
 TOK_EQUALS = "EQUALS"    # =
 TOK_PLUS = "PLUS"        # +
 TOK_PLUSEQ = "PLUSEQ"     # +=
+TOK_AT = "AT"            # @
 TOK_EOF = "EOF"
 
 # Reserved keywords that look like identifiers
@@ -144,6 +146,15 @@ class Lexer:
                 self._advance()
         raise ParseError("Unterminated string", self.line, self.col)
 
+    def _read_raw_string(self) -> str:
+        """Read a backquoted string, which has no escape sequences."""
+        end = self.text.find("`", self.pos + 1)
+        if end < 0:
+            raise ParseError("Unterminated raw string", self.line, self.col)
+        value = self.text[self.pos + 1 : end]
+        self._advance(end + 1 - self.pos)
+        return value
+
     def _read_ident(self) -> str:
         """Read an identifier: [a-zA-Z_][a-zA-Z0-9_]*."""
         start = self.pos
@@ -174,6 +185,9 @@ class Lexer:
         if c == '"':
             value = self._read_string()
             return Token(TOK_STRING, value, line, col)
+
+        if c == "`":
+            return Token(TOK_STRING, self._read_raw_string(), line, col)
 
         if c.isalpha() or c == "_":
             value = self._read_ident()
@@ -207,6 +221,9 @@ class Lexer:
         if c == ",":
             self._advance()
             return Token(TOK_COMMA, ",", line, col)
+        if c == "@":
+            self._advance()
+            return Token(TOK_AT, "@", line, col)
         if c == "+":
             self._advance()
             if self._peek() == "=":
@@ -370,9 +387,6 @@ class Parser:
             if tok.value == "false":
                 self._advance()
                 return ast.BoolExpr(value=False)
-            if tok.value == "unset":
-                self._advance()
-                return ast.StringExpr(value="__unset__")
             if tok.value == "select":
                 return self._parse_select()
 
@@ -397,61 +411,78 @@ class Parser:
         return ast.ListExpr(values=values)
 
     def _parse_select(self) -> ast.SelectExpr:
-        """Parse select(condition, { case: value, ... })."""
+        """Parse select(condition, { pattern: value, ... }).
+
+        Several conditions are grouped by parentheses, as are their patterns:
+        select((arch(), os()), { ("arm64", default): value, ... })
+        """
         self._expect(TOK_IDENT)  # "select"
         self._expect(TOK_LPAREN)
 
-        # Parse condition: func_name("arg1", "arg2", ...)
-        func_name_tok = self._expect(TOK_IDENT)
-        self._expect(TOK_LPAREN)
-        func_args = []
-        while not self._at(TOK_RPAREN) and not self._at(TOK_EOF):
-            arg_tok = self._expect(TOK_STRING)
-            func_args.append(arg_tok.value)
-            self._match(TOK_COMMA)
-        self._expect(TOK_RPAREN)
-
+        multiple = self._at(TOK_LPAREN)
+        if multiple:
+            conditions = self._parse_group(self._parse_select_condition)
+        else:
+            conditions = [self._parse_select_condition()]
         self._expect(TOK_COMMA)
 
-        # Parse cases: { pattern: value, ... }
         self._expect(TOK_LBRACE)
         cases = []
         while not self._at(TOK_RBRACE) and not self._at(TOK_EOF):
-            # Pattern can be string, "default", or "any" identifier
-            if self._at(TOK_STRING):
-                pattern_tok = self._advance()
-                patterns = [ast.StringExpr(pattern_tok.value)]
-            elif self._at(TOK_IDENT):
-                pattern_tok = self._advance()
-                patterns = [ast.StringExpr(pattern_tok.value)]
-            elif self._at(TOK_LPAREN):
-                # Tuple pattern: ("val1", "val2")
-                self._advance()
-                patterns = []
-                while not self._at(TOK_RPAREN):
-                    p = self._expect(TOK_STRING)
-                    patterns.append(ast.StringExpr(p.value))
-                    self._match(TOK_COMMA)
-                self._expect(TOK_RPAREN)
+            start = self._peek()
+            if multiple:
+                patterns = self._parse_group(self._parse_select_pattern)
             else:
+                patterns = [self._parse_select_pattern()]
+            if len(patterns) != len(conditions):
                 raise ParseError(
-                    f"Expected pattern in select case, got {self._peek().type}",
-                    self._peek().line, self._peek().col,
+                    f"Expected {len(conditions)} select patterns, got {len(patterns)}",
+                    start.line, start.col,
                 )
 
             self._expect(TOK_COLON)
-            value = self._parse_expression()
+            if self._at(TOK_IDENT) and self._peek().value == "unset":
+                self._advance()
+                value = ast.UnsetExpr()
+            else:
+                value = self._parse_expression()
             cases.append((patterns, value))
             self._match(TOK_COMMA)
 
         self._expect(TOK_RBRACE)
+        self._match(TOK_COMMA)
         self._expect(TOK_RPAREN)
 
-        return ast.SelectExpr(
-            func_name=func_name_tok.value,
-            func_args=func_args,
-            cases=cases,
-        )
+        return ast.SelectExpr(conditions=conditions, cases=cases)
+
+    def _parse_group(self, parse_item) -> list:
+        """Parse ( item, item, ... )."""
+        self._expect(TOK_LPAREN)
+        items = []
+        while not self._at(TOK_RPAREN) and not self._at(TOK_EOF):
+            items.append(parse_item())
+            self._match(TOK_COMMA)
+        self._expect(TOK_RPAREN)
+        return items
+
+    def _parse_select_condition(self) -> ast.SelectCondition:
+        name = self._expect(TOK_IDENT).value
+        args = self._parse_group(lambda: self._expect(TOK_STRING).value)
+        return ast.SelectCondition(name=name, args=args)
+
+    def _parse_select_pattern(self) -> ast.SelectPattern:
+        tok = self._advance()
+        if tok.type in (TOK_STRING, TOK_INT):
+            return ast.SelectPattern("value", tok.value)
+        if tok.type == TOK_IDENT:
+            if tok.value in ("true", "false"):
+                return ast.SelectPattern("value", tok.value == "true")
+            if tok.value == "default":
+                return ast.SelectPattern("default")
+            if tok.value == "any":
+                binding = self._expect(TOK_IDENT).value if self._match(TOK_AT) else None
+                return ast.SelectPattern("any", binding=binding)
+        raise ParseError(f"Unexpected select pattern: {tok.value!r}", tok.line, tok.col)
 
 
 def parse_file(filepath: str) -> ast.File:

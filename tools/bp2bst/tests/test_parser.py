@@ -6,7 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from bp2bst.parser import parse_string, parse_file, ParseError
+from bp2bst.parser import ParseError, parse_file, parse_string
 from bp2bst import ast
 
 
@@ -134,41 +134,66 @@ class TestParserModules(unittest.TestCase):
         self.assertIsInstance(cflags, ast.OperatorExpr)
 
 
+class TestParserSelect(unittest.TestCase):
+    """select() as used in Android 17."""
+
+    def _parse(self, expression):
+        return parse_string(f"x = {expression}").assignments[0].value
+
+    def test_single_condition(self):
+        select = self._parse('select(release_flag("RELEASE_FOO"), { true: ["a"], default: unset })')
+        self.assertEqual(select.conditions, [ast.SelectCondition("release_flag", ["RELEASE_FOO"])])
+        patterns, value = select.cases[0]
+        self.assertIs(patterns[0].value, True)
+        self.assertEqual(value, ast.ListExpr([ast.StringExpr("a")]))
+        patterns, value = select.cases[1]
+        self.assertEqual(patterns[0].kind, "default")
+        self.assertEqual(value, ast.UnsetExpr())
+
+    def test_multiple_conditions(self):
+        select = self._parse('''select((arch(), soong_config_variable("ns", "var")), {
+            ("arm64", "default"): 1,
+            (default, any): 2,
+        })''')
+        self.assertEqual([c.name for c in select.conditions], ["arch", "soong_config_variable"])
+        # A quoted "default" is a value like any other
+        self.assertEqual([p.kind for p in select.cases[0][0]], ["value", "value"])
+        self.assertEqual([p.kind for p in select.cases[1][0]], ["default", "any"])
+
+    def test_binding(self):
+        select = self._parse('select(release_flag("F"), { any @ version: "v" + version })')
+        self.assertEqual(select.cases[0][0], [ast.SelectPattern("any", binding="version")])
+
+    def test_wrong_number_of_patterns(self):
+        with self.assertRaises(ParseError):
+            self._parse('select((arch(), os()), { ("arm64"): 1 })')
+
+    def test_raw_string(self):
+        self.assertEqual(self._parse('`a "b" \\n`'), ast.StringExpr('a "b" \\n'))
+
+
 class TestParserRealFiles(unittest.TestCase):
-    """Tests against real Android.bp files (if available)."""
+    """Tests against Android.bp files of Android 17."""
 
-    AOSP_ROOT = "/home/vgrade/AAOS-RE/aosp"
+    DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
-    def _skip_if_no_aosp(self):
-        if not os.path.isdir(self.AOSP_ROOT):
-            self.skipTest("AOSP tree not available")
+    def _names(self, project):
+        f = parse_file(os.path.join(self.DATA, "external", project, "Android.bp"))
+        return {m.name: m.type for m in f.modules if m.name}
 
     def test_bzip2(self):
-        self._skip_if_no_aosp()
-        f = parse_file(os.path.join(self.AOSP_ROOT, "external/bzip2/Android.bp"))
-        module_types = [m.type for m in f.modules]
-        self.assertIn("cc_library_static", module_types)
-        self.assertIn("cc_binary", module_types)
+        modules = self._names("bzip2")
+        self.assertEqual(modules["libbz"], "cc_library_static")
+        self.assertEqual(modules["bzip2_c"], "cc_binary")
 
     def test_zlib(self):
-        self._skip_if_no_aosp()
-        f = parse_file(os.path.join(self.AOSP_ROOT, "external/zlib/Android.bp"))
-        # zlib uses variables and cc_defaults
-        self.assertTrue(len(f.assignments) > 0, "zlib should have variable assignments")
-        module_names = [m.name for m in f.modules if m.name]
-        self.assertIn("libz", module_names)
+        self.assertIn("libz", self._names("zlib"))
 
-    def test_expat(self):
-        self._skip_if_no_aosp()
-        f = parse_file(os.path.join(self.AOSP_ROOT, "external/expat/Android.bp"))
-        module_names = [m.name for m in f.modules if m.name]
-        self.assertIn("libexpat", module_names)
+    def test_libffi(self):
+        self.assertEqual(self._names("libffi")["ffi_header"], "genrule")
 
     def test_libpng(self):
-        self._skip_if_no_aosp()
-        f = parse_file(os.path.join(self.AOSP_ROOT, "external/libpng/Android.bp"))
-        module_names = [m.name for m in f.modules if m.name]
-        self.assertIn("libpng", module_names)
+        self.assertIn("libpng", self._names("libpng"))
 
 
 if __name__ == "__main__":

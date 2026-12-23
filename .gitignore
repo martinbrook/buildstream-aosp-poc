@@ -7,10 +7,8 @@ __pycache__/
 # BuildStream
 .cache/
 
-# Large binary directories - recreate from AOSP tree or Alpine
-sources/sysroot/
-sources/host-glibc/
-sources/test-aosp-clang/
+# Checkout of system.bst, as in README.md
+/out/
 
 # Editor
 *.swp

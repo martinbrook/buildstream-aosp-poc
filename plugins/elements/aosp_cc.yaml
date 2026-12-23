@@ -1,116 +1,272 @@
 # AOSP C/C++ element defaults
-# Provides command templates for building C/C++ code with AOSP Clang
+#
+# The soong-* and arch-* variables come from include/soong-flags.yml, which is
+# generated from Soong's sources, by way of project.conf.
 
 variables:
-  # Toolchain paths (inside sandbox)
-  aosp-clang-bin: /aosp/prebuilts/clang/host/linux-x86/clang-r522817/bin
-  aosp-sysroot: /aosp/prebuilts/build-tools/sysroots/x86_64-unknown-linux-musl
+  # ---- What an element sets -------------------------------------------------
 
-  # Compiler commands — use clang-18 directly to bypass the Go wrapper
-  # (the Go wrapper fails in sandbox because it can't exec clang.real)
-  cc: "%{aosp-clang-bin}/clang-18"
-  cxx: "%{aosp-clang-bin}/clang-18 --driver-mode=g++"
-  ar: "%{aosp-clang-bin}/llvm-ar"
-  strip-tool: "%{aosp-clang-bin}/llvm-strip"
+  # The library or binary to build, such as "libz"
+  module-name: ""
 
-  # Default flags
-  sysroot-flag: "--sysroot=%{aosp-sysroot}"
-  common-cflags: "-fPIC -fno-exceptions %{sysroot-flag}"
-  # musl sysroot has no libgcc/libgcc_eh — use compiler-rt instead
-  common-ldflags: "--rtlib=compiler-rt -unwindlib=none"
-  extra-cflags: ""
-  extra-ldflags: ""
-  include-flags: ""
-  src-files: ""
+  # library: both static and shared, static, shared, binary or headers
+  build-type: library
 
-  # Language: "c" or "c++" — controls which driver is used for linking
-  lang: "c"
+  # Files to compile. Patterns are allowed, including **
+  srcs: ""
+  exclude-srcs: ""
 
-  # Build type: "static", "shared", or "binary"
-  build-type: "static"
+  # Flags for all languages, for C, for C++ and for assembly
+  cflags: ""
+  conlyflags: ""
+  cppflags: ""
+  asflags: ""
+  ldflags: ""
 
-  # Output name
-  lib-name: "lib"
-  binary-name: "a.out"
+  c-std: gnu23
+  cpp-std: gnu++23
 
-  # Install paths
-  install-libdir: "%{install-root}/usr/lib"
-  install-bindir: "%{install-root}/usr/bin"
-  install-includedir: "%{install-root}/usr/include"
+  # The C++ library: libc++, libc++_static or none
+  stl: libc++
 
-  # Object directory
-  objdir: "_objs"
+  # Directories to search for headers, relative to the source directory
+  include-dirs: ""
+
+  # Directories to search for headers by users of the library. They are found
+  # below %{includedir}/%{module-name}
+  export-include-dirs: ""
+
+  # Same, of the libraries that this one uses: "libz/."
+  lib-include-dirs: ""
+
+  # Libraries to link with, such as "libz libpng"
+  shared-libs: ""
+  static-libs: ""
+  whole-static-libs: ""
+
+  # Whether this is third party code, which gets less strict warnings
+  external: "true"
+
+  # ---- Toolchain -----------------------------------------------------------
+
+  # bin/clang is a Go wrapper that cannot run in the sandbox
+  cc: "%{clang-dir}/bin/clang-%{clang-major}"
+  cxx: "%{cc} --driver-mode=g++"
+
+  clang-rt-dir: "%{clang-dir}/lib/clang/%{clang-major}/lib/linux"
+  libcxx-dir: "%{clang-dir}/android_libc++/platform/%{clang-arch}"
+  bionic-include-dir: "%{bionic-sdk-dir}/include/bionic/libc"
+  crt-dir: "%{bionic-sdk-dir}/lib"
+
+  target-flags: "--target=%{clang-arch}-linux-android%{api-level}"
+
+  system-include-flags: >-
+    -nostdlibinc
+    -isystem %{bionic-include-dir}/include
+    -isystem %{bionic-include-dir}/kernel/uapi/asm-%{kernel-arch}
+    -isystem %{bionic-include-dir}/kernel/uapi
+    -isystem %{bionic-include-dir}/kernel/android/scsi
+    -isystem %{bionic-include-dir}/kernel/android/uapi
+
+  libcxx-include-flags: >-
+    -nostdinc++
+    -isystem %{libcxx-dir}/include/c++/v1
+    -isystem %{clang-dir}/include/c++/v1
+
+  global-cflags: >-
+    %{target-flags}
+    %{arch-cflags}
+    -D__BIONIC_NO_PAGE_SIZE_MACRO
+    %{soong-common-cflags}
+    -ftrivial-auto-var-init=zero -g
+    %{soong-device-cflags}
+
+  global-ldflags: >-
+    %{target-flags}
+    -nostdlib
+    %{soong-device-ldflags}
+    -Wl,--no-undefined
+    -Wl,--gc-sections
+    -Wl,--pack-dyn-relocs=android+relr
+    %{arch-ldflags}
+    -Wl,-z,max-page-size=%{max-page-size}
+
+  # Everything is worked out by the shell in the steps below, so there is
+  # nothing for BuildStream to strip
+  strip-binaries: ""
 
 config:
-  configure-commands:
-  - |
-    mkdir -p %{objdir}
-
   build-commands:
   - |
-    # Compile all source files to objects
-    for src in %{src-files}; do
-      obj="%{objdir}/$(basename "${src}" | sed 's/\.[cCS]$/.o/;s/\.cc$/.o/;s/\.cpp$/.o/')"
+    # Compile
+    shopt -s globstar nullglob
+    mkdir -p _objs
+
+    exclude=" $(echo %{exclude-srcs}) "
+    for src in %{srcs}; do
+      case "${exclude}" in *" ${src} "*) continue;; esac
       case "${src}" in
-        *.c|*.S)
-          %{cc} %{common-cflags} %{extra-cflags} %{include-flags} -c "${src}" -o "${obj}"
-          ;;
-        *.cc|*.cpp)
-          %{cxx} %{common-cflags} %{extra-cflags} %{include-flags} -c "${src}" -o "${obj}"
-          ;;
+        *.h|*.hpp|*.inc|*/) ;;
+        *.c|*.cc|*.cpp|*.cxx|*.S) echo "${src}";;
+        *) echo "Do not know how to compile ${src}" >&2; exit 1;;
       esac
+    done > _objs/sources
+
+    includes=""
+    for dir in %{include-dirs} %{export-include-dirs}; do
+      includes="${includes} -I${dir}"
+    done
+    for dir in %{lib-include-dirs}; do
+      includes="${includes} -I%{includedir}/${dir}"
     done
 
-  - |
-    # Select linker driver based on language
-    if [ "%{lang}" = "c++" ]; then
-      LINKER="%{cxx}"
-    else
-      LINKER="%{cc}"
+    external=""
+    no_override_external=""
+    if [ "%{external}" = true ]; then
+      external="%{soong-external-cflags}"
+      no_override_external="%{soong-no-override-external-cflags}"
     fi
 
-    # Link step depends on build-type
-    case "%{build-type}" in
-      static)
-        %{ar} rcs "%{objdir}/%{lib-name}.a" %{objdir}/*.o
+    pic=-fPIC
+    if [ "%{build-type}" = binary ]; then
+      pic=-fPIE
+    fi
+
+    libcxx_includes=""
+    if [ "%{stl}" != none ]; then
+      libcxx_includes="%{libcxx-include-flags}"
+    fi
+
+    # The bash of AOSP's build tools does not import functions, so that xargs
+    # needs a script to call
+    export external no_override_external pic includes libcxx_includes
+    cat > _objs/compile <<'EOF'
+    #!/bin/bash -e
+    obj="_objs/${1//\//_}.o"
+    case "$1" in
+      *.c)
+        %{cc} -c %{global-cflags} ${external} ${pic} -I. ${includes} \
+          -std=%{c-std} %{cflags} %{conlyflags} \
+          %{soong-no-override-cflags} ${no_override_external} \
+          %{system-include-flags} -o "${obj}" "$1"
         ;;
-      shared)
-        ${LINKER} -shared %{sysroot-flag} %{common-ldflags} %{extra-ldflags} \
-          -o "%{objdir}/%{lib-name}.so" %{objdir}/*.o
+      *.S)
+        %{cc} -c %{global-cflags} ${external} ${pic} -I. ${includes} \
+          %{soong-asflags} %{cflags} %{asflags} \
+          %{system-include-flags} -o "${obj}" "$1"
+        ;;
+      *)
+        %{cxx} -c %{global-cflags} ${external} ${pic} -I. ${includes} \
+          %{soong-common-cppflags} %{soong-device-cppflags} \
+          -std=%{cpp-std} %{cflags} -fno-rtti %{cppflags} \
+          %{soong-no-override-cflags} ${no_override_external} \
+          ${libcxx_includes} %{system-include-flags} -o "${obj}" "$1"
+        ;;
+    esac
+    EOF
+    chmod +x _objs/compile
+
+    if [ ! -s _objs/sources ] && [ "%{build-type}" != headers ]; then
+      echo "There is nothing to compile" >&2
+      exit 1
+    fi
+    xargs -r -n 1 -P %{max-jobs} _objs/compile < _objs/sources
+
+  - |
+    # Link
+    case "%{build-type}" in
+      library|static)
+        %{clang-dir}/bin/llvm-ar crsD "_objs/%{module-name}.a" _objs/*.o
+        ;;
+    esac
+
+    libs=""
+    for lib in %{whole-static-libs}; do
+      libs="${libs} -Wl,--whole-archive %{static-libdir}/${lib}.a -Wl,--no-whole-archive"
+    done
+    for lib in %{static-libs}; do
+      libs="${libs} %{static-libdir}/${lib}.a"
+    done
+    case "%{stl}" in
+      libc++)
+        libs="${libs} %{libcxx-dir}/lib/libc++demangle.a %{libcxx-dir}/lib/libc++.so"
+        ;;
+      libc++_static)
+        libs="${libs} %{libcxx-dir}/lib/libc++_static.a %{libcxx-dir}/lib/libc++abi.a"
+        ;;
+      none)
+        ;;
+      *)
+        echo "Unknown C++ library: %{stl}" >&2
+        exit 1
+        ;;
+    esac
+    libs="${libs} %{clang-rt-dir}/%{clang-arch}/libunwind.a"
+    libs="${libs} %{clang-rt-dir}/libclang_rt.builtins-%{clang-arch}-android.a"
+    for lib in %{shared-libs}; do
+      libs="${libs} %{system-libdir}/${lib}.so"
+    done
+    for lib in libc libm libdl; do
+      libs="${libs} %{crt-dir}/${lib}.so"
+    done
+
+    case "%{build-type}" in
+      library|shared)
+        %{cxx} -shared -Wl,-soname,%{module-name}.so \
+          %{crt-dir}/crtbegin_so.o _objs/*.o ${libs} \
+          -o "_objs/%{module-name}.so" %{global-ldflags} %{ldflags} \
+          %{crt-dir}/crtend_so.o %{crt-dir}/crt_pad_segment.o
         ;;
       binary)
-        ${LINKER} %{sysroot-flag} %{common-ldflags} %{extra-ldflags} \
-          -o "%{objdir}/%{binary-name}" %{objdir}/*.o
+        %{cxx} -pie -Bdynamic -Wl,-z,nocopyreloc \
+          -Wl,-dynamic-linker,/system/bin/linker64 \
+          %{crt-dir}/crtbegin_dynamic.o _objs/*.o ${libs} \
+          -o "_objs/%{module-name}" %{global-ldflags} %{ldflags} \
+          %{crt-dir}/crtend_android.o
         ;;
     esac
 
   install-commands:
   - |
+    # Install, with the debug information in files of its own
+    install_elf() {
+      debug="%{install-root}%{debugdir}$2/$1.debug"
+      mkdir -p "%{install-root}$2" "$(dirname "${debug}")"
+      %{clang-dir}/bin/llvm-objcopy --only-keep-debug "_objs/$1" "${debug}"
+      %{clang-dir}/bin/llvm-strip --strip-all -o "%{install-root}$2/$1" "_objs/$1"
+      chmod "$3" "%{install-root}$2/$1"
+      chmod 644 "${debug}"
+    }
+
     case "%{build-type}" in
-      static)
-        install -Dm644 "%{objdir}/%{lib-name}.a" "%{install-libdir}/%{lib-name}.a"
+      library|static)
+        mkdir -p "%{install-root}%{static-libdir}"
+        install -m 644 "_objs/%{module-name}.a" "%{install-root}%{static-libdir}/"
         ;;
-      shared)
-        install -Dm755 "%{objdir}/%{lib-name}.so" "%{install-libdir}/%{lib-name}.so"
+    esac
+    case "%{build-type}" in
+      library|shared)
+        install_elf "%{module-name}.so" "%{system-libdir}" 644
         ;;
       binary)
-        install -Dm755 "%{objdir}/%{binary-name}" "%{install-bindir}/%{binary-name}"
+        install_elf "%{module-name}" "%{system-bindir}" 755
         ;;
     esac
 
-  strip-commands:
   - |
-    case "%{build-type}" in
-      static)
-        ;;
-      shared)
-        %{strip-tool} --strip-unneeded "%{install-libdir}/%{lib-name}.so" 2>/dev/null || true
-        ;;
-      binary)
-        %{strip-tool} --strip-unneeded "%{install-bindir}/%{binary-name}" 2>/dev/null || true
-        ;;
-    esac
+    # Install headers, as they are in the source tree. That is not limited to
+    # the exported directories, since headers there may include others, like
+    # libffi's "../src/x86/ffitarget.h". Consumers search the exported ones.
+    export_dirs="$(echo %{export-include-dirs})"
+    if [ -n "${export_dirs}" ]; then
+      # -H as exported directories may be symbolic links
+      find -H . ${export_dirs} ! -type d \( -name '*.h' -o -name '*.h.*' -o -name '*.hpp' -o -name '*.inc' \) |
+        sort -u | while read -r header; do
+          target="%{install-root}%{includedir}/%{module-name}/${header}"
+          mkdir -p "$(dirname "${target}")"
+          install -m 644 "${header}" "${target}"
+        done
+    fi
 
 environment:
-  PATH: "/aosp/prebuilts/clang/host/linux-x86/clang-r522817/bin:/aosp/prebuilts/build-tools/linux-x86/bin:/usr/bin:/bin"
-  LD_LIBRARY_PATH: "/aosp/prebuilts/clang/host/linux-x86/clang-r522817/lib:/lib/x86_64-linux-gnu:/aosp/prebuilts/build-tools/sysroots/x86_64-unknown-linux-musl/lib"
+  PATH: "%{aosp-root}/prebuilts/build-tools/path/linux-x86"
