@@ -74,6 +74,7 @@ toolchains/host-glibc.bst    the C library that the prebuilt tools themselves ru
 | `plugins/elements/aosp_cc.*` | Builds a C or C++ module (static, shared, both, binary or headers) |
 | `plugins/sources/aosp_git.py` | Fetches selected files of a git project at a pinned commit |
 | `tools/bp2bst/` | The converter and its tests |
+| `tools/compare/` | Compares the results with those of a Soong build |
 
 The `aosp_git` source exists because AOSP's prebuilts repositories are too large to mirror. It downloads only the files that an element names. It replaces `local_external`, which used absolute paths on one machine and did not notice changed files.
 
@@ -98,6 +99,14 @@ To add a project, add it to `aosp-modules.yaml` and run `regenerate`, which repo
 - Android 17 uses a Rust implementation of `libbz`. This builds the C one, which AOSP keeps as `libbz_cc`.
 - `sanitize` (libexpat) and `afdo` profiles (libz) are ignored, so these two are not built exactly as Android does.
 - The output has not been compared to that of Soong.
+
+## Comparing with Soong
+
+```bash
+python3 -m tools.compare.cli ANDROID/out/target/product/NAME out
+```
+
+This compares a checkout of `system.bst` with the product directory of a Soong build. ELF files have to agree in symbols, dependencies, dynamic flags and alignment. Section sizes may differ, and are shown with `--sizes`. It has not been used on a real Soong build yet.
 
 ## Moving to another tag
 

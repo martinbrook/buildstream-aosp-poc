@@ -15,7 +15,8 @@ bst build all.bst                              # everything, for x86_64
 bst --option target_arch arm64 build all.bst   # the same for arm64
 bst build external/zlib/libz.bst               # one module
 tools/run-on-bionic.sh [x86_64|arm64] smoke    # run a command of system.bst without a device
-pytest tools                                   # converter tests, no network needed
+pytest tools                                   # converter and comparison tests, no network needed
+python3 -m tools.compare.cli REFERENCE OURS    # compare with a Soong build
 python3 -m tools.bp2bst.cli regenerate         # update the generated files
 ```
 
