@@ -96,6 +96,15 @@ def _tblgen_option(name: str) -> str:
     return f"-gen-{option}"
 
 
+def one_line(command: str) -> str:
+    """Ninja has no way to write a line break in a command."""
+    if "\n" not in command:
+        return command
+    for old, new in (("\\", "\\\\"), ("%", "%%"), ("\n", "\\n")):
+        command = command.replace(old, new)
+    return f'bash -c "$(printf {shlex.quote(command)})"'
+
+
 def in_sbox(command: str, directory: str, outs: List[str]) -> str:
     """Have the outputs written where Soong's sandbox has them, as generated files quote their own names.
 
@@ -229,7 +238,8 @@ class Generators:
         """The .aidl files in srcs, and those of the libraries. See genAidl() and compilerFlags()."""
         own = properties.group("aidl")
         options = own.strings("flags")
-        includes = self.flags._paths(module, own.strings("local_include_dirs")) + own.strings("include_dirs")
+        includes = self.flags._paths(module, own.strings("local_include_dirs")) + [
+            os.path.normpath(d) for d in own.strings("include_dirs")]
         libraries = [self.resolver.find(n, module) for n in own.strings("libs")]
         if None in libraries:
             raise Unsupported("AIDL libraries that do not exist")
@@ -513,7 +523,7 @@ class Generators:
         recipe = Recipe(include_dirs=[*system, *dirs])
         sources = self.flags.expand(module, variant, properties.strings("srcs"), [])
         for path, out in zip(sources, self.flags.outputs(module, variant)):
-            made = self.flags.out_dir(module, variant, "obj", "unstripped", os.path.splitext(path)[0] + os.path.splitext(out)[1])
+            made = self.flags.out_dir(module, variant, "obj", "unstripped", os.path.splitext(path.removeprefix("out/soong/"))[0] + os.path.splitext(out)[1])
             recipe.steps.append(Step(
                 f"PWD=/proc/self/cwd {clang}/clang --target=bpf -mcpu=v1 -c {' '.join(map(shell_escape, flags))} "
                 f"-MD -MF {made}.d -o {made} {path}", [made], [path]))
@@ -529,7 +539,8 @@ class Generators:
             if any(s.outs == [out] for s in recipe.steps):
                 continue  # a file can be in several groups
             command, ins = expand([path], [out])
-            recipe.steps.append(Step(f"bash -c {shlex.quote(command)}", [out], [path, *ins]))
+            recipe.steps.append(Step(
+                one_line(command) if "\n" in command else f"bash -c {shlex.quote(command)}", [out], [path, *ins]))
         recipe.uses = [*sources, *self.flags.expand(module, variant, properties.strings("data"), [])]
         return recipe
 

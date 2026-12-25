@@ -333,7 +333,8 @@ class CcFlags:
         if module.type in BPF_TYPES:
             extension = ".o" if module.type == "bpf" else ".bpf"
             place = ["obj"] if module.type != "bpf" or properties.bool("btf", True) else ["obj", "unstripped"]
-            names = [os.path.splitext(p)[0] + extension for p in self.expand(module, variant, properties.strings("srcs"), [])]
+            names = [os.path.splitext(p.removeprefix("out/soong/"))[0] + extension
+                     for p in self.expand(module, variant, properties.strings("srcs"), [])]
             return [Source(self.out_dir(module, variant, *place, n), os.path.basename(n)) for n in names]
         if module.type in SOURCE_TYPES:
             return self.rust_sources(module, variant)

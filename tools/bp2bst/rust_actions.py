@@ -336,7 +336,8 @@ class Actions(CcActions):
         rust += self._lints(module, own)
         rust += own.strings("flags")
         rust.append(f"--edition={own.string('edition') or self.rust.edition}")
-        linker += own.strings("ld_flags")
+        # Soong gives these to Ninja as they are
+        linker += [f.replace("$$", "$") for f in own.strings("ld_flags")]
         is_library = kind in ("rlib", "dylib", "cdylib")
         if is_library:
             rust.append(f"-C metadata={module.name}")

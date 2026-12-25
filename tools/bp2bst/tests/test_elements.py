@@ -11,7 +11,7 @@ from tools.bp2bst.cc_flags import CcFlags
 from tools.bp2bst.elements import Elements, response_escape
 from tools.bp2bst.evaluator import BuildConfig
 from tools.bp2bst.generate import Settings
-from tools.bp2bst.generators import Recipe
+from tools.bp2bst.generators import Recipe, one_line
 from tools.bp2bst.git_tree import GitTree
 from tools.bp2bst.other_deps import OtherResolver
 from tools.bp2bst.parser import parse_string
@@ -141,7 +141,8 @@ class ElementsTest(ProjectsTest):
             cmd: "$(location) $$HOME < $(in) > $(out)" }""", CcVariant(HOST))
         recipe, = elements.recipes.values()
         gen = "out/soong/.intermediates/d/x/linux_glibc_x86_64/gen"
-        self.assertEqual(recipe.steps[0].command, f"d/gen.sh $HOME < d/inc/a.h > {gen}/o.h")
+        self.assertIn("{ d/gen.sh $HOME < d/inc/a.h > ./out/o.h; }", recipe.steps[0].command)
+        self.assertIn(f"mv $T/./out/o.h {gen}/o.h", recipe.steps[0].command)
         self.assertEqual(recipe.steps[0].ins, ["d/inc/a.h", "d/gen.sh"])
 
     def test_bpf(self):
@@ -154,8 +155,15 @@ class ElementsTest(ProjectsTest):
     def test_cc_genrule(self):
         elements = self._write('cc_genrule { name: "x", out: ["o"], cmd: "$$CC_ARCH > $(out)" }', CcVariant(DEVICE))
         recipe, = elements.recipes.values()
-        self.assertTrue(recipe.steps[0].command.startswith(
-            "CC_ARCH=x86_64 CC_NATIVE_BRIDGE= CC_MULTILIB=lib64 CC_OS=android && $CC_ARCH > "), recipe.steps[0].command)
+        self.assertIn("{ CC_ARCH=x86_64 CC_NATIVE_BRIDGE= CC_MULTILIB=lib64 CC_OS=android && $CC_ARCH > ./out/o; }",
+                      recipe.steps[0].command)
+
+    def test_one_line(self):
+        command = "printf '%s\\n' a | tr -d '\n' && echo \"$0\""
+        self.assertEqual(one_line("a b"), "a b")
+        self.assertNotIn("\n", one_line(command))
+        self.assertEqual(subprocess.run(["bash", "-c", one_line(command)], stdout=subprocess.PIPE, check=True).stdout,
+                         subprocess.run(["bash", "-c", command], stdout=subprocess.PIPE, check=True).stdout)
 
 
 if __name__ == "__main__":

@@ -18,7 +18,8 @@ from .cc_actions import Action, unique
 from .cc_deps import BINARY_TYPES, CC_TYPES, CcVariant, Dep, _is_llndk, _is_public_stub, native_api_level
 from .cc_flags import BPF_TYPES, INTERMEDIATES, NO_VARIANT, CcFlags, Source, shell_escape
 from .generators import (
-    BUILD_TOOLS, HOST_OUT, JDK, RUST_TOOLCHAIN, SBOX_OUT, Generators, Recipe, Step, Unsupported, in_sbox)
+    BUILD_TOOLS, HOST_OUT, JDK, RUST_TOOLCHAIN, SBOX_OUT, Generators, Recipe, Step, Unsupported, in_sbox,
+    one_line)
 from .git_tree import GitTree
 from .other_deps import GENRULE_TYPES
 from .properties import Properties
@@ -52,10 +53,6 @@ PROVIDED = {
     **{f"{RUST_TOOLCHAIN}/{name}/": "android-tools/rust.bst" for name in (
         "bin", "lib64", "lib/rustlib/x86_64-unknown-linux-gnu", "lib/rustlib/i686-unknown-linux-gnu")},
 }
-# The genrules that write into the current directory, make files that they don't list and that are in the way of others,
-# or have the name of the output in it. All could run this way.
-IN_SBOX = {"scanner.h", "vk_cmd_queue_impl", "perfetto_src_base_version_gen_h", "stable_cronet_base_tracing_buildflags",
-           "stable_cronet_build_chromeos_buildflags", "stable_cronet_third_party_perfetto_gn_gen_buildflags__toolchain_clang"}
 MAX_NAME = 220
 BASE = "android-tools/base.bst"
 CLANG = "android-tools/clang.bst"
@@ -513,8 +510,8 @@ class Elements:
             target = variant.target
             command = (f"CC_ARCH={target.arch} CC_NATIVE_BRIDGE= CC_MULTILIB={'lib64' if target.is_64_bit else 'lib32'} "
                        f"CC_OS={target.os} && {command}")
-        if module.name in IN_SBOX:
-            command = in_sbox(f"{{ {command}; }}", self.flags.gen_dir(module, variant), list(map(str, outs)))
+        # Many write the name of the output into it, and some write files that they do not list
+        command = in_sbox(f"{{ {one_line(command.rstrip('; '))}; }}", self.flags.gen_dir(module, variant), list(map(str, outs)))
         if properties.bool("uses_order_only_build_number_file"):
             command = f"export OUT_DIR=out && {command}"
             tools = tools + [BUILD_NUMBER]
