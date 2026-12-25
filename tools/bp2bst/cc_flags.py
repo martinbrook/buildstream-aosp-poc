@@ -210,7 +210,8 @@ def shell_escape(flag: str) -> str:
 
 
 def is_third_party(path: str) -> bool:
-    return path.startswith(("external/", "vendor/", "hardware/")) and not NOT_THIRD_PARTY.match(path + "/")
+    """For a directory without a slash at the end, so that hardware/ril is one but hardware/ril/include is not."""
+    return path.startswith(("external/", "vendor/", "hardware/")) and not NOT_THIRD_PARTY.match(path)
 
 
 def last_unique(names: Iterable[str]) -> List[str]:
@@ -278,13 +279,24 @@ class CcFlags:
     def sources(self, module: TreeModule, variant: CcVariant) -> List[str]:
         """The files to compile, or to generate those from, without the ones of only static or shared libraries."""
         properties = self.resolver.properties(module, variant.target)
+        if self._reuses(module, variant):
+            return []
         result = self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))
         for edge in self.edges(module, variant):
             if edge.dep.kind == "generated" and edge.dep.name in properties.strings("generated_sources"):
                 result += self._outputs(edge.module, edge.variant)
         return result
 
+    def _reuses(self, module: TreeModule, variant: CcVariant) -> bool:
+        """Whether a shared library consists of the object files of the static one."""
+        return any(edge.dep.kind == "reuse" for edge in self.edges(module, variant))
+
     def _extensions(self, module: TreeModule, variant: CcVariant) -> Set[str]:
+        """Those of the source files, also of files that do not exist here."""
+        if module.type == "cc_aconfig_library":
+            return {".cc"}
+        if self._reuses(module, variant):
+            return set()
         properties = self.resolver.properties(module, variant.target)
         return {os.path.splitext(p)[1] for p in self.sources(module, variant) + properties.strings("srcs")}
 
@@ -317,7 +329,7 @@ class CcFlags:
                 continue
             reexport = False
             if dep.kind == "reuse":
-                rank, reexport = 0, True
+                rank, reexport = 0, not variant.version
             elif dep.kind == "header":
                 rank, reexport = 1, dep.name in reexported or module.type == "ndk_library" \
                     or _is_public_stub(properties, variant)
@@ -360,7 +372,7 @@ class CcFlags:
         versions = self.resolver.stub_versions(other, resolved) if other.type in CC_TYPES else []
         if not versions:
             return resolved
-        if not variant.apex:
+        if not variant.apex or variant.apex.endswith("_p"):  # those that use the APIs of the platform
             theirs = self.resolver.properties(other, resolved.target)
             available = theirs.strings("apex_available") + theirs.group("shared").strings("apex_available")
             if not available or "//apex_available:platform" in available or properties.bool("bootstrap"):
@@ -388,10 +400,11 @@ class CcFlags:
         properties = self.resolver.properties(module, variant.target)
         if kind in GENRULE_TYPES:
             names = properties.strings("export_include_dirs")
+            sub = ["gensrcs"] if kind == "gensrcs" else []
             if names:
                 return Exports([self.gen_dir(module, variant, *parts) for name in names
-                                for parts in ((module.path, name), (name,))])
-            return Exports([self.gen_dir(module, variant, *(["gensrcs"] if kind == "gensrcs" else []))])
+                                for parts in ((*sub, module.path, name), (*sub, name))])
+            return Exports([self.gen_dir(module, variant, *sub)])
         if kind == "aidl_gen_rule":
             return Exports([self.gen_dir(module, variant, "include")])
         if kind == "xsd_config":
@@ -436,7 +449,7 @@ class CcFlags:
             result.dirs.append(self.gen_dir(module, variant, "sysprop/public" if public else "sysprop", "include"))
         if kind == "kernel_headers" and variant.target.is_device:
             result.system_dirs += self.settings.kernel_headers
-        if variant.version and kind in CC_TYPES - OBJECT_TYPES:
+        if variant.version and kind in CC_TYPES - OBJECT_TYPES - {"ndk_library"}:
             name = re.sub(r"[^a-zA-Z0-9_]", "_", module.name).upper()
             level = FUTURE_API_LEVEL if not variant.version.isdigit() else variant.version
             result.flags.append(f"-D__{name}_API__={level}")
@@ -452,7 +465,7 @@ class CcFlags:
 
     def _clang_dirs(self, module: TreeModule, target: Target) -> List[str]:
         """What the load hooks in prebuilts/clang/host/linux-x86/soong add."""
-        if not module.type.startswith("llvm_prebuilt_library"):
+        if not module.type.startswith(("llvm_prebuilt_library", "ndk_prebuilt_")):
             return []
         clang = self.defaults.clang_dir
         if module.name in ("libclang-cpp_host", "libsimpleperf_readelf"):
@@ -483,7 +496,7 @@ class CcFlags:
     # ---- Options ---------------------------------------------------------------
 
     def _uses_sdk(self, properties: Properties, variant: CcVariant) -> bool:
-        return self.resolver._uses_sdk(properties, variant)
+        return variant.sdk or self.resolver._uses_sdk(properties, variant)
 
     @staticmethod
     def _apex_level(variant: CcVariant) -> str:
@@ -492,13 +505,14 @@ class CcFlags:
 
     def min_sdk_version(self, module: TreeModule, properties: Properties, variant: CcVariant) -> str:
         """See MinSdkVersion() in cc.go."""
-        sdk_version = properties.string("sdk_version")
+        sdk_version = properties.string("sdk_version") if self._uses_sdk(properties, variant) else ""
         crt = module.type in OBJECT_TYPES and properties.bool("crt")
         if crt and variant.sdk:
             return variant.version
         version = properties.string("min_sdk_version")
         if version == "apex_inherit" and variant.apex:
             version = self._apex_level(variant)
+            version = "current" if version == FUTURE_API_LEVEL else version
         if version in ("apex_inherit", ""):
             version = sdk_version
         if variant.image in ("vendor", "product") and version in ("", "current"):
@@ -521,18 +535,18 @@ class CcFlags:
         properties = self.resolver.properties(module, variant.target)
         flags = Flags()
         inherited = Exports()
+        stubs = module.type == "ndk_library" or _is_public_stub(properties, variant) or (
+            bool(variant.version) and module.type not in OBJECT_TYPES)
         ld_flags = []
         for edge in self.edges(module, variant):
             if edge.dep.kind in ("reuse", "aidl"):
                 continue
             inherited.add(self.exports(edge.module, edge.variant))
-            if edge.dep.kind == "runtime static" or edge.dep.name == BUILTINS:
+            if not stubs and (edge.dep.kind == "runtime static" or edge.dep.name == BUILTINS):
                 ld_flags.append("-Wl,--exclude-libs=" + self._runtime_name(edge.module, variant.target))
         inherited = inherited.unique()
         if module.type == "cc_aconfig_library":
             inherited.dirs.append(self.gen_dir(module, variant, "include"))
-        stubs = module.type == "ndk_library" or _is_public_stub(properties, variant) or (
-            bool(variant.version) and module.type not in OBJECT_TYPES)
 
         self._compiler_flags(module, properties, variant, flags)
         if module.type not in OBJECT_TYPES | BINARY_TYPES | {"ndk_library"}:
@@ -549,7 +563,7 @@ class CcFlags:
         self._stl_flags(module, properties, variant, flags, stubs)
         if not stubs:
             self._sanitizer_flags(module, properties, variant, flags)
-        if _has_optimizations(module) or module.type == "ndk_library":
+        if _has_optimizations(module):
             self._optimization_flags(module, properties, variant, flags)
         for name in ("c", "cpp", "conly"):
             setattr(flags.local, name, [f for f in getattr(flags.local, name) if f not in ILLEGAL])
@@ -564,6 +578,11 @@ class CcFlags:
             flags.local.ld.append(f"-Wl,-dynamic-linker,{linker}")
         if stubs:
             flags.local.conly.append("-fno-builtin")
+            unversioned = properties.group("llndk").bool("unversioned") if _is_llndk(properties, variant) else (
+                not variant.version and module.type != "ndk_library"
+                and properties.group("vendor_public_library").bool("unversioned"))
+            if not unversioned:
+                flags.local.ld.append(f"-Wl,--version-script,{self.gen_dir(module, variant, 'stub.map')}")
         return flags
 
     @staticmethod
@@ -613,6 +632,7 @@ class CcFlags:
         # The options of the module
         unknown = self.defaults.unknown
         cflags = [shell_escape(f) for f in properties.strings("cflags") if f not in unknown]
+        cflags += ["-fno-addrsig"] if module.type in OBJECT_TYPES else []
         if properties.bool("clang_verify"):
             cflags += ["-Xclang", "-verify"]
         own.c = cflags
@@ -813,7 +833,7 @@ class CcFlags:
         static_binary = module.type in BINARY_TYPES and properties.bool("static_executable")
         if variant.cfi:
             cross = [] if static_binary else ["-fsanitize-cfi-cross-dso"]
-            own.c += ["-flto", *cross, "-fsanitize-ignorelist=build/soong/cc/config/cfi_blocklist.txt"]
+            own.c += ["-flto", *cross, "-fsanitize-ignorelist=external/compiler-rt/lib/cfi/cfi_blocklist.txt"]
             own.asm += ["-flto", "-fvisibility=default"]
             if sanitize.group("config").bool("cfi_assembly_support"):
                 own.c.append("-fno-sanitize-cfi-canonical-jump-tables")
@@ -835,10 +855,14 @@ class CcFlags:
                 and (overflow or misc or undefined or all_undefined):
             own.c += ["-fsanitize-minimal-runtime", "-fno-sanitize-trap=integer,undefined",
                       "-fno-sanitize-recover=integer,undefined"]
+        disabled = []
         for name in ("implicit-integer-sign-change", "unsigned-shift-base"):
             if not any(f"sanitize={name}" in f for f in own.c) \
-                    and any(f.startswith("-fsanitize") and "integer" in f for f in own.c):
-                own.c.append(f"-fno-sanitize={name}")
+                    and (
+                        "-fsanitize-minimal-runtime" in own.c  # Soong has it in one string with "=integer,undefined"
+                        or any(f.startswith("-fsanitize") and "integer" in f for f in own.c)):
+                disabled.append(f"-fno-sanitize={name}")
+        own.c += disabled
         if diag_names:
             own.c.append("-fno-sanitize-trap=" + ",".join(diag_names))
         for group, name, option in ((sanitize, "recover", "-fsanitize-recover="),
@@ -882,7 +906,10 @@ class CcFlags:
             return "", False
         properties = self.resolver.properties(found, variant.target)
         path = properties.string("profile")
-        return self._paths(found, [path])[0] if path else "", properties.bool("incomplete_coverage")
+        path = self._paths(found, [path])[0] if path else ""
+        root = os.path.realpath(self.settings.root)
+        resolved = os.path.relpath(os.path.realpath(os.path.join(root, path)), root)
+        return resolved if path else "", properties.bool("incomplete_coverage")
 
 
 ILLEGAL = {"-w", "-pedantic", "-pedantic-errors", "-Werror=pedantic", "-Wno-all", "-Wno-everything"}

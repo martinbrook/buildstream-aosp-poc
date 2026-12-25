@@ -94,6 +94,8 @@ def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, An
         build_from_text_stub=not variables.get("BuildFromSourceStub"),
         selinux_ignore_neverallows=bool(variables.get("SelinuxIgnoreNeverallows")),
         unbundled_build=bool(variables.get("Unbundled_build")),
+        malloc_zero_contents=bool(variables.get("Malloc_zero_contents", True)),
+        platform_sdk_version=int(str(variables.get("Platform_sdk_version_full") or "0").partition(".")[0]),
         always_use_prebuilt_sdks=bool(variables.get("Always_use_prebuilt_sdks")),
     )
     settings = Settings(

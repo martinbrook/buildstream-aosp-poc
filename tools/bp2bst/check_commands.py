@@ -50,8 +50,8 @@ def general(option):
 
 
 class Report:
-    def __init__(self, examples, top):
-        self.examples, self.top = examples, top
+    def __init__(self, examples, top, details=False):
+        self.examples, self.top, self.details = examples, top, details
         self.results = collections.defaultdict(collections.Counter)
         self.options = collections.defaultdict(lambda: collections.defaultdict(list))
 
@@ -67,6 +67,8 @@ class Report:
             self.options[kind, "order"][f"{general(theirs[first])} before {general(ours[first])}"].append(label)
             return
         self.results[kind]["different"] += 1
+        if self.details:
+            print(f"{label} {kind}\n    missing: {' '.join(missing)}\n    extra: {' '.join(extra)}")
         for title, found in (("missing", missing), ("extra", extra)):
             for option in {general(o) for o in found}:
                 self.options[kind, title][option].append(label)
@@ -91,7 +93,7 @@ def check(args, product, tree, resolver, targets, arches, parse_variant):
         for key, module in names.items():
             if module.type in CC_TYPES | {"ndk_library"}:
                 modules[key].append(module)
-    report = Report(args.examples, args.top)
+    report = Report(args.examples, args.top, bool(args.modules))
     problems = collections.defaultdict(list)
     names = set(args.modules)
 

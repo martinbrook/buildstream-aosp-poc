@@ -145,6 +145,17 @@ class _Lists:
                 properties.strings({"headers": "header_libs"}.get(name, f"{name}_libs")))
 
 
+def _fill_in(expression: ast.Expression, value: str) -> ast.Expression:
+    """Replace the "%d" in properties that depend on a variable of the product."""
+    if isinstance(expression, ast.MapExpr):
+        return ast.MapExpr([ast.Property(p.name, _fill_in(p.value, value)) for p in expression.properties])
+    if isinstance(expression, ast.ListExpr):
+        return ast.ListExpr([_fill_in(v, value) for v in expression.values])
+    if isinstance(expression, ast.StringExpr):
+        return ast.StringExpr(expression.value.replace("%d", value))
+    return expression
+
+
 class CcResolver:
     """The dependencies between the C and C++ modules of a tree."""
 
@@ -178,7 +189,10 @@ class CcResolver:
             conditional = [
                 result.group("product_variables").group(name).map
                 for name, value in self.config.product_variables.items() if value is True]
-            if module.type.startswith("art_cc_"):
+            conditional += [
+                _fill_in(result.group("product_variables").group(name).map, str(value))
+                for name, value in self.config.product_variables.items() if type(value) is int]
+            if result.map.get("codegen") is not None:
                 devices = {t.arch for t in self.targets if t.is_device} or {self.config.arch}
                 arches = sorted({a for d in devices for a in ART_CODEGEN.get(d, [])})
                 if not target.is_device:

@@ -98,8 +98,8 @@ class CcFlagsTest(unittest.TestCase):
 
     def test_helpers(self):
         self.assertEqual([is_third_party(p) for p in (
-            "external/zlib", "system/x", "vendor/google", "vendor/x", "hardware/ril/include", "hardware/qcom")],
-            [True, False, False, True, False, True])
+            "external/zlib", "system/x", "vendor/google", "vendor/x", "hardware/ril/include", "hardware/ril")],
+            [True, False, True, True, False, True])
         self.assertEqual(last_unique("abcab"), ["c", "a", "b"])
         self.assertEqual(shell_escape("-include a.h"), "-include a.h")
         self.assertEqual(language("a/b.S"), "asm")
