@@ -8,7 +8,7 @@ import yaml
 
 from tools.bp2bst.cc_deps import CcVariant
 from tools.bp2bst.cc_flags import CcFlags
-from tools.bp2bst.elements import Elements
+from tools.bp2bst.elements import Elements, response_escape
 from tools.bp2bst.evaluator import BuildConfig
 from tools.bp2bst.generate import Settings
 from tools.bp2bst.generators import Recipe
@@ -107,6 +107,10 @@ class ElementsTest(ProjectsTest):
         self.assertLess(len(first), 230)
         self.assertNotEqual(first, second)
 
+    def test_response_escape(self):
+        options = r"""'-DA="\"/x\""' -Wl,\$O "a\"b'c" 'x' \'d"""
+        self.assertEqual(response_escape(options), r"""'-DA="\\"/x\\""' -Wl,\$O "a\"b'c" 'x' \'d""")
+
     def test_library(self):
         self._write("""
             cc_library_static { name: "x", srcs: ["a.c"], static_libs: ["l"], include_dirs: ["e/f/all"], PLAIN }
@@ -139,6 +143,12 @@ class ElementsTest(ProjectsTest):
         gen = "out/soong/.intermediates/d/x/linux_glibc_x86_64/gen"
         self.assertEqual(recipe.steps[0].command, f"d/gen.sh $HOME < d/inc/a.h > {gen}/o.h")
         self.assertEqual(recipe.steps[0].ins, ["d/inc/a.h", "d/gen.sh"])
+
+    def test_cc_genrule(self):
+        elements = self._write('cc_genrule { name: "x", out: ["o"], cmd: "$$CC_ARCH > $(out)" }', CcVariant(DEVICE))
+        recipe, = elements.recipes.values()
+        self.assertTrue(recipe.steps[0].command.startswith(
+            "CC_ARCH=x86_64 CC_NATIVE_BRIDGE= CC_MULTILIB=lib64 CC_OS=android && $CC_ARCH > "), recipe.steps[0].command)
 
 
 if __name__ == "__main__":

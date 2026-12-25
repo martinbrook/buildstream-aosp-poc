@@ -15,7 +15,7 @@ import re
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 from .cc_actions import Action, unique
-from .cc_deps import BINARY_TYPES, CC_TYPES, CcVariant, _is_llndk, _is_public_stub, native_api_level
+from .cc_deps import BINARY_TYPES, CC_TYPES, CcVariant, Dep, _is_llndk, _is_public_stub, native_api_level
 from .cc_flags import INTERMEDIATES, NO_VARIANT, CcFlags, Source, shell_escape
 from .generators import (
     BUILD_TOOLS, HOST_OUT, JDK, RUST_TOOLCHAIN, SBOX_OUT, Generators, Recipe, Step, Unsupported, in_sbox)
@@ -51,9 +51,13 @@ PROVIDED = {
     **{f"{RUST_TOOLCHAIN}/{name}/": "android-tools/rust.bst" for name in (
         "bin", "lib64", "lib/rustlib/x86_64-unknown-linux-gnu", "lib/rustlib/i686-unknown-linux-gnu")},
 }
+# The genrules that write into the current directory, or the name of whose output is in it. All could run this way.
+IN_SBOX = {"scanner.h", "perfetto_src_base_version_gen_h", "stable_cronet_base_tracing_buildflags",
+           "stable_cronet_build_chromeos_buildflags", "stable_cronet_third_party_perfetto_gn_gen_buildflags__toolchain_clang"}
 MAX_NAME = 220
 BASE = "android-tools/base.bst"
 CLANG = "android-tools/clang.bst"
+LLVM_HEADERS = "android-tools/llvm-headers.bst"
 GO_TOOLS = "android-tools/go-tools.bst"
 
 # Types of modules with data for programs, and where it goes
@@ -69,9 +73,31 @@ with open(os.path.join(os.path.dirname(__file__), "extra_includes.json"), encodi
     EXTRA_INCLUDES = json.load(extra_includes)
 EXTRA_NAMES = sorted(EXTRA_INCLUDES)
 
+# Files with other names than headers that are included, below a directory with headers
+OTHER_INCLUDES = {
+    "external/XMP-Toolkit-SDK": ["external/XMP-Toolkit-SDK/**/*.incl_cpp"],
+    "external/angle/third_party/spirv-headers/src/include": ["external/angle/third_party/spirv-headers/src/include/**/*.hpp11"],
+    "external/eigen/blas": ["external/eigen/Eigen/**/*"],
+    "external/eigen/lapack": ["external/eigen/Eigen/**/*"],
+    "external/flac/src/libFLAC": ["external/flac/src/libFLAC/deduplication/*.c"],
+    "external/libvpx": ["external/libvpx/third_party/x86inc/*.asm"],
+    "external/skia": ["external/skia/src/sksl/generated/*.sksl"],
+    "hardware/interfaces/biometrics/common/config/include": ["hardware/interfaces/biometrics/common/util/include/util/Util.h"],
+    "packages/modules/Virtualization/libs/libcompos_common/external/cpp_wrapper/src": [
+        "packages/modules/Virtualization/libs/libcompos_common/external/cpp_wrapper/src/*.symbols"],
+    "system/memory/libmeminfo/libsmapinfo/include": ["system/memory/libmeminfo/meminfo_private.h"],
+    "frameworks/base/services/core": ["frameworks/base/services/core/java/com/android/server/media/metrics/Allowlist.java"],
+}
+
 
 def ninja_escape(text: str) -> str:
     return text.replace("$", "$$").replace("\n", " ")
+
+
+def response_escape(options: str) -> str:
+    """Options for a shell as options for a response file, where LLVM reads backslashes inside single quotes too."""
+    return re.sub(r"""\\.|'[^']*'|"(?:[^"\\]|\\.)*\"""",
+                  lambda m: m[0].replace("\\", "\\\\") if m[0][0] == "'" else m[0], options)
 
 
 def ninja_path(path: str) -> str:
@@ -201,7 +227,12 @@ class Elements:
             recipe.steps.append(step)
         self._generated_sources(module, properties, variant, recipe)
         if build.output in self._ndk_files:
-            recipe.installs[build.output] = build.output
+            # That is a place outside of the output directory, so make it there and copy it
+            made = self.flags.out_dir(module, variant, "ndk", os.path.basename(build.output))
+            for step in recipe.steps:
+                step.command = step.command.replace(build.output, made)
+                step.outs = [made if o == build.output else o for o in step.outs]
+            recipe.installs[build.output] = made
         if not variant.target.is_device and build.output and not variant.target.runs_arm:
             self._install(module, properties, variant, build.output, recipe)
         return recipe
@@ -462,10 +493,32 @@ class Elements:
         for name in ("device_first_srcs", "device_common_srcs", "common_os_srcs"):
             if properties.strings(name):
                 raise Unsupported(f"genrule with {name}")
-        srcs = self.flags.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))
+        srcs = self._genrule_sources(module, properties, variant, properties.strings("srcs"))
         outs = self.flags.outputs(module, variant)
         command, tools = self._command(module, properties, variant, srcs, outs)
+        if module.type == "cc_genrule" and "CC_" in command:
+            # See genruleCmdModifier() in cc/genrule.go
+            target = variant.target
+            command = (f"CC_ARCH={target.arch} CC_NATIVE_BRIDGE= CC_MULTILIB={'lib64' if target.is_64_bit else 'lib32'} "
+                       f"CC_OS={target.os} && {command}")
+        if module.name in IN_SBOX:
+            command = in_sbox(f"{{ {command}; }}", self.flags.gen_dir(module, variant), list(map(str, outs)))
+        if properties.bool("uses_order_only_build_number_file"):
+            command = f"export OUT_DIR=out && {command}"
+            tools = tools + [BUILD_NUMBER]
         return Recipe([Step(command, list(outs), unique(srcs + tools))])
+
+    def _genrule_sources(self, module: TreeModule, properties: Properties, variant: CcVariant, names: List[str]) -> List[str]:
+        """These can be libraries, too."""
+        result = []
+        for name in names:
+            paths = self.flags.expand(module, variant, [name], properties.strings("exclude_srcs"))
+            if not paths and name.startswith(":"):
+                found, resolved = self.resolver.resolve(module, variant, Dep("source", name[1:]))
+                if found is not None and found.type in CC_TYPES:
+                    paths = [self.actions.build(found, resolved).output]
+            result += paths
+        return result
 
     def _command(self, module: TreeModule, properties: Properties, variant: CcVariant, srcs: List[str],
                  outs: List[Source]) -> Tuple[str, List[str]]:
@@ -484,7 +537,7 @@ class Elements:
             tools += labels[name]
             first = first or name
         for name in properties.strings("srcs"):
-            labels[name] = self.flags.expand(module, variant, [name], properties.strings("exclude_srcs"))
+            labels[name] = self._genrule_sources(module, properties, variant, [name])
         for path in outs:
             labels[path.relative] = [path]
         gen_dir = self.flags.gen_dir(module, variant)
@@ -563,6 +616,8 @@ class Elements:
             deps = self.flags.expand(module, variant, properties.strings("deps"), [])
         script = self.flags.out_dir(module, variant, module.name)
         return Recipe(texts={script: f'#!/bin/sh\nexec {source} "$@"\n'}, uses=[source, *deps],
+                      # All have the base
+                      runtime=[p for p in (source, *deps) if self._provider(p) not in (None, BASE)],
                       installs={f"{HOST_OUT}/bin/{module.name}": script})
 
     # ---- Writing -------------------------------------------------------------
@@ -747,6 +802,8 @@ class Elements:
                 if INCLUDED.search(path):
                     need(path, depends)
         for path in unique(recipe.include_dirs + self._source_dirs(recipe)):
+            if path == os.path.join(os.path.dirname(self.clang), "include"):
+                depends[LLVM_HEADERS] = None
             if path.startswith("out/") or self._provider(path):
                 need(path, depends)
                 continue
@@ -757,7 +814,8 @@ class Elements:
                 depends[self.headers_name(other)] = None
             staged = tuple(d + "/" for d in reached)
             for other in reached:
-                for extra in self._extra_includes(other):
+                others = [p for pattern in OTHER_INCLUDES.get(other, []) for p in self.files.find(pattern)]
+                for extra in self._extra_includes(other) + others:
                     if not extra.startswith(staged) or not HEADER.search(extra):
                         need(extra, depends)
         for path in recipe.runtime:
@@ -794,7 +852,7 @@ class Elements:
                  "rule cc", f"  command = PWD=/proc/self/cwd {self.clang}/$compiler -c @$out.flags -o $out $in",
                  "  description = $in", "  rspfile = $out.flags", "  rspfile_content = $flags", ""]
         for language, options in recipe.flags.items():
-            lines += [f"flags_{language.replace('+', 'x')} = {ninja_escape(options)}"]
+            lines += [f"flags_{language.replace('+', 'x')} = {ninja_escape(response_escape(options))}"]
         generated = [p for s in recipe.steps if not s.language for p in s.outs if "/gen/" in p]
         generated += [p for p in recipe.texts if "/gen/" in p]
         for path, text in recipe.texts.items():

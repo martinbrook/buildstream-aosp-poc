@@ -236,7 +236,7 @@ class Edge:
 
 def shell_escape(flag: str) -> str:
     """See proptools.ShellEscape(). Spaces are kept, as in "-include file"."""
-    if re.fullmatch(r"[\w@%+=:,./ -]*", flag, re.ASCII):
+    if re.fullmatch(r"[\w@%+=:,./-]*|[\w+=,./ -]*", flag, re.ASCII):
         return flag
     return "'" + flag.replace("'", "'\\''") + "'"
 

@@ -14,6 +14,7 @@ from .properties import Properties
 from .tree import TreeModule
 
 HOST_OUT = "out/host/linux-x86"
+HOST_SYSROOT = "prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8/sysroot"
 SBOX_OUT = "./out"  # where a command in a sandbox of Soong writes to
 BUILD_TOOLS = "prebuilts/build-tools/linux-x86/bin"
 JDK = "prebuilts/jdk/jdk25/linux-x86"
@@ -485,6 +486,8 @@ class Generators:
         recipe = Recipe()
         sources = self.flags.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))
         for path, out in zip(sources, self.flags.outputs(module, variant)):
+            if any(s.outs == [out] for s in recipe.steps):
+                continue  # a file can be in several groups
             command, ins = expand([path], [out])
             recipe.steps.append(Step(f"bash -c {shlex.quote(command)}", [out], [path, *ins]))
         recipe.uses = [*sources, *self.flags.expand(module, variant, properties.strings("data"), [])]
@@ -620,10 +623,13 @@ class Generators:
         local = self.flags._paths(module, properties.strings("local_include_dirs"))
         options += [shell_escape(f) for f in properties.strings("cflags")] + [f"-I{d}" for d in local]
         wrapper = self.flags._expand_name(module, variant, properties.string("wrapper_src"))[0]
-        recipe.include_dirs = [*directories[0], *directories[1], *local, os.path.dirname(wrapper)]
+        named = [m[1] for f in properties.strings("cflags") for m in [re.match(r"-I\s*(\S+)$", f)] if m]
+        recipe.include_dirs = [*directories[0], *directories[1], *local, *named, os.path.dirname(wrapper)]
+        if not target.is_device:
+            recipe.uses.append(HOST_SYSROOT)
 
         c_std, cpp_std = properties.string("c_std"), properties.string("cpp_std")
-        is_cpp = bool(cpp_std) or not c_std and wrapper.endswith((".hpp", ".hh"))
+        is_cpp = properties.map.get("cpp_std") is not None or not c_std and wrapper.endswith((".hpp", ".hh"))
         standard = cpp_std if is_cpp else c_std
         if standard in ("", "default"):
             standard = config.cpp_std if is_cpp else config.c_std

@@ -74,13 +74,18 @@ class AospNinjaElement(Element):
                 self.get_variable("max-jobs"), shlex.quote(self.ninja_file)),
             "mkdir -p {}".format(target),
             "cp -a {}/. {}/".format(output, target),
-            "find {} -name '*.rsp' -o -name '*.flags' -o -name '*.d.raw' -o -name '*.rs.d' -o -name '.ninja_*' | xargs -r rm -f".format(target),
+            "find {} -type f \\( -name '*.rsp' -o -name '*.flags' -o -name '*.d.raw' -o -name '*.rs.d' -o -name '.ninja_*' \\) | xargs -r rm -f".format(target),
         ]
+        scripts = [script]
         for name, source in sorted(self.installs.items()):
+            # Linux limits the length of an argument to 128 KB
+            if len(scripts[-1]) >= 200:
+                scripts.append(["set -e"])
             path = shlex.quote(os.path.join(prefix, name))
-            script += ["mkdir -p $(dirname {})".format(path), "cp -a {} {}".format(shlex.quote(source), path)]
-        with sandbox.batch(root_read_only=True, label="Running ninja"):
-            sandbox.run(["sh", "-c", "\n".join(script)], root_read_only=True, label=self.ninja_file)
+            scripts[-1] += ["mkdir -p $(dirname {})".format(path), "cp -a {} {}".format(shlex.quote(source), path)]
+        for script in scripts:
+            with sandbox.batch(root_read_only=True, label="Running ninja"):
+                sandbox.run(["sh", "-c", "\n".join(script)], root_read_only=True, label=self.ninja_file)
         return self.install_root
 
 
