@@ -157,6 +157,7 @@ ReleaseAconfigValueSets:
 - aconfig_value_set-platform_build_release-mainline_2026_09
 - aconfig_value_set-platform_build_release-cp4a
 SelinuxIgnoreNeverallows: false
+Shipping_api_level: '37'
 Unbundled_build: false
 VendorApiLevel: '202604'
 VendorVars:

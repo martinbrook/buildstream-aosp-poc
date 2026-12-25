@@ -14,7 +14,7 @@ from typing import Dict, Iterable, List, Optional, Set, Tuple
 from . import ast
 from .evaluator import BuildConfig, extract_string_list, merge
 from .generate import SDK_CODENAMES, Parent, Settings, aidl_versions, sdk_version, to_ast
-from .properties import Properties
+from .properties import Properties, merge_specific
 from .tree import Tree, TreeModule
 from .variants import Target, linkable_images
 
@@ -146,13 +146,13 @@ class _Lists:
 
 
 def _fill_in(expression: ast.Expression, value: str) -> ast.Expression:
-    """Replace the "%d" in properties that depend on a variable of the product."""
+    """Replace the "%d" or "%s" in properties that depend on a variable of the product."""
     if isinstance(expression, ast.MapExpr):
         return ast.MapExpr([ast.Property(p.name, _fill_in(p.value, value)) for p in expression.properties])
     if isinstance(expression, ast.ListExpr):
         return ast.ListExpr([_fill_in(v, value) for v in expression.values])
     if isinstance(expression, ast.StringExpr):
-        return ast.StringExpr(expression.value.replace("%d", value))
+        return ast.StringExpr(expression.value.replace("%d", value).replace("%s", value))
     return expression
 
 
@@ -191,13 +191,14 @@ class CcResolver:
                 for name, value in self.config.product_variables.items() if value is True]
             conditional += [
                 _fill_in(result.group("product_variables").group(name).map, str(value))
-                for name, value in self.config.product_variables.items() if type(value) is int]
+                for name, value in self.config.product_variables.items() if type(value) in (int, str)]
             if result.map.get("codegen") is not None:
                 devices = {t.arch for t in self.targets if t.is_device} or {self.config.arch}
-                arches = sorted({a for d in devices for a in ART_CODEGEN.get(d, [])})
+                arches = [a for d in sorted(devices) for a in ART_CODEGEN.get(d, [])]
                 if not target.is_device:
                     arches = ART_HOST_CODEGEN
-                conditional += [result.group("codegen").group(arch).map for arch in arches]
+                for arch in arches:
+                    result.map = merge_specific(result.map, result.group("codegen").group(arch).map)
             for properties in conditional:
                 result.map = merge(result.map, properties)
             self._properties[key] = result

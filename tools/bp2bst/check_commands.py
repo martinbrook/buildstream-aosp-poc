@@ -43,6 +43,15 @@ def read_commands(directory, wanted):
                 yield module, lambda value, scopes=scopes: words(expand(value, scopes))
 
 
+def read_flags(aosp, module, path):
+    """The options in a file, which Soong uses when there are many of them. It is a copy of one with a hash as name."""
+    for edge in module["edges"]:
+        if path in edge["outs"]:
+            with open(os.path.join(aosp, edge["ins"][0]), encoding="utf-8") as f:
+                return words(f.read())
+    return ["@" + path]
+
+
 def general(option):
     """Without what is particular to a module, to count similar differences together."""
     option = re.sub(r"out/soong/\.intermediates/.*/gen(/|$)", r"GEN\1", option)
@@ -125,8 +134,11 @@ def check(args, product, tree, resolver, targets, arches, parse_variant):
             if (kind, value) in seen:
                 continue
             seen.add((kind, value))
+            theirs = words_of(value)
+            theirs = [o for word in theirs for o in (
+                read_flags(args.aosp, module, word[1:]) if word.startswith("@") else [word])]
             options = ours.link() if linked else ours.compile(kind)
-            report.compare(kind, label, words(" ".join(options)), words_of(value))
+            report.compare(kind, label, words(" ".join(options)), theirs)
             if linked and edge["rule"] == "g.cc.ld":
                 report.compare("extra libraries", label, ours.extra_libs, words_of(edge["vars"].get("extraLibFlags", "")))
     for problem, labels in problems.items():

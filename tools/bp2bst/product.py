@@ -31,7 +31,7 @@ VARIABLES = [
     "DeviceSecondaryArchVariant", "DeviceSecondaryCpuVariant", "EnableCFI", "Eng", "HostArch", "HostSecondaryArch",
     "NativeBridgeArch", "NativeBridgeArchVariant", "NativeBridgeCpuVariant", "NativeBridgeSecondaryArch",
     "NativeBridgeSecondaryArchVariant", "NativeBridgeSecondaryCpuVariant", "PlatformSepolicyCompatVersions",
-    "Platform_sdk_extension_version", "Platform_sdk_version_full", "ReleaseAconfigValueSets", "SanitizeDevice",
+    "Platform_sdk_extension_version", "Platform_sdk_version_full", "ReleaseAconfigValueSets", "SanitizeDevice", "Shipping_api_level",
     "SelinuxIgnoreNeverallows", "Unbundled_build", "VendorApiLevel", "VendorVars", "VendorVarTypes",
 ]
 
@@ -94,10 +94,13 @@ def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, An
         build_from_text_stub=not variables.get("BuildFromSourceStub"),
         selinux_ignore_neverallows=bool(variables.get("SelinuxIgnoreNeverallows")),
         unbundled_build=bool(variables.get("Unbundled_build")),
+        override_rs_driver=variables.get("Override_rs_driver") or "",
         malloc_zero_contents=bool(variables.get("Malloc_zero_contents", True)),
         platform_sdk_version=int(str(variables.get("Platform_sdk_version_full") or "0").partition(".")[0]),
         always_use_prebuilt_sdks=bool(variables.get("Always_use_prebuilt_sdks")),
     )
+    if variables.get("Shipping_api_level"):
+        config.product_variables["shipping_api_level"] = str(variables["Shipping_api_level"])
     settings = Settings(
         aapt_characteristics=variables.get("AAPTCharacteristics") or "",
         build_from_text_stub=not variables.get("BuildFromSourceStub"),

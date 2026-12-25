@@ -139,9 +139,9 @@ _ART_FRAMES = ["-Wframe-larger-than=1744", "-DART_FRAME_SIZE_LIMIT=1744"]
 _ART_DELTAS = ["-DART_BASE_ADDRESS_MIN_DELTA=(-0x1000000)", "-DART_BASE_ADDRESS_MAX_DELTA=0x1000000"]
 ART_GLOBAL = to_ast({
     "cflags": [
-        "-O3", "-DART_DEFAULT_GC_TYPE_IS_CMC", "-DART_USE_GENERATIONAL_GC=1", "-DART_USE_TLAB=1",
+        "-O3", "-DART_DEFAULT_GC_TYPE_IS_CMC", *_READ_BARRIER, "-DART_USE_GENERATIONAL_GC=1", "-DART_USE_TLAB=1",
         *(f"-DART_STACK_OVERFLOW_GAP_{arch}=8192" for arch in ("arm", "arm64", "riscv64", "x86", "x86_64")),
-        "-DART_PAGE_SIZE_AGNOSTIC=1", "-DUSE_D8_DESUGAR=1", *_READ_BARRIER],
+        "-DART_PAGE_SIZE_AGNOSTIC=1", "-DUSE_D8_DESUGAR=1"],
     "asflags": _READ_BARRIER,
     "target": {
         "android": {"cflags": [*_ART_FRAMES, "-DART_BASE_ADDRESS=0x70000000", *_ART_DELTAS]},

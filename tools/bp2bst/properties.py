@@ -73,14 +73,19 @@ PREPENDED = {
 }
 
 
-def _merge_specific(base: ast.MapExpr, specific: ast.MapExpr) -> ast.MapExpr:
+# What the processors of an architecture variant can do, for arch: { x86_64: { ssse3: { ... } } }. This is
+# androidArchFeatureMap in build/soong/android/arch_list.go
+ARCH_FEATURES = {"silvermont": ["ssse3", "sse4", "sse4_1", "sse4_2", "aes_ni", "popcnt"]}
+
+
+def merge_specific(base: ast.MapExpr, specific: ast.MapExpr) -> ast.MapExpr:
     merged = merge(base, specific)
     properties = []
     for item in merged.properties:
         first, last = base.get(item.name), specific.get(item.name)
         value = item.value
-        if isinstance(first, ast.MapExpr) and isinstance(last, ast.MapExpr):
-            value = _merge_specific(first, last)
+        if isinstance(first, ast.MapExpr) and isinstance(last, ast.MapExpr) and item.name not in ("shared", "static"):
+            value = merge_specific(first, last)
         elif item.name in PREPENDED and isinstance(first, ast.ListExpr) and isinstance(last, ast.ListExpr):
             value = merge(last, first)
         properties.append(ast.Property(item.name, value))
@@ -95,12 +100,17 @@ class Properties:
         flat = ast.MapExpr(
             properties=[p for p in module.properties if p.name not in ("arch", "multilib", "target")]
         )
+        variation = "" if isinstance(arch, str) else arch.arch_variation.partition(f"{arch.arch}_")[2]
+        features = [variation, *ARCH_FEATURES.get(variation, [])]
         for group, name in _selectors(arch):
             specific = module.get(group)
             if isinstance(specific, ast.MapExpr):
                 specific = specific.get(name)
                 if isinstance(specific, ast.MapExpr):
-                    flat = _merge_specific(flat, specific)
+                    flat = merge_specific(flat, specific)
+                    for feature in features if group == "arch" else ():
+                        if isinstance(specific.get(feature), ast.MapExpr):
+                            flat = merge_specific(flat, specific.get(feature))
         self.map = flat
 
     @classmethod
