@@ -101,9 +101,9 @@ bst --max-jobs 4 --builders 8 build android/native.bst
 python3 -m tools.bp2bst.check_files AOSP --cache CACHE    # compare with the out/ of a Soong build in AOSP
 ```
 
-All of it builds, except for seven stub libraries without any symbols, for which the linker refuses Soong's commands, too. In the comparison of 2026-12-25, 117,107 files were identical to Soong's and 2,273 different, about 2,020 of them in Cronet. Most of these had the path of a generated file in them, which has been fixed since.
+All of it builds, except for seven stub libraries without any symbols, for which the linker refuses Soong's commands, too. In the comparison of 2026-12-25, 119,121 files were identical to Soong's and 261 (0.2%) different. These come from 59 elements. The rest of them only use something from those.
 
-Known differences that are left: Python programs are scripts here and archives in Soong, some files contain the build number or the time of the build, and one object file of `libvixl` depends on the C library that clang runs on.
+Known differences that are left: Python programs are scripts here and archives in Soong, the order of the lines in some generated `mod.rs` files varies, and the output of clang for one object file of `libvixl` and six BPF programs depends on the C library that clang runs on. Six elements of Cronet still have to be looked into.
 
 The planning can be checked without building anything, against lists from a Soong run: see `tools/bp2bst/check.py`.
 
