@@ -15,6 +15,7 @@ from .cc_deps import (BINARY_TYPES, BUILTINS, CC_TYPES, HEADER_TYPES, OBJECT_TYP
                       native_api_level)
 from .other_deps import GENRULE_TYPES, OtherResolver
 from .properties import Properties
+from .rust_deps import SOURCE_TYPES
 from .soong_flags import go_string_list, go_variant_flags
 from .tree import TreeModule
 from .variants import Target
@@ -89,6 +90,7 @@ class Group:
     conly: List[str] = field(default_factory=list)
     cpp: List[str] = field(default_factory=list)
     asm: List[str] = field(default_factory=list)
+    yasm: List[str] = field(default_factory=list)  # for .asm files
     ld: List[str] = field(default_factory=list)
 
 
@@ -101,8 +103,10 @@ class Flags:
     extra_libs: List[str] = field(default_factory=list)
 
     def compile(self, language: str) -> List[str]:
-        """The options for "c", "c++" or "asm": see transformSourceToObj()."""
+        """The options for "c", "c++", "asm" or "yasm": see transformSourceToObj()."""
         ours, theirs = self.glob, self.local
+        if language == "yasm":
+            return ours.yasm + theirs.yasm
         if language == "asm":
             return ours.common + ours.asm + theirs.common + theirs.asm + self.system
         own = ("conly", "cpp")[language == "c++"]
@@ -246,6 +250,11 @@ def last_unique(names: Iterable[str]) -> List[str]:
     return list(reversed(dict.fromkeys(reversed(list(names)))))
 
 
+def source_variant(variant: CcVariant) -> CcVariant:
+    """The one that generates the sources of a library in Rust."""
+    return replace(variant, rust="source", link="", std="", afdo="", lto="")
+
+
 class CcFlags:
     """Works out options for the modules of a tree."""
 
@@ -320,6 +329,8 @@ class CcFlags:
             return [Source(self.gen_dir(module, variant, "gensrcs", name), name) for name in names]
         if module.type in GENRULE_TYPES:
             return [Source(self.gen_dir(module, variant, name), name) for name in properties.strings("out")]
+        if module.type in SOURCE_TYPES:
+            return self.rust_sources(module, variant)
         if module.type in OBJECT_TYPES:
             name = module.name.removesuffix(".o") + ".o"
             return [Source(self.out_dir(module, variant, name), name)]
@@ -332,6 +343,8 @@ class CcFlags:
             return [Source(self.gen_dir(module, NO_VARIANT, n), n) for n in properties.strings("outputs")]
         if module.type == "xsd_config":
             return self.xsd_outputs(module, properties)
+        if module.type in ("llvm_tblgen", "clang_tblgen"):
+            return [Source(self.gen_dir(module, NO_VARIANT, n), n) for n in properties.strings("outs")]
         return []
 
     @staticmethod
@@ -344,6 +357,28 @@ class CcFlags:
                             ("in:relpath/base", os.path.splitext(path.relative)[0])):
             template = template.replace(f"$({name})", value)
         return template
+
+    def rust_sources(self, module: TreeModule, variant: CcVariant) -> List[str]:
+        """The files that a module with a "source" variant generates, the root of the crate first."""
+        properties = self.resolver.properties(module, variant.target)
+        variant = source_variant(variant)
+        kind, stem = module.type, properties.string("source_stem")
+        if kind == "rust_aconfig_library":
+            names = ["gen/src/lib.rs"]
+        elif kind.startswith("rust_protobuf"):
+            files = [self.expand(module, variant, properties.strings(n), []) for n in ("protos", "grpc_protos")]
+            protos, services = ([os.path.basename(p).removesuffix(".proto") for p in paths] for paths in files)
+            names = [f"mod_{stem}.rs"] + [f"{n}.rs" for n in protos]
+            names += [n for name in services for n in (f"{name}.rs", f"{name}_grpc.rs")]
+        elif kind == "sysprop_rust_library":
+            files = self.expand(module, variant, properties.strings("sysprop_srcs"), [])
+            names = ["src/lib.rs"] + [
+                f"src/{os.path.basename(p).removesuffix('.sysprop').lower()}/mod.rs" for p in files]
+        elif kind.startswith("rust_bindgen"):
+            names = [f"{stem}.rs"] + ([f"{stem}.c"] if properties.bool("handle_static_inline") else [])
+        else:
+            names = [f"{stem}.rs"]
+        return [Source(self.out_dir(module, variant, name), name) for name in names]
 
     def aidl_sources(self, module: TreeModule, names: List[str], root: str) -> Tuple[List[Source], List[str]]:
         """The files with their names in packages, and the directories that these start in. See getPaths()."""
@@ -695,6 +730,17 @@ class CcFlags:
                 flags.local.ld.append(f"-Wl,--version-script,{self.gen_dir(module, variant, 'stub.map')}")
         return flags
 
+    def rust_stub(self, module: TreeModule, variant: CcVariant, name: str) -> Flags:
+        """For a library in Rust with only its symbols: see getApiStubsCcFlags() in rust/library.go."""
+        properties, toolchain = self.resolver.properties(module, variant.target), self.defaults.target(variant.target)
+        triple = "-target " + self.triple(module, properties, variant)
+        flags = Flags()
+        flags.glob.ld = [*self.defaults.flags["deviceGlobalLdflags"], "-Wl,--no-undefined", *toolchain["ldflags"],
+                         *toolchain["late ld"], "-nostdlib", "-Wl,--gc-sections", "-shared", f"-Wl,-soname,{name}", triple]
+        flags.glob.c = ["-fPIC", *STUB_CFLAGS, triple]
+        flags.local.conly = ["-fno-builtin"]
+        return flags
+
     def _compiler_flags(self, module: TreeModule, properties: Properties, variant: CcVariant, flags: Flags):
         target, path, defaults = variant.target, module.path, self.defaults.flags
         ours, own = flags.glob, flags.local
@@ -712,6 +758,7 @@ class CcFlags:
         own.common += [f"-I{os.path.normpath(d)}" for d in properties.strings("include_dirs")]
         if properties.bool("include_build_directory", True):
             own.common.append(f"-I{path or '.'}")
+        includes = list(own.common)
         if not target.is_device or not (use_sdk or in_vendor_or_product):
             flags.system += [f"-I{d}" for d in GLOBAL_INCLUDE_DIRS]
         if use_sdk:
@@ -743,6 +790,9 @@ class CcFlags:
         own.cpp = [shell_escape(f) for f in properties.strings("cppflags") if f not in unknown]
         own.conly = [shell_escape(f) for f in properties.strings("conlyflags") if f not in unknown]
         own.asm = [shell_escape(f) for f in properties.strings("asflags")]
+        exported = 0 if module.type in BINARY_TYPES | OBJECT_TYPES else len(self._own_exports(module, properties, variant))
+        own.yasm = includes[:exported] + own.asm + includes[exported:]
+        ours.yasm = {"x86_64": ["-f elf64 -m amd64"], "x86": ["-f elf32 -m x86"]}.get(target.arch, [])
 
         triple = "-target " + self.triple(module, properties, variant)
         ours.c.append(triple)

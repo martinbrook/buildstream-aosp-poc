@@ -12,7 +12,7 @@ from typing import Dict, List, Tuple
 
 from .cc_actions import Action, Build, CcActions, unique
 from .cc_deps import CcVariant, _is_llndk
-from .cc_flags import CcFlags, Defaults, Source
+from .cc_flags import CcFlags, Defaults
 from .properties import Properties
 from .rust_deps import BINARY_TYPES, LIBRARY_TYPES, SOURCE_TYPES, SYSROOT_TYPES
 from .soong_flags import go_string_list
@@ -242,6 +242,8 @@ class Actions(CcActions):
             if dep.kind == "shared":
                 resolved = self.flags._stubs(module, properties, variant, found, resolved)
             build = self.build(found, resolved)
+            if dep.kind == "rustlib" and not isinstance(build, RustBuild):
+                continue  # a C library, which has no effect
             if dep.kind in ("rustlib", "std", "proc macro"):
                 name = aliases.get(build.crate, build.crate)
                 group = "macro" if dep.kind == "proc macro" else resolved.rust
@@ -302,33 +304,14 @@ class Actions(CcActions):
         found, resolved = self.resolver.resolve(module, variant, dep)
         if found is not None:
             result.generated += [p for p in (
-                self.rust_sources(found, resolved) if found.type in SOURCE_TYPES else
                 self.flags.outputs(found, resolved)) if p.startswith("out/")]
-
-    def rust_sources(self, module: TreeModule, variant: CcVariant) -> List[str]:
-        """The files that a module with a "source" variant generates, the root of the crate first."""
-        properties = self.resolver.properties(module, variant.target)
-        kind, stem = module.type, properties.string("source_stem")
-        if kind == "rust_aconfig_library":
-            names = ["gen/src/lib.rs"]
-        elif kind.startswith("rust_protobuf"):
-            files = [self.flags.expand(module, variant, properties.strings(n), []) for n in ("protos", "grpc_protos")]
-            protos, services = ([os.path.basename(p).removesuffix(".proto") for p in paths] for paths in files)
-            names = [f"mod_{stem}.rs"] + [f"{n}.rs" for n in protos]
-            names += [n for name in services for n in (f"{name}.rs", f"{name}_grpc.rs")]
-        elif kind.startswith("rust_bindgen"):
-            names = [f"{stem}.rs"] + ([f"{stem}.c"] if properties.bool("handle_static_inline") else [])
-        else:
-            names = [f"{stem}.rs"]
-        return [Source(self.flags.out_dir(module, variant, name), name) for name in names]
 
     # ---- Compiling -----------------------------------------------------------
 
     def crate_root(self, module: TreeModule, own: Properties, variant: CcVariant) -> str:
         """The main file."""
         if module.type in SOURCE_TYPES:
-            source = CcVariant(**{**variant.__dict__, "rust": "source", "std": "", "afdo": ""})
-            return next(iter(self.rust_sources(module, source)), "")
+            return next(iter(self.flags.rust_sources(module, variant)), "")
         if module.type.startswith("rust_toolchain_"):
             return self.flags._paths(module, [f"{self.rust.version}/{own.string('toolchain_crate_root')}"])[0]
         if own.string("crate_root"):

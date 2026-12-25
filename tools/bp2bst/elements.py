@@ -14,21 +14,21 @@ from typing import Dict, List, Optional, Set, Tuple
 from .cc_actions import Action, unique
 from .cc_deps import BINARY_TYPES, CC_TYPES, CcVariant, _is_llndk, _is_public_stub, native_api_level
 from .cc_flags import INTERMEDIATES, CcFlags, Source, shell_escape
-from .generators import BUILD_TOOLS, HOST_OUT, JDK, Generators, Recipe, Step, Unsupported
+from .generators import BUILD_TOOLS, HOST_OUT, JDK, RUST_TOOLCHAIN, Generators, Recipe, Step, Unsupported
 from .git_tree import GitTree
 from .other_deps import GENRULE_TYPES
 from .properties import Properties
 from .rust_actions import Actions
-from .rust_deps import RUST_TYPES, SOURCE_TYPES
+from .rust_deps import BINARY_TYPES as RUST_BINARY_TYPES, RUST_TYPES, SOURCE_TYPES
 from .tree import TreeModule
 
 PYTHON = "prebuilts/build-tools/linux-x86/bin/py3-cmd"
 API_LEVELS = "out/soong/api_levels.json"
-
-RUST_TOOLCHAIN = "prebuilts/rust-toolchain/linux-x86/1.96.0"
+BUILD_NUMBER = "out/soong/build_number.txt"  # goes into some of the programs
 
 # What the elements written by hand contain
 PROVIDED = {
+    "prebuilts/clang/host/linux-x86/clang-r596125/lib/libclang.so": "android-tools/libclang.bst",
     "prebuilts/clang/host/linux-x86/": "android-tools/clang.bst",
     "prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8/": "android-tools/host-sysroot.bst",
     "prebuilts/build-tools/": "android-tools/base.bst",
@@ -38,8 +38,10 @@ PROVIDED = {
         "bindgen_postprocess", "bssl_inject_hash", "rustc_linker", "rustc_wrapper", "soong_env", "soong_strip",
         "symbol_inject")},
     API_LEVELS: "android-tools/base.bst",
+    BUILD_NUMBER: "android-tools/base.bst",
     f"{JDK}/": "android-tools/jdk.bst",
     f"{HOST_OUT}/bin/xsdc": "android-tools/xsdc.bst",
+    f"{HOST_OUT}/bin/jdwpgen": "android-tools/jdwpgen.bst",
     # The rest of this project is sources and prebuilts for other versions
     **{f"{RUST_TOOLCHAIN}/{name}/": "android-tools/rust.bst" for name in (
         "bin", "lib64", "lib/rustlib/x86_64-unknown-linux-gnu", "lib/rustlib/i686-unknown-linux-gnu")},
@@ -143,11 +145,16 @@ class Elements:
         if module.type == "aconfig_declarations":
             return self.generators.aconfig_declarations(module, properties, variant)
         simple = {"aidl_interface": self.generators.aidl_interface, "aidl_gen_rule": self.generators.aidl_gen_rule,
-                  "hidl_gen_rule": self.generators.hidl_gen_rule, "xsd_config": self.generators.xsd_config}
+                  "hidl_gen_rule": self.generators.hidl_gen_rule, "xsd_config": self.generators.xsd_config,
+                  "llvm_tblgen": self.generators.tblgen, "clang_tblgen": self.generators.tblgen}
         if module.type in simple:
             return simple[module.type](module)
         if module.type == "python_binary_host":
             return self._python(module, properties, variant)
+        if module.type in ("prebuilt_build_tool", "llvm_prebuilt_build_tool"):
+            return self._prebuilt_tool(module, properties, variant)
+        if module.type == "cc_defaults":
+            return Recipe()  # some modules list one as a library, which has no effect
         raise Unsupported(module.type)
 
     # ---- C and C++ -----------------------------------------------------------
@@ -167,6 +174,12 @@ class Elements:
             if action.rule == "writeFile":
                 recipe.texts[action.outs[0]] = action.vars["content"] + "\n"
                 continue
+            if action.rule == "yasm":
+                options, (out,) = flags.compile("yasm"), action.outs
+                command = f"{BUILD_TOOLS}/yasm {' '.join(options)}"
+                recipe.steps.append(Step(f"{command} -o {out} {action.ins[0]}", [out], action.ins))
+                self._add_options(recipe, options)
+                continue
             step = self._step(action)
             if action.rule in ("ld", "partialLd"):
                 step.command += " " + " ".join(flags.link() + flags.extra_libs)
@@ -181,7 +194,7 @@ class Elements:
 
     def _install(self, module, properties: Properties, variant: CcVariant, output: str, recipe: Recipe):
         """Programs for the build machine are used by others, with their libraries."""
-        if module.type in BINARY_TYPES:
+        if module.type in BINARY_TYPES | RUST_BINARY_TYPES:
             directory = "bin"
         elif variant.link == "shared":
             directory = "lib64" if variant.target.is_64_bit else "lib"
@@ -220,7 +233,9 @@ class Elements:
             "toc": f"CLANG_BIN={clang} build/soong/scripts/toc.sh --elf -i {quoted} -o {out}",
             "Cp": f"rm -f {out} && cp {quoted} {out}",
             "CpExecutable": f"rm -f {out} && cp -L {quoted} {out} && chmod +x {out}",
-            "yasm": None, "rustStub": None, "injectCryptoHash": None, "injectVersionSymbol": None,
+            "injectCryptoHash": f"{HOST_OUT}/bin/bssl_inject_hash -in-object {quoted} -o {out}",
+            "injectVersionSymbol": f"{HOST_OUT}/bin/symbol_inject -i {quoted} -o {out} -s soong_build_number "
+                                   f"-from 'SOONG BUILD NUMBER PLACEHOLDER' -v $(cat {BUILD_NUMBER})",
         }
         if rule == "ar":
             return Step(f"rm -f {out} && {clang}/llvm-ar crsPD --format=gnu {out} @{out}.rsp", [out], ins, response=quoted)
@@ -229,13 +244,9 @@ class Elements:
             objects = " ".join(map(shell_escape, ins[:len(ins) - len(archives)]))
             return Step(f"rm -f {out} && {clang}/llvm-ar crsPD --format=gnu {out} @{out}.rsp && "
                         f"{clang}/llvm-ar cqsL --format=gnu {out} {values['arLibs']}", [out], ins, response=objects)
-        if rule == "injectCryptoHash":
-            tool = f"{HOST_OUT}/bin/bssl_inject_hash"
-            return Step(f"{tool} -in-object {quoted} -o {out}", [out], ins + [tool])
-        command = commands[rule]
-        if command is None:
-            raise Unsupported(f"rule {rule}")
-        return Step(command, [out], ins)
+        tools = {"injectCryptoHash": [f"{HOST_OUT}/bin/bssl_inject_hash"],
+                 "injectVersionSymbol": [f"{HOST_OUT}/bin/symbol_inject", BUILD_NUMBER]}.get(rule, [])
+        return Step(commands[rule], [out], ins + tools)
 
     def _rustc(self, action: Action) -> Step:
         out, values, tools = action.outs[0], action.vars, f"{HOST_OUT}/bin"
@@ -251,11 +262,13 @@ class Elements:
     def _rust(self, module: TreeModule, properties: Properties, variant: CcVariant) -> Recipe:
         recipe = Recipe()
         if variant.rust == "source":
-            raise Unsupported(module.type)
+            return self.generators.rust_source(module, properties, variant)
         build = self.actions.build(module, variant)
         for action in build.actions:
             if action.rule == "writeFile":
                 recipe.texts[action.outs[0]] = action.vars["content"] + "\n"
+            elif action.rule == "rustStub":
+                self._rust_stub(module, properties, variant, action, recipe)
             else:
                 recipe.steps.append(self._step(action))
                 self._add_options(recipe, action.vars.get("linkFlags", "").split())
@@ -263,7 +276,19 @@ class Elements:
             names = ["**/*.md", "**/*.rs", "**/*.h"] if properties.bool("use_expansive_default_srcs", True) else []
             names += [f"{self.actions.rust.version}/{n}" for n in properties.strings("toolchain_srcs")]
             recipe.uses += self.flags.expand(module, variant, names + properties.strings("srcs"), [])
+        if not variant.target.is_device and module.type in RUST_BINARY_TYPES:
+            self._install(module, properties, variant, build.output, recipe)
         return recipe
+
+    def _rust_stub(self, module, properties: Properties, variant: CcVariant, action: Action, recipe: Recipe):
+        """See BuildRustStubs()."""
+        (out,), (source,) = action.outs, action.ins
+        flags = self.flags.rust_stub(module, variant, os.path.basename(out))
+        compiled = self.flags.out_dir(module, variant, "obj", os.path.splitext(source)[0] + ".o")
+        recipe.flags["c"] = " ".join(flags.compile("c"))
+        recipe.steps += [
+            self._stub_source(module, properties, variant, recipe), Step("", [compiled], [source], "c"),
+            Step(f"{self.clang}/clang++ {compiled} -o {out} {' '.join(flags.link())}", [out], [compiled])]
 
     def _add_options(self, recipe: Recipe, options: List[str]):
         """Find what options refer to."""
@@ -335,7 +360,9 @@ class Elements:
                 options = "--apex"
         if level.isdigit():
             level = native_api_level(level)
-        path = self.flags._expand_name(module, variant, symbols)[0]
+        path = next(iter(self.flags._expand_name(module, variant, symbols)), "") if symbols else ""
+        if not path:
+            raise Unsupported("stubs without a symbol file")
         gen_dir = self.flags.gen_dir(module, variant)
         outs = [os.path.join(gen_dir, name) for name in ("stub.c", "stub.map", "abi_symbol_list.txt")]
         tool = f"{HOST_OUT}/bin/ndkstubgen"
@@ -355,7 +382,9 @@ class Elements:
             options.append(f"--plugin=protoc-gen-{plugin}={HOST_OUT}/bin/{os.path.basename(tool)}")
             ins.append(tool)
         elif kind.startswith("nanopb"):
-            raise Unsupported("nanopb")
+            output = f"--nanopb_out=-T:{directory}"
+            options.append(f"--plugin={HOST_OUT}/bin/protoc-gen-nanopb")
+            ins += [self._tool("protoc-gen-nanopb", module), f"{os.path.splitext(path)[0]}.options"]
         else:
             output = f"--cpp_out={'lite' if kind == 'lite' else ''}:{directory}"
         includes = [os.path.normpath(os.path.join(module.path, d)) for d in proto.strings("local_include_dirs")]
@@ -382,6 +411,8 @@ class Elements:
 
     def _tool(self, name: str, module: TreeModule) -> str:
         """The output of a program for the build machine."""
+        if f"{HOST_OUT}/bin/{name}" in PROVIDED:
+            return f"{HOST_OUT}/bin/{name}"
         found = self.resolver.find(name, module)
         if found is None:
             raise Unsupported(f"tool {name}")
@@ -451,10 +482,11 @@ class Elements:
             files = self.flags.expand(library, variant, own.strings("srcs") + own.strings("data"),
                                       own.strings("exclude_srcs"))
             for path in files:
-                if path.endswith(".proto"):
-                    raise Unsupported("Python with .proto files")
                 target = os.path.normpath(os.path.join(own.string("pkg_path"), path.relative))
-                recipe.steps.append(Step(f"cp {path} {out_dir}/{target}", [f"{out_dir}/{target}"], [path]))
+                step = Step(f"cp {path} {out_dir}/{target}", [f"{out_dir}/{target}"], [path])
+                if path.endswith(".proto"):
+                    target, step = self._python_proto(library, own, path, target, out_dir)
+                recipe.steps.append(step)
                 recipe.installs[f"{root}/{target}"] = f"{out_dir}/{target}"
             for name in own.strings("libs"):
                 found = self.resolver.find(name, library)
@@ -470,6 +502,29 @@ class Elements:
                                 f"exec {PYTHON} -s {root}/{main} \"$@\"\n")
         recipe.installs[f"{HOST_OUT}/bin/{module.name}"] = script
         return recipe
+
+    def _python_proto(self, module, properties: Properties, path: Source, target: str, out_dir: str) -> Tuple[str, Step]:
+        """See genProto() in python/proto.go."""
+        includes = properties.group("proto").strings("include_dirs")
+        base = path.removesuffix(path.relative).rstrip("/")
+        target = os.path.splitext(target)[0] + "_pb2.py"
+        directory = os.path.join(out_dir, properties.string("pkg_path")).rstrip("/")
+        ins = [path, self._tool("aprotoc", module), *self.files.find(f"{base}/**/*.proto")]
+        for include in includes:
+            ins += self.files.find(f"{include}/**/*.proto")
+        return target, Step(f"{HOST_OUT}/bin/aprotoc --python_out=:{directory} -I {base} "
+                            f"{' '.join(f'-I{i}' for i in includes)} {path}", [f"{out_dir}/{target}"], unique(ins))
+
+    def _prebuilt_tool(self, module: TreeModule, properties: Properties, variant: CcVariant) -> Recipe:
+        """Programs find their other files next to them, so this makes a script that runs the original."""
+        if module.type == "llvm_prebuilt_build_tool":
+            source, deps = f"{self.clang}/{module.name}", []
+        else:
+            source = self.flags._expand_name(module, variant, properties.string("src"))[0]
+            deps = self.flags.expand(module, variant, properties.strings("deps"), [])
+        script = self.flags.out_dir(module, variant, module.name)
+        return Recipe(texts={script: f'#!/bin/sh\nexec {source} "$@"\n'}, uses=[source, *deps],
+                      installs={f"{HOST_OUT}/bin/{module.name}": script})
 
     # ---- Writing -------------------------------------------------------------
 

@@ -1,4 +1,5 @@
 {
   "external/pcre/include": ["external/pcre/src/pcre2.h.generic"],
+  "system/core/libprocessgroup/setup": ["system/core/libprocessgroup/internal.h"],
   "system/core/libprocessgroup/util": ["system/core/libprocessgroup/internal.h"]
 }

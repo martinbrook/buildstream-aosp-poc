@@ -7,13 +7,14 @@ from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from .cc_deps import CcVariant
-from .cc_flags import NO_VARIANT, CcFlags, Source
+from .cc_flags import NO_VARIANT, CcFlags, Exports, Source, shell_escape
 from .properties import Properties
 from .tree import TreeModule
 
 HOST_OUT = "out/host/linux-x86"
 BUILD_TOOLS = "prebuilts/build-tools/linux-x86/bin"
 JDK = "prebuilts/jdk/jdk25/linux-x86"
+RUST_TOOLCHAIN = "prebuilts/rust-toolchain/linux-x86/1.96.0"
 VERSION_SUFFIX = re.compile(r"-V(\d+)$")
 
 
@@ -50,6 +51,44 @@ def aidl_type(path: str) -> str:
     """The name of an interface without the I. See aidl_to_cpp_common.cpp."""
     name = os.path.splitext(os.path.basename(path))[0]
     return name[1:] if len(name) >= 2 and name[0] == "I" and name[1].upper() == name[1] else name
+
+
+# What the tblgen programs make, by the end of the name: see outToGenerator()
+TBLGEN = {
+    "AttrDump.inc": "clang-attr-dump", "AttrImpl.inc": "clang-attr-impl",
+    "AttrHasAttributeImpl.inc": "clang-attr-has-attribute-impl", "AttrList.inc": "clang-attr-list",
+    "AttrSpellingListIndex.inc": "clang-attr-spelling-index", "AttrPCHRead.inc": "clang-attr-pch-read",
+    "AttrPCHWrite.inc": "clang-attr-pch-write", "Attrs.inc": "clang-attr-classes",
+    "AttrParserStringSwitches.inc": "clang-attr-parser-string-switches", "AttrVisitor.inc": "clang-attr-ast-visitor",
+    "AttrParsedAttrKinds.inc": "clang-attr-parsed-attr-kinds", "AttrParsedAttrImpl.inc": "clang-attr-parsed-attr-impl",
+    "AttrParsedAttrList.inc": "clang-attr-parsed-attr-list",
+    "AttrTemplateInstantiate.inc": "clang-attr-template-instantiate", "Checkers.inc": "clang-sa-checkers",
+    "CommentCommandInfo.inc": "clang-comment-command-info", "CommentCommandList.inc": "clang-comment-command-list",
+    "CommentHTMLNamedCharacterReferences.inc": "clang-comment-html-named-character-references",
+    "CommentHTMLTagsProperties.inc": "clang-comment-html-tags-properties",
+    "CommentHTMLTags.inc": "clang-comment-html-tags", "CommentNodes.inc": "clang-comment-nodes",
+    "DiagnosticGroups.inc": "clang-diag-groups", "DiagnosticIndexName.inc": "clang-diag-groups",
+    "DeclNodes.inc": "clang-decl-nodes", "StmtNodes.inc": "clang-stmt-nodes", "arm_neon.inc": "arm-neon-sema",
+    "arm_neon.h": "arm-neon", "GenRegisterInfo.inc": "register-info", "GenInstrInfo.inc": "instr-info",
+    "GenAsmWriter.inc": "asm-writer", "GenAsmWriter1.inc": "asm-writer -asmwriternum=1",
+    "GenAsmMatcher.inc": "asm-matcher", "GenCodeEmitter.inc": "emitter", "GenMCCodeEmitter.inc": "emitter",
+    "GenMCPseudoLowering.inc": "pseudo-lowering", "GenDAGISel.inc": "dag-isel",
+    "GenDisassemblerTables.inc": "disassembler", "GenSystemOperands.inc": "searchable-tables",
+    "GenEDInfo.inc": "enhanced-disassembly-info", "GenFastISel.inc": "fast-isel", "GenSubtargetInfo.inc": "subtarget",
+    "GenCallingConv.inc": "callingconv", "GenIntrinsics.inc": "intrinsics", "GenDecoderTables.inc": "arm-decoder",
+    "Options.inc": "opt-parser-defs", "Attributes.inc": "attrs", "AttributesCompatFunc.inc": "attrs",
+    "Intrinsics.gen": "intrinsic",
+}
+
+
+def _tblgen_option(name: str) -> str:
+    match = re.fullmatch(r"Diagnostic(\w+)Kinds\.inc", name)
+    if match:
+        return f"-gen-clang-diags-defs -clang-component={match[1]}"
+    option = TBLGEN.get(name) or next((v for k, v in TBLGEN.items() if k[0] in "GO" and name.endswith(k)), None)
+    if option is None:
+        raise Unsupported(f"tblgen for {name}")
+    return f"-gen-{option}"
 
 
 class Generators:
@@ -383,6 +422,19 @@ class Generators:
                  [*sources, *self.flags.expand(module, NO_VARIANT, own.strings("include_files"), []), tool]),
             Step(f"cp {sources[0]} {copy}", [copy], sources[:1])])
 
+    def tblgen(self, module: TreeModule) -> Recipe:
+        """Those that external/llvm and external/clang bring along for Soong."""
+        name = module.type.replace("_", "-")
+        properties = self._interface(module)
+        source = os.path.join(module.path, properties.string("in"))
+        directories = [module.path, "external/llvm/include", "external/llvm/lib/Target"]
+        directories += ["external/clang/include"] if name == "clang-tblgen" else []
+        directories.append(os.path.dirname(source))
+        ins = [source, self._tool(name, module), *self._files(directories, ".td")]
+        includes = " ".join(f"-I {d}" for d in directories)
+        return Recipe([Step(f"{HOST_OUT}/bin/{name} {includes} {_tblgen_option(os.path.basename(out))} -o {out} {source}",
+                            [out], ins) for out in self.flags.outputs(module, NO_VARIANT)])
+
     def gensrcs(self, module: TreeModule, properties: Properties, variant: CcVariant, expand) -> Recipe:
         """Runs the command for each source. See NewGenSrcs()."""
         recipe = Recipe()
@@ -392,3 +444,170 @@ class Generators:
             recipe.steps.append(Step(f"bash -c {shlex.quote(command)}", [out], [path, *ins]))
         recipe.uses = [*sources, *self.flags.expand(module, variant, properties.strings("data"), [])]
         return recipe
+
+    # ---- Sources in Rust -----------------------------------------------------
+
+    def rust_source(self, module: TreeModule, properties: Properties, variant: CcVariant) -> Recipe:
+        kind, outs = module.type, self.flags.rust_sources(module, variant)
+        if kind == "rust_aconfig_library":
+            declarations = self.resolver.find(properties.string("aconfig_declarations"), module)
+            if declarations is None:
+                raise Unsupported("aconfig library without declarations")
+            package = self.resolver.properties(declarations, variant.target).string("package")
+            cache = self._aconfig_cache(declarations)
+            return Recipe([Step(
+                f"{BUILD_TOOLS}/aconfig create-rust-lib --mode {properties.string('mode', 'production')} "
+                f"--package {package} --cache {cache} --out {self.flags.gen_dir(module, variant)}", outs, [cache])])
+        if kind == "aidl_rust_library":
+            return self._aidl_rust(module, properties, outs)
+        if kind.startswith("rust_protobuf"):
+            return self._rust_protobuf(module, properties, variant, outs)
+        if kind.startswith("rust_bindgen"):
+            return self._bindgen(module, properties, variant, outs)
+        if kind == "sysprop_rust_library":
+            return self._sysprop_rust(module, properties, variant, outs)
+        raise Unsupported(kind)
+
+    def _sysprop_rust(self, module, properties: Properties, variant: CcVariant, outs: List[Source]) -> Recipe:
+        """See sysprop_library.go."""
+        recipe, tool = Recipe(), self._tool("sysprop_rust", module)
+        lines = ["//! Autogenerated system property accessors."]
+        paths = self.flags.expand(module, variant, properties.strings("sysprop_srcs"), [])
+        for path, out in zip(paths, outs[1:]):
+            directory = os.path.dirname(out)
+            recipe.steps.append(Step(f"{HOST_OUT}/bin/sysprop_rust --scope {properties.string('scope')} "
+                                     f"--rust-output-dir {directory} {path}", [out], [path, tool]))
+            lines.append(f"pub mod {os.path.basename(directory)};")
+        recipe.texts[outs[0]] = "\n".join(lines) + "\n"
+        return recipe
+
+    def _aidl_rust(self, module: TreeModule, properties: Properties, outs: List[Source]) -> Recipe:
+        """See aidl_rust_source_provider.go."""
+        source = self.resolver.find(properties.string("source_gen"), module)
+        if source is None:
+            raise Unsupported("AIDL library without sources")
+        ins = self.flags.outputs(source, NO_VARIANT)
+        imports = [f"-I{re.sub('[-.]', '_', VERSION_SUFFIX.sub('', n))}"
+                   for n in properties.group("aidl_interface").strings("imports")]
+        tool = self._tool("aidl_rust_glue", module)
+        return Recipe([Step(f"{HOST_OUT}/bin/aidl_rust_glue {outs[0]} {self.flags.gen_dir(source, NO_VARIANT)} "
+                            f"{' '.join(ins + imports)}", outs, [*ins, tool])])
+
+    def _rust_protobuf(self, module, properties: Properties, variant: CcVariant, outs: List[Source]) -> Recipe:
+        """See rust/protobuf.go."""
+        protos, services = (self.flags.expand(module, variant, properties.strings(n), [])
+                            for n in ("protos", "grpc_protos"))
+        directory = os.path.dirname(outs[0])
+        extra = properties.strings("proto_flags")
+        includes = []
+        for option, following in zip(extra, [*extra[1:], ""]):
+            path = following if option == "-I" else option[2:].strip() if option.startswith("-I") else ""
+            includes += [path] if path and "$" not in path else []
+        needed = list(includes)
+        plugin = self._tool("protoc-gen-rs", module)
+        options = [f"-I{d}" for d in includes] + [f"--plugin=protoc-gen-rs={HOST_OUT}/bin/protoc-gen-rs"]
+        ins = [*protos, *services, plugin, self._tool("aprotoc", module)]
+        # Those of C libraries, and those of the .proto files of other libraries in Rust
+        for dep in self.resolver.deps(module, variant):
+            if dep.kind not in ("header", "static", "whole static", "shared", "rustlib"):
+                continue
+            found, resolved = self.resolver.resolve(module, variant, dep)
+            if found is None:
+                continue
+            if dep.kind != "rustlib":
+                directories = [d.path for d in self.flags.exports(found, resolved).dirs]
+            elif found.type.startswith("rust_protobuf"):
+                theirs = self.resolver.properties(found, variant.target)
+                files = self.flags.expand(found, resolved, theirs.strings("protos") + theirs.strings("grpc_protos"), [])
+                directories = self.flags._paths(found, theirs.strings("exported_include_dirs"))
+                directories += [p.removesuffix(p.relative) for p in files]
+                ins += files
+            else:
+                continue
+            options += [f"-I{d}" for d in directories if f"-I{d}" not in options]
+            needed += directories
+        options += extra
+        ins += self._files(dict.fromkeys(d.rstrip("/") for d in needed if d), ".proto")
+        recipe = Recipe()
+        for path in protos + services:
+            name = os.path.splitext(os.path.basename(path))[0]
+            made, command = [f"{directory}/{name}.rs"], list(options)
+            if path in services:
+                made.append(f"{directory}/{name}_grpc.rs")
+                command += [f"--grpc_out={directory}", f"--plugin=protoc-gen-grpc={HOST_OUT}/bin/grpc_rust_plugin"]
+                ins.append(self._tool("grpc_rust_plugin", module))
+            root = "." if properties.bool("canonical_path_from_root") else path.removesuffix(path.relative)
+            recipe.steps.append(Step(f"{HOST_OUT}/bin/aprotoc --rs_out=:{directory} -I {root} {' '.join(command)} {path}",
+                                     made, [path, *ins]))
+        names = [[os.path.splitext(os.path.basename(p))[0] for p in paths] for paths in (protos, services)]
+        lines = ["// @Soong generated Source"] + [f"pub mod {n};" for n in names[0]]
+        lines += [line for n in names[1] for line in (f"pub mod {n};", f"pub mod {n}_grpc;")]
+        if services:
+            lines += ["pub mod empty {", "    pub use protobuf::well_known_types::empty::Empty;", "}",
+                      "pub mod wrappers {", "    pub use protobuf::well_known_types::wrappers::*;", "}"]
+        recipe.texts[outs[0]] = "\n".join(lines) + "\n"
+        return recipe
+
+    def _bindgen(self, module: TreeModule, properties: Properties, variant: CcVariant, outs: List[Source]) -> Recipe:
+        """See rust/bindgen.go."""
+        config, target = self.flags.defaults, variant.target
+        toolchain = config.target(target)
+        options = list(config.flags["commonGlobalCflags"])
+        options += config.flags["deviceGlobalCflags"] + ["-nostdlibinc"] if target.is_device else []
+        options += [f"-target {self._triple(target)}", *toolchain["cflags"], *toolchain["late"]]
+        if variant.image in ("vendor", "product"):
+            options += ["-D__ANDROID_VNDK__", f"-D__ANDROID_{variant.image.upper()}__",
+                        f"-D__ANDROID_VENDOR_API__={self.resolver.settings.vendor_api_level}"]
+        options += ["-D__ANDROID_RECOVERY__"] if variant.image == "recovery" else []
+        options += ["-D__ANDROID_APEX__"] if variant.apex else []
+        options += ["-D__ANDROID_NATIVE_BRIDGE__"] if target.native_bridge else []
+        exports = Exports()
+        for dep in self.resolver.deps(module, variant):
+            if dep.kind in ("header", "static", "whole static", "shared"):
+                found, resolved = self.resolver.resolve(module, variant, dep)
+                if found is not None:
+                    exports.add(self.flags.exports(found, resolved))
+        recipe = Recipe()
+        directories = [list(dict.fromkeys(d.path for d in dirs)) for dirs in (exports.dirs, exports.system_dirs)]
+        options += dict.fromkeys(exports.flags)
+        options += [f"-I{d}" for d in directories[0]] + [f"-isystem {d}" for d in directories[1]]
+        local = self.flags._paths(module, properties.strings("local_include_dirs"))
+        options += [shell_escape(f) for f in properties.strings("cflags")] + [f"-I{d}" for d in local]
+        wrapper = self.flags._expand_name(module, variant, properties.string("wrapper_src"))[0]
+        recipe.include_dirs = [*directories[0], *directories[1], *local, os.path.dirname(wrapper)]
+
+        c_std, cpp_std = properties.string("c_std"), properties.string("cpp_std")
+        is_cpp = bool(cpp_std) or not c_std and wrapper.endswith((".hpp", ".hh"))
+        standard = cpp_std if is_cpp else c_std
+        if standard in ("", "default"):
+            standard = config.cpp_std if is_cpp else config.c_std
+        elif standard == "experimental":
+            standard = config.experimental_cpp_std if is_cpp else config.experimental_c_std
+        options.append(f"-std={standard}")
+        options += ["-x c++", *map(shell_escape, properties.strings("cppflags"))] if is_cpp else ["-x c"]
+        options += ["-Wno-unused-command-line-argument", "-Wno-unknown-warning-option", "-Wno-pragma-once-outside-header"]
+
+        rust = f"--rust-target {self._rust_version}"
+        flags = ["--blocklist-type max_align_t", rust, *map(shell_escape, properties.strings("bindgen_flags"))]
+        functions = str(outs[1]) if len(outs) > 1 else ""
+        if functions:
+            flags.append(f"--experimental --wrap-static-fns --wrap-static-fns-path={functions}")
+        files = self.flags._paths(module, properties.strings("bindgen_flag_files"))
+        name = properties.string("custom_bindgen") or "bindgen"
+        postprocess = f"{HOST_OUT}/bin/bindgen_postprocess"
+        rustfmt = f"{RUST_TOOLCHAIN}/bin/rustfmt"
+        clang = config.clang_dir
+        recipe.steps.append(Step(
+            f"CLANG_PATH={clang}/bin/clang LIBCLANG_PATH={clang}/lib/ RUSTFMT={rustfmt} {HOST_OUT}/bin/{name} "
+            f"{' '.join(flags)} $(cat {' '.join(['/dev/null', *files])}) {wrapper} -o {outs[0]} -- -MD -MF {outs[0]}.d "
+            f"{' '.join(options)} && {postprocess} '{functions}' '{wrapper}'",
+            list(outs), [wrapper, *files, self._tool(name, module), postprocess, rustfmt, f"{clang}/lib/libclang.so"]))
+        return recipe
+
+    @staticmethod
+    def _triple(target) -> str:
+        return {"arm64": "aarch64", "arm": "armv7a", "x86": "i686"}.get(target.arch, target.arch) + (
+            ("-linux-androideabi" if target.arch == "arm" else "-linux-android") if target.is_device
+            else "-unknown-linux-gnu")
+
+    _rust_version = RUST_TOOLCHAIN.rpartition("/")[2]

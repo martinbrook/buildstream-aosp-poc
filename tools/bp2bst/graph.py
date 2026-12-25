@@ -19,6 +19,7 @@ class Graph:
     # What the first is needed for by the second
     kinds: Dict[Tuple[Node, Node], str] = field(default_factory=dict)
     modules: Dict[Node, TreeModule] = field(default_factory=dict)
+    variants: Dict[Node, CcVariant] = field(default_factory=dict)
     # What there is no module for, or what cannot be evaluated, and who needs it
     missing: Dict[str, str] = field(default_factory=dict)
 
@@ -51,7 +52,7 @@ def walk(resolver: OtherResolver, start: Iterable[Tuple[TreeModule, CcVariant]])
     def node_of(module: TreeModule, variant: CcVariant) -> Node:
         node = f"//{module.namespace}:{resolver.tree.unique_name(module)}", variant.name
         if node not in graph.modules:
-            graph.modules[node] = module
+            graph.modules[node], graph.variants[node] = module, variant
             todo.append((node, variant))
         return node
 

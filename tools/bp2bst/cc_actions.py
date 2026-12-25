@@ -286,7 +286,7 @@ class CcActions:
                     module, variant.target).strings("asflags"):
                 rule = "ccNoDeps"
             out = self.flags.out_dir(module, variant, "obj", directory, self._in_tree(base) + ".o")
-            build.actions.append(Action(rule, [out], [path], {"language": language(path) or ""}))
+            build.actions.append(Action(rule, [out], [path], {"language": language(path) or "yasm"}))
             result.append(out)
         return result
 
