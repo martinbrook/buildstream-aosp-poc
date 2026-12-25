@@ -8,6 +8,7 @@ are sources.
 
 import bisect
 import functools
+import hashlib
 import json
 import os
 import re
@@ -49,6 +50,7 @@ PROVIDED = {
     **{f"{RUST_TOOLCHAIN}/{name}/": "android-tools/rust.bst" for name in (
         "bin", "lib64", "lib/rustlib/x86_64-unknown-linux-gnu", "lib/rustlib/i686-unknown-linux-gnu")},
 }
+MAX_NAME = 220
 BASE = "android-tools/base.bst"
 CLANG = "android-tools/clang.bst"
 GO_TOOLS = "android-tools/go-tools.bst"
@@ -276,6 +278,8 @@ class Elements:
 
     def _rustc(self, action: Action) -> Step:
         out, values, tools = action.outs[0], action.vars, f"{HOST_OUT}/bin"
+        # Soong leaves the profile out of the inputs that Ninja knows of
+        profiles = re.findall(r"-Zprofile-sample-use=(\S+)", values["rustcFlags"])
         link = f"{values['crtBegin']} {values['earlyLinkFlags']} {values['linkFlags']} {values['crtEnd']}"
         programs = [f"{tools}/{n}" for n in ("soong_env", "rustc_wrapper", "rustc_linker")] + [f"{self.actions.rust.toolchain}/bin/rustc"]
         return Step(
@@ -283,7 +287,7 @@ class Elements:
             f"-C linker={programs[2]} -C link-args=\"--android-clang-bin={self.clang}/clang++ {values['linkerScriptFlags']}\" "
             f"-C link-args=@{out}.clang.rsp --emit {values['emitType']} -o {out} --emit dep-info={out}.d.raw {action.ins[0]} "
             f"{values['libFlags']} {values['rustcFlags']}",
-            [out], action.ins + action.implicits + programs, response=link, suffix=".clang.rsp")
+            [out], action.ins + action.implicits + profiles + programs, response=link, suffix=".clang.rsp")
 
     def _rust(self, module: TreeModule, properties: Properties, variant: CcVariant) -> Recipe:
         recipe = Recipe()
@@ -557,7 +561,11 @@ class Elements:
     @staticmethod
     def element_name(directory: str) -> str:
         """For a directory below out/."""
-        return "android/modules/" + os.path.relpath(directory, INTERMEDIATES) + ".bst"
+        name = "android/modules/" + os.path.relpath(directory, INTERMEDIATES)
+        if len(name) > MAX_NAME:
+            # BuildStream makes one directory name of it, which file systems limit to 255 bytes
+            name = f"{name[:MAX_NAME - 9].rstrip('/')}-{hashlib.sha256(name.encode()).hexdigest()[:8]}"
+        return name + ".bst"
 
     @staticmethod
     def headers_name(directory: str) -> str:

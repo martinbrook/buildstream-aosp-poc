@@ -99,6 +99,13 @@ class ElementsTest(ProjectsTest):
         with open(os.path.join(self.root, name), encoding="utf-8") as f:
             return yaml.safe_load(f)
 
+    def test_long_name(self):
+        prefix = "out/soong/.intermediates/"
+        self.assertEqual(Elements.element_name(prefix + "a/b"), "android/modules/a/b.bst")
+        first, second = (Elements.element_name(f"{prefix}{'a/' * 150}{n}") for n in "xy")
+        self.assertLess(len(first), 230)
+        self.assertNotEqual(first, second)
+
     def test_library(self):
         self._write("""
             cc_library_static { name: "x", srcs: ["a.c"], static_libs: ["l"], include_dirs: ["e/f/all"], PLAIN }
