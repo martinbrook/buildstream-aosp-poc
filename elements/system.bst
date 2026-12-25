@@ -1,16 +1,19 @@
-# What would go on the device: /system/bin and /system/lib64, without the
-# headers, static libraries and debug information
+# What would go on the device: /system/bin and /system/lib64
 
-kind: compose
+kind: script
 
 build-depends:
-- runtime/libcxx.bst
-- greet-app.bst
-- hello.bst
-- external/zlib/zlib_bench.bst
-- tests/api37.bst
-- tests/smoke.bst
+- android-tools/base.bst
 
-config:
-  include:
-  - runtime
+(?):
+- target_arch == "x86_64":
+    build-depends:
+      (>):
+      - x86_64/device.bst
+- target_arch == "arm64":
+    build-depends:
+      (>):
+      - arm64/device.bst
+
+(@):
+- include/install.yml

@@ -1,0 +1,21 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+
+build out/soong/.intermediates/external/abseil-cpp/absl_synchronization_graphcycles_internal_hdrs/gen/my_include_dir/absl/synchronization/internal/graphcycles.h: run external/abseil-cpp/absl/synchronization/internal/graphcycles.h
+  cmd = T=$$(mktemp -d) && ln -s "$$PWD"/* $$T && rm $$T/out && mkdir $$T/out && ln -s "$$PWD"/out/* $$T/out && (cd $$T && mkdir -p ./out/my_include_dir/absl/synchronization/internal && { mkdir -p ./out/my_include_dir ./out/temp && cp --parents external/abseil-cpp/absl/synchronization/internal/graphcycles.h ./out/temp && rm -rf ./out/my_include_dir/* && mv ./out/temp/external/abseil-cpp/absl ./out/my_include_dir/ && rm -rf ./out/temp; }) && mv $$T/./out/my_include_dir/absl/synchronization/internal/graphcycles.h out/soong/.intermediates/external/abseil-cpp/absl_synchronization_graphcycles_internal_hdrs/gen/my_include_dir/absl/synchronization/internal/graphcycles.h && rm -r $$T

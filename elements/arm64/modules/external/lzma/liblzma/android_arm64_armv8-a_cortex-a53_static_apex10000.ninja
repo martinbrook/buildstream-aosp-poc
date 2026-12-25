@@ -1,0 +1,176 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+flags_c = -nostdlibinc -D__ANDROID_APEX__ -Werror=implicit-function-declaration -fstack-clash-protection -D__BIONIC_NO_PAGE_SIZE_MACRO -O2 -Wall -Wextra -Wpointer-arith -Wunguarded-availability -Werror=bool-operation -Werror=date-time -Werror=format-security -Werror=int-conversion -Werror=multichar -Werror=pragma-pack -Werror=pragma-pack-suspicious-include -Werror=sizeof-array-div -Werror=sizeof-pointer-memaccess -Werror=string-plus-int -Werror=unreachable-code-loop-increment -Wno-error=deprecated-declarations -Wno-c23-extensions -Wno-c99-designator -Wno-gnu-folding-constant -Wno-inconsistent-missing-override -Wno-error=reorder-init-list -Wno-reorder-init-list -Wno-sign-compare -Wno-unused -DANDROID -DNDEBUG -UDEBUG -D__compiler_offsetof=__builtin_offsetof -D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ -faddrsig -fdebug-default-version=5 -fcolor-diagnostics -ffp-contract=off -fno-exceptions -fno-strict-aliasing -fmessage-length=0 -gsimple-template-names -gz=zstd -no-canonical-prefixes -fdebug-prefix-map=/proc/self/cwd= -ftrivial-auto-var-init=zero -g -ffunction-sections -fdata-sections -fno-short-enums -funwind-tables -Wa,--noexecstack -D_FORTIFY_SOURCE=3 -fstack-protector-strong -Werror=non-virtual-dtor -Werror=address -Werror=sequence-point -Wno-enum-compare -Wno-enum-compare-switch -Wno-null-pointer-arithmetic -Wno-null-pointer-subtraction -Wno-string-concatenation -Wno-deprecated-non-prototype -Wno-unused -Wno-unused-but-set-variable -Wno-deprecated -Wno-tautological-constant-compare -march=armv8-a -mcpu=cortex-a53 -fstack-protector-strong -mbranch-protection=standard -target aarch64-linux-android10000 -fPIC -Iexternal/lzma/C -Iexternal/lzma -D__LIBC_API__=10000 -D__LIBM_API__=10000 -D__LIBDL_API__=10000 -Iexternal/scudo/standalone/include -Ibionic/libc/async_safe/include -Isystem/logging/liblog/include -Ibionic/libc/system_properties/include -Isystem/core/property_service/libpropertyinfoparser/include -isystem bionic/libc/include -isystem bionic/libc/kernel/uapi/asm-arm64 -isystem bionic/libc/kernel/uapi -isystem bionic/libc/kernel/android/scsi -isystem bionic/libc/kernel/android/uapi -DZ7_ST -Wall -Werror -Wno-empty-body -Wno-enum-conversion -Wno-logical-op-parentheses -Wno-self-assign -flto=thin -fsplit-lto-unit -std=gnu23 -Isystem/core/include -Isystem/logging/liblog/include -Isystem/media/audio/include -Ihardware/libhardware/include -Ihardware/libhardware_legacy/include -Ihardware/ril/include -Iframeworks/native/include -Iframeworks/native/opengl/include -Iframeworks/av/include -Werror=address-of-temporary -Werror=dangling -Werror=format-insufficient-args -Werror=fortify-source -Werror=incompatible-function-pointer-types -Werror=int-in-bool-context -Werror=int-to-pointer-cast -Werror=null-dereference -Werror=return-type -Werror=xor-used-as-pow -Wno-missing-field-initializers -Wno-packed-non-pod -Wno-error=tautological-constant-compare -Wno-implicit-int-float-conversion -Wno-tautological-overlap-compare -Wno-deprecated-copy -Wno-zero-as-null-pointer-constant -Wno-deprecated-anon-enum-enum-conversion -Wno-deprecated-enum-enum-conversion -Wno-error=pessimizing-move -Wno-non-c-typedef-for-linkage -Wno-align-mismatch -Wno-error=unused-but-set-parameter -Wno-error=deprecated -Wno-error=invalid-offsetof -Wno-error=nontrivial-memcall -Wno-invalid-specialization -Wno-unterminated-string-initialization -Wno-implicit-int-conversion-on-negation -Wno-default-const-init-field-unsafe -Wno-default-const-init-var-unsafe -Wno-preferred-type-bitfield-enum-conversion -Wno-implicit-enum-enum-cast -Wno-character-conversion -Wno-error=uninitialized-const-pointer -Wno-incompatible-pointer-types -Wno-c2y-extensions -Wno-vla-cxx-extension -Wno-cast-function-type-mismatch -Wno-format-insufficient-args -Wno-misleading-indentation -Wno-unused -Wno-unused-parameter -Wno-unused-but-set-parameter -Wno-unused-variable -Wno-unqualified-std-cast-call -Wno-array-parameter -Wno-gnu-offsetof-extensions -Wno-pessimizing-move -Wno-pointer-to-int-cast
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zAlloc.o: cc external/lzma/C/7zAlloc.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zArcIn.o: cc external/lzma/C/7zArcIn.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zBuf2.o: cc external/lzma/C/7zBuf2.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zBuf.o: cc external/lzma/C/7zBuf.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zCrc.o: cc external/lzma/C/7zCrc.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zCrcOpt.o: cc external/lzma/C/7zCrcOpt.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zDec.o: cc external/lzma/C/7zDec.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zFile.o: cc external/lzma/C/7zFile.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zStream.o: cc external/lzma/C/7zStream.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Aes.o: cc external/lzma/C/Aes.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/AesOpt.o: cc external/lzma/C/AesOpt.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Alloc.o: cc external/lzma/C/Alloc.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Bcj2.o: cc external/lzma/C/Bcj2.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Bra86.o: cc external/lzma/C/Bra86.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Bra.o: cc external/lzma/C/Bra.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/BraIA64.o: cc external/lzma/C/BraIA64.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/CpuArch.o: cc external/lzma/C/CpuArch.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Delta.o: cc external/lzma/C/Delta.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/LzFind.o: cc external/lzma/C/LzFind.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Lzma2Dec.o: cc external/lzma/C/Lzma2Dec.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Lzma2Enc.o: cc external/lzma/C/Lzma2Enc.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Lzma86Dec.o: cc external/lzma/C/Lzma86Dec.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Lzma86Enc.o: cc external/lzma/C/Lzma86Enc.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/LzmaDec.o: cc external/lzma/C/LzmaDec.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/LzmaEnc.o: cc external/lzma/C/LzmaEnc.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/LzmaLib.o: cc external/lzma/C/LzmaLib.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Ppmd7.o: cc external/lzma/C/Ppmd7.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Ppmd7Dec.o: cc external/lzma/C/Ppmd7Dec.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Ppmd7Enc.o: cc external/lzma/C/Ppmd7Enc.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Sha256.o: cc external/lzma/C/Sha256.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Sha256Opt.o: cc external/lzma/C/Sha256Opt.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Sort.o: cc external/lzma/C/Sort.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Xz.o: cc external/lzma/C/Xz.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzCrc64.o: cc external/lzma/C/XzCrc64.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzCrc64Opt.o: cc external/lzma/C/XzCrc64Opt.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzDec.o: cc external/lzma/C/XzDec.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzEnc.o: cc external/lzma/C/XzEnc.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzIn.o: cc external/lzma/C/XzIn.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/liblzma.a: run_rsp out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zAlloc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zArcIn.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zBuf2.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zBuf.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zCrc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zCrcOpt.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zDec.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zFile.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zStream.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Aes.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/AesOpt.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Alloc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Bcj2.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Bra86.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Bra.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/BraIA64.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/CpuArch.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Delta.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/LzFind.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Lzma2Dec.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Lzma2Enc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Lzma86Dec.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Lzma86Enc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/LzmaDec.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/LzmaEnc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/LzmaLib.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Ppmd7.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Ppmd7Dec.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Ppmd7Enc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Sha256.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Sha256Opt.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Sort.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Xz.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzCrc64.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzCrc64Opt.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzDec.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzEnc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzIn.o
+  cmd = rm -f out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/liblzma.a && prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-ar crsPD --format=gnu out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/liblzma.a @out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/liblzma.a.rsp
+  response = out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zAlloc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zArcIn.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zBuf2.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zBuf.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zCrc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zCrcOpt.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zDec.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zFile.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/7zStream.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Aes.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/AesOpt.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Alloc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Bcj2.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Bra86.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Bra.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/BraIA64.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/CpuArch.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Delta.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/LzFind.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Lzma2Dec.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Lzma2Enc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Lzma86Dec.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Lzma86Enc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/LzmaDec.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/LzmaEnc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/LzmaLib.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Ppmd7.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Ppmd7Dec.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Ppmd7Enc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Sha256.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Sha256Opt.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Sort.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/Xz.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzCrc64.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzCrc64Opt.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzDec.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzEnc.o out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000/obj/external/lzma/C/XzIn.o
+  suffix = .rsp

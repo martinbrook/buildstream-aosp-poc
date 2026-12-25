@@ -1,0 +1,56 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+flags_c = -nostdlibinc -D__ANDROID_APEX__ -Werror=implicit-function-declaration -fstack-clash-protection -D__BIONIC_NO_PAGE_SIZE_MACRO -O2 -Wall -Wextra -Wpointer-arith -Wunguarded-availability -Werror=bool-operation -Werror=date-time -Werror=format-security -Werror=int-conversion -Werror=multichar -Werror=pragma-pack -Werror=pragma-pack-suspicious-include -Werror=sizeof-array-div -Werror=sizeof-pointer-memaccess -Werror=string-plus-int -Werror=unreachable-code-loop-increment -Wno-error=deprecated-declarations -Wno-c23-extensions -Wno-c99-designator -Wno-gnu-folding-constant -Wno-inconsistent-missing-override -Wno-error=reorder-init-list -Wno-reorder-init-list -Wno-sign-compare -Wno-unused -DANDROID -DNDEBUG -UDEBUG -D__compiler_offsetof=__builtin_offsetof -D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ -faddrsig -fdebug-default-version=5 -fcolor-diagnostics -ffp-contract=off -fno-exceptions -fno-strict-aliasing -fmessage-length=0 -gsimple-template-names -gz=zstd -no-canonical-prefixes -fdebug-prefix-map=/proc/self/cwd= -ftrivial-auto-var-init=zero -g -ffunction-sections -fdata-sections -fno-short-enums -funwind-tables -Wa,--noexecstack -D_FORTIFY_SOURCE=3 -fstack-protector-strong -Werror=non-virtual-dtor -Werror=address -Werror=sequence-point -march=armv8-a -mcpu=cortex-a53 -fstack-protector-strong -mbranch-protection=standard -target aarch64-linux-android10000 -DANDROID_STRICT -fPIC -Ibionic/libc/upstream-freebsd/android/include -Ibionic/libc/async_safe/include -Ibionic/libc/platform -Isystem/core/libcutils/include -Ibionic/libc -Isystem/logging/liblog/include -isystem bionic/libc/include -isystem bionic/libc/kernel/uapi/asm-arm64 -isystem bionic/libc/kernel/uapi -isystem bionic/libc/kernel/android/scsi -isystem bionic/libc/kernel/android/uapi -mllvm -improved-fs-discriminator=true -mllvm -enable-fs-discriminator=true -funique-internal-linkage-names -fdebug-info-for-profiling -Werror -D_LIBC=1 -Wunused -Wno-char-subscripts -Wno-deprecated-declarations -Wno-gcc-compat -Wframe-larger-than=2048 -Wno-reorder-init-list -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast -Werror=type-limits -Wexit-time-destructors -fno-builtin -DUSE_SCUDO -Wno-sign-compare -Wno-unused-parameter -include freebsd-compat.h -DSCUDO_ZERO_CONTENTS -std=gnu23 -std=gnu99 -Isystem/core/include -Isystem/logging/liblog/include -Isystem/media/audio/include -Ihardware/libhardware/include -Ihardware/libhardware_legacy/include -Ihardware/ril/include -Iframeworks/native/include -Iframeworks/native/opengl/include -Iframeworks/av/include -Werror=address-of-temporary -Werror=dangling -Werror=format-insufficient-args -Werror=fortify-source -Werror=incompatible-function-pointer-types -Werror=int-in-bool-context -Werror=int-to-pointer-cast -Werror=null-dereference -Werror=return-type -Werror=xor-used-as-pow -Wno-missing-field-initializers -Wno-packed-non-pod -Wno-error=tautological-constant-compare -Wno-implicit-int-float-conversion -Wno-tautological-overlap-compare -Wno-deprecated-copy -Wno-zero-as-null-pointer-constant -Wno-deprecated-anon-enum-enum-conversion -Wno-deprecated-enum-enum-conversion -Wno-error=pessimizing-move -Wno-non-c-typedef-for-linkage -Wno-align-mismatch -Wno-error=unused-but-set-parameter -Wno-error=deprecated -Wno-error=invalid-offsetof -Wno-error=nontrivial-memcall -Wno-invalid-specialization -Wno-unterminated-string-initialization -Wno-implicit-int-conversion-on-negation -Wno-default-const-init-field-unsafe -Wno-default-const-init-var-unsafe -Wno-preferred-type-bitfield-enum-conversion -Wno-implicit-enum-enum-cast -Wno-character-conversion -Wno-error=uninitialized-const-pointer -Wno-incompatible-pointer-types -Wno-c2y-extensions -Wno-vla-cxx-extension -Wno-cast-function-type-mismatch
+
+build out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/getopt_long.o: cc bionic/libc/upstream-freebsd/lib/libc/stdlib/getopt_long.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/hcreate.o: cc bionic/libc/upstream-freebsd/lib/libc/stdlib/hcreate.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/hcreate_r.o: cc bionic/libc/upstream-freebsd/lib/libc/stdlib/hcreate_r.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/hdestroy_r.o: cc bionic/libc/upstream-freebsd/lib/libc/stdlib/hdestroy_r.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/hsearch_r.o: cc bionic/libc/upstream-freebsd/lib/libc/stdlib/hsearch_r.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/qsort.o: cc bionic/libc/upstream-freebsd/lib/libc/stdlib/qsort.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/qsort_r.o: cc bionic/libc/upstream-freebsd/lib/libc/stdlib/qsort_r.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/quick_exit.o: cc bionic/libc/upstream-freebsd/lib/libc/stdlib/quick_exit.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/libc_freebsd.a: run_rsp out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/getopt_long.o out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/hcreate.o out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/hcreate_r.o out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/hdestroy_r.o out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/hsearch_r.o out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/qsort.o out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/qsort_r.o out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/quick_exit.o
+  cmd = rm -f out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/libc_freebsd.a && prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-ar crsPD --format=gnu out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/libc_freebsd.a @out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/libc_freebsd.a.rsp
+  response = out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/getopt_long.o out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/hcreate.o out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/hcreate_r.o out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/hdestroy_r.o out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/hsearch_r.o out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/qsort.o out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/qsort_r.o out/soong/.intermediates/bionic/libc/libc_freebsd/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-freebsd/lib/libc/stdlib/quick_exit.o
+  suffix = .rsp

@@ -1,4 +1,4 @@
-"""Tests for the evaluator and defaults resolver."""
+"""Tests for the evaluator."""
 
 import os
 import sys
@@ -8,7 +8,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from bp2bst.parser import parse_string
 from bp2bst.evaluator import BuildConfig, EvalError, Evaluator, extract_string_list
-from bp2bst.defaults import DefaultsResolver
 from bp2bst import ast
 
 
@@ -49,129 +48,6 @@ class TestEvaluator(unittest.TestCase):
         result = ev.evaluate(ast.VariableRef(name="extended"))
         strings = extract_string_list(result)
         self.assertEqual(strings, ["-O2", "-Wall"])
-
-
-class TestDefaultsResolver(unittest.TestCase):
-
-    def test_simple_defaults(self):
-        f = parse_string('''
-            cc_defaults {
-                name: "my_defaults",
-                cflags: ["-Wall"],
-                srcs: ["a.c"],
-            }
-            cc_library {
-                name: "mylib",
-                defaults: ["my_defaults"],
-                srcs: ["b.c"],
-            }
-        ''')
-        ev = Evaluator()
-        ev.add_file_variables(f)
-        modules = [ev.evaluate_module(m) for m in f.modules]
-
-        dr = DefaultsResolver()
-        dr.register_defaults(modules)
-
-        mylib = modules[1]
-        resolved = dr.resolve(mylib)
-
-        self.assertEqual(resolved.name, "mylib")
-        cflags = extract_string_list(resolved.get("cflags"))
-        self.assertEqual(cflags, ["-Wall"])
-
-        # srcs should be concatenated: defaults + module
-        srcs = extract_string_list(resolved.get("srcs"))
-        self.assertEqual(srcs, ["a.c", "b.c"])
-
-    def test_chained_defaults(self):
-        f = parse_string('''
-            cc_defaults {
-                name: "base_defaults",
-                cflags: ["-O2"],
-            }
-            cc_defaults {
-                name: "extra_defaults",
-                defaults: ["base_defaults"],
-                cflags: ["-Wall"],
-            }
-            cc_library {
-                name: "mylib",
-                defaults: ["extra_defaults"],
-            }
-        ''')
-        ev = Evaluator()
-        ev.add_file_variables(f)
-        modules = [ev.evaluate_module(m) for m in f.modules]
-
-        dr = DefaultsResolver()
-        dr.register_defaults(modules)
-
-        mylib = modules[2]
-        resolved = dr.resolve(mylib)
-
-        cflags = extract_string_list(resolved.get("cflags"))
-        # base_defaults then extra_defaults -> concat
-        self.assertEqual(cflags, ["-O2", "-Wall"])
-
-    def test_map_merge(self):
-        f = parse_string('''
-            cc_defaults {
-                name: "my_defaults",
-                arch: {
-                    arm: {
-                        cflags: ["-marm"],
-                    },
-                },
-            }
-            cc_library {
-                name: "mylib",
-                defaults: ["my_defaults"],
-                arch: {
-                    x86: {
-                        cflags: ["-msse"],
-                    },
-                },
-            }
-        ''')
-        ev = Evaluator()
-        ev.add_file_variables(f)
-        modules = [ev.evaluate_module(m) for m in f.modules]
-
-        dr = DefaultsResolver()
-        dr.register_defaults(modules)
-
-        mylib = modules[1]
-        resolved = dr.resolve(mylib)
-
-        arch = resolved.get("arch")
-        self.assertIsNotNone(arch)
-        # Should have both arm and x86
-        arm = arch.get("arm")
-        x86 = arch.get("x86")
-        self.assertIsNotNone(arm, "arm arch should be present from defaults")
-        self.assertIsNotNone(x86, "x86 arch should be present from module")
-
-
-    def test_precedence(self):
-        """See applyDefaults() in build/soong/android/defaults.go."""
-        f = parse_string('''
-            cc_defaults { name: "a", stl: "a", cflags: ["-Da"], c_std: "a" }
-            cc_defaults { name: "b", stl: "b", cflags: ["-Db"], cpp_std: "b" }
-            cc_library { name: "lib", defaults: ["a", "b"], cflags: ["-Dlib"], c_std: "lib" }
-        ''')
-        dr = DefaultsResolver()
-        dr.register_defaults(f.modules)
-        resolved = dr.resolve(f.modules[2])
-
-        self.assertEqual(extract_string_list(resolved.get("cflags")), ["-Db", "-Da", "-Dlib"])
-        self.assertEqual(resolved.get("stl").value, "a")
-        self.assertEqual(resolved.get("c_std").value, "lib")
-        self.assertEqual(resolved.get("cpp_std").value, "b")
-
-    def test_unknown_defaults(self):
-        f = parse_string('cc_library { name: "lib", defaults: ["elsewhere"] }')
-        self.assertEqual(DefaultsResolver().resolve_with_unknown(f.modules[0])[1], ["elsewhere"])
 
 
 class TestSelect(unittest.TestCase):

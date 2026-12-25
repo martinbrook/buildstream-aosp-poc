@@ -1,0 +1,134 @@
+kind: aosp_ninja
+
+build-depends:
+- android-tools/base.bst
+- android-tools/clang.bst
+- arm64/modules/prebuilts/rust-toolchain/linux-x86/libcore.rust_sysroot/android_arm64_armv8-a_cortex-a53_rlib_apex10000.bst
+- arm64/modules/prebuilts/rust-toolchain/linux-x86/libcompiler_builtins.rust_sysroot/android_arm64_armv8-a_cortex-a53_rlib_apex10000.bst
+- arm64/modules/prebuilts/rust-toolchain/linux-x86/liballoc.rust_sysroot/android_arm64_armv8-a_cortex-a53_rlib_apex10000.bst
+- arm64/modules/external/rust/android-crates-io/crates/serde_core/libserde_core/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.bst
+- arm64/modules/external/rust/android-crates-io/crates/stable_deref_trait/libstable_deref_trait/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.bst
+- android-tools/rust.bst
+- arm64/modules/external/rust/android-crates-io/crates/unicode-ident/libunicode_ident/linux_glibc_x86_64_rlib_rlib-std.bst
+- arm64/modules/external/rust/android-crates-io/crates/proc-macro2/libproc_macro2/linux_glibc_x86_64_rlib_rlib-std.bst
+- arm64/modules/external/rust/android-crates-io/crates/quote/libquote/linux_glibc_x86_64_rlib_rlib-std.bst
+- arm64/modules/external/rust/android-crates-io/crates/syn/libsyn/linux_glibc_x86_64_rlib_rlib-std.bst
+- arm64/modules/external/rust/android-crates-io/crates/synstructure/libsynstructure/linux_glibc_x86_64_rlib_rlib-std.bst
+- arm64/modules/external/rust/android-crates-io/crates/zerofrom-derive/libzerofrom_derive/linux_glibc_x86_64.bst
+- arm64/modules/external/rust/android-crates-io/crates/zerofrom/libzerofrom/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.bst
+- arm64/modules/external/rust/android-crates-io/crates/yoke-derive/libyoke_derive/linux_glibc_x86_64.bst
+- arm64/modules/external/rust/android-crates-io/crates/yoke/libyoke/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.bst
+- arm64/modules/external/rust/android-crates-io/crates/litemap/liblitemap/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.bst
+- arm64/modules/external/rust/android-crates-io/crates/serde_derive/libserde_derive/linux_glibc_x86_64.bst
+- arm64/modules/external/rust/android-crates-io/crates/serde/libserde/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.bst
+- arm64/modules/external/rust/android-crates-io/crates/zerovec-derive/libzerovec_derive/linux_glibc_x86_64.bst
+- arm64/modules/external/rust/android-crates-io/crates/zerovec/libzerovec/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.bst
+- arm64/modules/external/rust/android-crates-io/crates/displaydoc/libdisplaydoc/linux_glibc_x86_64.bst
+- arm64/modules/external/rust/android-crates-io/crates/tinystr/libtinystr/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.bst
+- arm64/modules/external/rust/android-crates-io/crates/writeable/libwriteable/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.bst
+- android-tools/go-tools.bst
+- arm64/crates/external/rust/android-crates-io/crates/serde_core/libserde_core.bst
+- arm64/modules/external/rust/android-crates-io/crates/serde_core/copy_serde_core_build_out.bst
+- arm64/crates/external/rust/android-crates-io/crates/stable_deref_trait/libstable_deref_trait.bst
+- arm64/crates/external/rust/android-crates-io/crates/unicode-ident/libunicode_ident.bst
+- arm64/crates/external/rust/android-crates-io/crates/proc-macro2/libproc_macro2.bst
+- arm64/crates/external/rust/android-crates-io/crates/quote/libquote.bst
+- arm64/crates/external/rust/android-crates-io/crates/syn/libsyn.bst
+- arm64/crates/external/rust/android-crates-io/crates/synstructure/libsynstructure.bst
+- arm64/crates/external/rust/android-crates-io/crates/zerofrom-derive/libzerofrom_derive.bst
+- arm64/crates/external/rust/android-crates-io/crates/zerofrom/libzerofrom.bst
+- arm64/crates/external/rust/android-crates-io/crates/yoke-derive/libyoke_derive.bst
+- arm64/crates/external/rust/android-crates-io/crates/yoke/libyoke.bst
+- arm64/crates/external/rust/android-crates-io/crates/litemap/liblitemap.bst
+- arm64/crates/external/rust/android-crates-io/crates/serde_derive/libserde_derive.bst
+- arm64/crates/external/rust/android-crates-io/crates/serde/libserde.bst
+- arm64/modules/external/rust/android-crates-io/crates/serde/copy_serde_build_out.bst
+- arm64/crates/external/rust/android-crates-io/crates/zerovec-derive/libzerovec_derive.bst
+- arm64/crates/external/rust/android-crates-io/crates/zerovec/libzerovec.bst
+- arm64/crates/external/rust/android-crates-io/crates/displaydoc/libdisplaydoc.bst
+- arm64/crates/external/rust/android-crates-io/crates/tinystr/libtinystr.bst
+- arm64/crates/external/rust/android-crates-io/crates/writeable/libwriteable.bst
+
+sources:
+- kind: local
+  path: elements/arm64/modules/external/rust/android-crates-io/crates/icu_locale_core/libicu_locale_core/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.ninja
+- kind: aosp_tree
+  files:
+  - external/rust/android-crates-io/crates/icu_locale_core/src/lib.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/README.md
+  - external/rust/android-crates-io/crates/icu_locale_core/benches/iai_langid.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/benches/langid.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/benches/locale.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/benches/subtags.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/benches/fixtures/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/benches/helpers/macros.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/benches/helpers/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/data.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/databake.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/helpers.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/langid.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/locale.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/macros.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/serde.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/zerovec.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/other/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/private/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/private/other.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/transform/fields.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/transform/key.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/transform/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/transform/value.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/unicode/attribute.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/unicode/attributes.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/unicode/key.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/unicode/keywords.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/unicode/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/unicode/subdivision.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/extensions/unicode/value.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/parser/errors.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/parser/langid.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/parser/locale.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/parser/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/locale.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/errors.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/calendar.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/collation.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/currency.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/currency_format.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/dictionary_break.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/emoji.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/first_day.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/hour_cycle.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/line_break.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/line_break_word.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/measurement_system.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/measurement_unit_override.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/numbering_system.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/region_override.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/regional_subdivision.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/sentence_supression.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/timezone.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/keywords/variant.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/macros/enum_keyword.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/macros/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/preferences/extensions/unicode/macros/struct_keyword.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/shortvec/litemap.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/shortvec/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/subtags/language.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/subtags/mod.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/subtags/region.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/subtags/script.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/subtags/variant.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/src/subtags/variants.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/tests/langid.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/tests/locale.rs
+  - external/rust/android-crates-io/crates/icu_locale_core/tests/fixtures/mod.rs
+
+config:
+  ninja-file: android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.ninja
+  output: out/soong/.intermediates/external/rust/android-crates-io/crates/icu_locale_core/libicu_locale_core/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000

@@ -1,0 +1,621 @@
+# The settings of a product: see tools/bp2bst/product.py
+release_config: cp4a
+build_variant: userdebug
+AAPTCharacteristics: default
+AfdoProfiles:
+- keystore2://toolchain/pgo-profiles/sampling:keystore2
+- libandroid_runtime://toolchain/pgo-profiles/sampling:libandroid_runtime
+- libart://toolchain/pgo-profiles/sampling:libart
+- libartbase://toolchain/pgo-profiles/sampling:libartbase
+- libbinder://toolchain/pgo-profiles/sampling:libbinder
+- libbinder_ndk://toolchain/pgo-profiles/sampling:libbinder_ndk
+- libc://toolchain/pgo-profiles/sampling:libc
+- libcrypto://toolchain/pgo-profiles/sampling:libcrypto
+- libgui://toolchain/pgo-profiles/sampling:libgui
+- libharfbuzz_ng://toolchain/pgo-profiles/sampling:libharfbuzz_ng
+- libhidlbase://toolchain/pgo-profiles/sampling:libhidlbase
+- libhwui://toolchain/pgo-profiles/sampling:libhwui
+- libjpeg://toolchain/pgo-profiles/sampling:libjpeg
+- liblog://toolchain/pgo-profiles/sampling:liblog
+- libminikin://toolchain/pgo-profiles/sampling:libminikin
+- libsensorservice://toolchain/pgo-profiles/sampling:libsensorservice
+- libsqlite://toolchain/pgo-profiles/sampling:libsqlite
+- libui://toolchain/pgo-profiles/sampling:libui
+- libutils://toolchain/pgo-profiles/sampling:libutils
+- libz://toolchain/pgo-profiles/sampling:libz
+- linker://toolchain/pgo-profiles/sampling:linker
+- lmkd://toolchain/pgo-profiles/sampling:lmkd
+- server_configurable_flags://toolchain/pgo-profiles/sampling:server_configurable_flags
+- stable_cronet_components_cronet_android_cronet://toolchain/pgo-profiles/sampling:libhttpengine
+- stable_cronet_libcrypto://toolchain/pgo-profiles/sampling:libcrypto_httpengine
+- surfaceflinger://toolchain/pgo-profiles/sampling:surfaceflinger
+- tot_cronet_components_cronet_android_cronet://toolchain/pgo-profiles/sampling:libhttpengine
+- tot_cronet_libcrypto://toolchain/pgo-profiles/sampling:libcrypto_httpengine
+Always_use_prebuilt_sdks: false
+ApexBootJars:
+- com.android.adservices:framework-adservices
+- com.android.adservices:framework-sdksandbox
+- com.android.appsearch:framework-appsearch
+- com.android.bt:framework-bluetooth
+- com.android.configinfrastructure:framework-configinfrastructure
+- com.android.conscrypt:conscrypt
+- com.android.conscrypt:framework-conscrypt-nsc
+- com.android.crashrecovery:framework-crashrecovery
+- com.android.devicelock:framework-devicelock
+- com.android.healthfitness:framework-healthfitness
+- com.android.ipsec:android.net.ipsec.ike
+- com.android.media:updatable-media
+- com.android.mediaprovider:framework-mediaprovider
+- com.android.mediaprovider:framework-pdf
+- com.android.mediaprovider:framework-pdf-v
+- com.android.mediaprovider:framework-photopicker
+- com.android.nfcservices:framework-nfc
+- com.android.npumanager:framework-npumanager
+- com.android.ondevicepersonalization:framework-ondevicepersonalization
+- com.android.os.statsd:framework-statsd
+- com.android.permission:framework-permission
+- com.android.permission:framework-permission-s
+- com.android.profiling:framework-anomaly-detector
+- com.android.profiling:framework-profiling
+- com.android.scheduling:framework-scheduling
+- com.android.sdkext:framework-sdkextensions
+- com.android.telephonycore:framework-telecom
+- com.android.telephonycore:framework-telephony
+- com.android.tethering:framework-connectivity
+- com.android.tethering:framework-connectivity-b
+- com.android.tethering:framework-connectivity-t
+- com.android.tethering:framework-tethering
+- com.android.uprobestats:framework-uprobestats
+- com.android.uwb:framework-ranging
+- com.android.uwb:framework-uwb
+- com.android.virt:framework-virtualization
+- com.android.webapp:framework-webapp
+- com.android.wifi:framework-wifi
+BoardSepolicyVers: '202604'
+BootJars:
+- com.android.art:core-oj
+- com.android.art:core-libart
+- com.android.art:okhttp
+- com.android.art:bouncycastle
+- com.android.art:apache-xml
+- platform:framework-minus-apex
+- platform:framework-graphics
+- platform:framework-location
+- platform:ext
+- platform:telephony-common
+- platform:voip-common
+- platform:ims-common
+- platform:framework-ondeviceintelligence-platform
+- com.android.i18n:core-icu4j
+BuildFromSourceStub: false
+CFIIncludePaths:
+- device/generic/goldfish/wifi/wpa_supplicant_8_lib
+- device/google/cuttlefish/guest/libs/wpa_supplicant_8_lib
+- external/tinyxml2
+- external/wpa_supplicant_8
+- frameworks/av/camera
+- frameworks/av/media
+- frameworks/av/services
+- frameworks/minikin
+- hardware/broadcom/wlan/bcmdhd/wpa_supplicant_8_lib
+- hardware/synaptics/wlan/synadhd/wpa_supplicant_8_lib
+- hardware/interfaces/nfc
+- hardware/qcom/wlan/qcwcn/wpa_supplicant_8_lib
+- hardware/qcom/wlan/legacy/qcwcn/wpa_supplicant_8_lib
+- hardware/qcom/wlan/wcn6740/qcwcn/wpa_supplicant_8_lib
+- hardware/qcom/wlan/wcn7760/qcwcn/wpa_supplicant_8_lib
+- hardware/interfaces/keymaster
+- hardware/interfaces/security
+- packages/modules/Bluetooth/system
+- system/chre
+- system/core/libnetutils
+- system/libziparchive
+- system/gatekeeper
+- system/keymaster
+- system/nfc
+- system/security
+CrossHost: linux_musl
+CrossHostArch: arm64
+Debuggable: true
+DeviceArch: arm64
+DeviceArchVariant: armv8-a
+DeviceCpuVariant: cortex-a53
+DeviceMaxPageSizeSupported: '16384'
+DeviceNoBionicPageSizeMacro: true
+EnableCFI: true
+Eng: false
+HostArch: x86_64
+HostSecondaryArch: x86
+MemtagHeapAsyncIncludePaths:
+- external/android-clat
+- external/iproute2
+- external/iptables
+- external/mtpd
+- external/ppp
+- hardware/st/nfc
+- hardware/st/secure_element
+- hardware/st/secure_element2
+- packages/modules/StatsD
+- system/bpf
+- system/netd/netutil_wrappers
+- system/netd/server
+PlatformSepolicyCompatVersions:
+- '31.0'
+- '32.0'
+- '33.0'
+- '34.0'
+- '202404'
+- '202504'
+Platform_sdk_extension_version: 24
+Platform_sdk_version_full: '37.2'
+ReleaseAconfigValueSets:
+- aconfig_value_set-platform_build_release-ap3a
+- aconfig_value_set-platform_build_release-ap4a
+- aconfig_value_set-platform_build_release-bp1a
+- aconfig_value_set-platform_build_release-bp2a
+- aconfig_value_set-platform_build_release-bp3a
+- aconfig_value_set-platform_build_release-userdebug
+- aconfig_value_set-platform_build_release-bp4a
+- aconfig_value_set-platform_build_release-mainline_2026_01
+- aconfig_value_set-platform_build_release-mainline_2026_02
+- aconfig_value_set-platform_build_release-cp1a
+- aconfig_value_set-platform_build_release-mainline_2026_03
+- aconfig_value_set-platform_build_release-mainline_2026_04
+- aconfig_value_set-platform_build_release-cp2a
+- aconfig_value_set-platform_build_release-mainline_2026_06
+- aconfig_value_set-platform_build_release-mainline_2026_07
+- aconfig_value_set-platform_build_release-cp3a
+- aconfig_value_set-platform_build_release-mainline_2026_09
+- aconfig_value_set-platform_build_release-cp4a
+SelinuxIgnoreNeverallows: false
+Shipping_api_level: '37'
+Unbundled_build: false
+VendorApiLevel: '202604'
+VendorVars:
+  ANDROID:
+    ADDITIONAL_M4DEFS: ''
+    ASAN_ENABLED: ''
+    BOARD_GENFS_LABELS_VERSION: '202604'
+    BOARD_MOVE_GSI_AVB_KEYS_TO_VENDOR_BOOT: 'true'
+    BOARD_USES_ODMIMAGE: 'true'
+    BOARD_USES_RECOVERY_AS_BOOT: ''
+    BUILD_HOST_static: ''
+    CHECK_DEV_TYPE_VIOLATIONS: 'true'
+    CLANG_COVERAGE: ''
+    EMMA_INSTRUMENT: ''
+    EMMA_INSTRUMENT_FRAMEWORK: ''
+    FULL_SYSTEM_OPTIMIZE_JAVA: ''
+    GCOV_COVERAGE: ''
+    HAS_BOARD_PRODUCT_SEPOLICY_PREBUILT_DIRS: ''
+    HAS_BOARD_SYSTEM_EXT_SEPOLICY_PREBUILT_DIRS: ''
+    HAS_SANITIZE_HOST: ''
+    HWASAN_ENABLED: ''
+    PLATFORM_SEPOLICY_COMPAT_VERSIONS: 31.0 32.0 33.0 34.0 202404 202504
+    PLATFORM_SEPOLICY_VERSION: '202604'
+    PRODUCT_FSVERITY_GENERATE_METADATA: 'true'
+    PRODUCT_INSTALL_DEBUG_POLICY_TO_SYSTEM_EXT: ''
+    PRODUCT_PRECOMPILED_SEPOLICY: 'true'
+    RELEASE_BOARD_API_LEVEL_FROZEN: 'true'
+    SANITIZE_TARGET_SYSTEM_ENABLED: ''
+    SCUDO_ALLOCATION_RING_BUFFER_SIZE: ''
+    SYSTEMUI_OPTIMIZE_JAVA: 'true'
+    SYSTEM_OPTIMIZE_JAVA: 'true'
+    TARGET_ADD_ROOT_EXTRA_VENDOR_SYMLINKS: ''
+    TARGET_DYNAMIC_64_32_DRMSERVER: ''
+    TARGET_DYNAMIC_64_32_MEDIASERVER: ''
+    TARGET_ENABLE_MEDIADRM_64: 'true'
+    TARGET_LAZY_CAMERASERVER: ''
+    TARGET_RESTRICTS_ASHMEM_USAGE: 'true'
+    TARGET_SUPPORTS_32_BIT_APPS: ''
+    TARGET_SUPPORTS_64_BIT_APPS: 'true'
+    TARGET_USES_SYSTEM_PREBUILT_MODULE: ''
+    avf_enabled: 'true'
+    avf_remote_attestation_enabled: 'true'
+    include_nonpublic_framework_api: 'false'
+    platform_security_patch_timestamp: '1796428800'
+    platform_security_patch_timestamp_string: '1796428800'
+    pvmfw_partition_size: '1048576'
+    release_anomaly_detector: 'true'
+    release_avf_allow_preinstalled_apps: 'true'
+    release_avf_enable_device_assignment: 'true'
+    release_avf_enable_llpvm_changes: 'true'
+    release_avf_enable_multi_tenant_microdroid_vm: 'true'
+    release_avf_enable_network: 'true'
+    release_avf_enable_vendor_modules: 'true'
+    release_avf_enable_virt_cpufreq: 'true'
+    release_avf_microdroid_kernel_version: android16_612
+    release_avf_support_custom_vm_with_paravirtualized_devices: 'true'
+    release_bettertogether_module: ''
+    release_binder_death_recipient_weak_from_jni: 'true'
+    release_deprecate_runtime_apex: ''
+    release_enable_compose_in_launcher: 'true'
+    release_graphics_module: ''
+    release_hidden_api_exportable_stubs: 'true'
+    release_libpower_no_lock_binder_txn: 'true'
+    release_npumanager_module: 'true'
+    release_ondevice_intelligence_platform: 'true'
+    release_package_profiling_module: 'true'
+    release_selinux_data_data_ignore: 'true'
+    release_systemui_use_speed_profile: ''
+    release_telecom_mainline_module: 'true'
+    release_uprobestats_bridge_service: 'true'
+    release_webapp_module: 'true'
+    release_write_appcompat_override_system_properties: 'true'
+    target_board_platform: vsoc_arm64
+    uprobestats_files_in_module: 'false'
+    uprobestats_files_in_platform: 'true'
+  ANDROID_MULTIUSER:
+    PRODUCT_USE_HSUM: ''
+  AUTO:
+    USE_AUTOMTIVE_SETUPWIZARD_TEST_CERTIFICATE: ''
+  Aconfig:
+    read_from_new_storage: 'true'
+  GTVS:
+    GTVS_COMPRESSED_PREBUILTS: ''
+    GTVS_GMSCORE_BETA: ''
+    GTVS_SETUPWRAITH_BETA: ''
+    PRODUCT_USE_PREBUILT_GTVS: ''
+  GTVS_GTV:
+    PRODUCT_USE_PREBUILT_GTVS_GTV: ''
+  art_module:
+    art_build_host: 'true'
+    art_build_host_debug: 'true'
+    art_build_target: 'true'
+    art_use_simulator: ''
+    host_prefer_32_bit: ''
+  audio_hal:
+    fcm_version: SYSTEM
+  berberis:
+    target_native_bridge_abi: ''
+  bionic:
+    large_system_property_node: ''
+  bootclasspath:
+    nfc_apex_bootclasspath_fragment: 'true'
+    release_anomaly_detector: 'true'
+    release_bettertogether_module: ''
+    release_npumanager_module: 'true'
+    release_ondevice_intelligence_platform: 'true'
+    release_package_profiling_module: 'true'
+    release_ranging_stack: 'true'
+    release_uprobestats_bridge_service: 'true'
+    release_webapp_module: 'true'
+  camera:
+    use_camera_v4l2_hal: ''
+  chre:
+    building_vendor_image: 'true'
+    chre_daemon_lpma_enabled: ''
+    chre_dedicated_transport_channel_enabled: ''
+    chre_log_atom_extension_enabled: ''
+    chre_usf_daemon_enabled: ''
+  ci_tests:
+    uses_storage_manager_tests: 'true'
+    uses_widevine_tests: 'true'
+  cronet:
+    enable_cronet_tot: ''
+  cuttlefish_config:
+    bt_lpp_service_instance_enabled: 'true'
+    use_audio_policy: 'true'
+    use_general_files: 'true'
+    use_init_graphics_vendor_rc: 'true'
+    use_pci_ids: 'true'
+  cvd:
+    RELEASE_SM_OPEN_DECLARED_PASSTHROUGH_HAL: ''
+    grub_config: grub.cfg
+    launch_configs: cvd_config_auto.json cvd_config_auto_portrait.json cvd_config_auto_md.json cvd_config_desktop.json cvd_config_foldable.json cvd_config_go.json cvd_config_phone.json cvd_config_slim.json cvd_config_tablet.json cvd_config_tv.json cvd_config_wear.json
+    use_vulkan_pastel: 'true'
+  cvdhost:
+    default_userdata_fs_type: f2fs
+  fp_hal_feature:
+    FPC_CONFIG_DEBUG: ''
+    FPC_CONFIG_ENGINEERING: ''
+    FPC_CONFIG_ENROL_TIMEOUT: ''
+    FPC_CONFIG_FIDO_AUTH: ''
+    FPC_CONFIG_FIDO_AUTH_VER_GMRZ: ''
+    FPC_CONFIG_GOOGLE_CUSTOMIZE: ''
+    FPC_CONFIG_GOOGLE_RELEASE: ''
+    FPC_CONFIG_HW_AUTH: ''
+    FPC_CONFIG_KEYMASTER_APP_PATH: ''
+    FPC_CONFIG_KEYMASTER_NAME: ''
+    FPC_CONFIG_NAVIGATION: ''
+    FPC_CONFIG_NORMAL_SENSOR_RESET: ''
+    FPC_CONFIG_NORMAL_SPI_RESET: ''
+    FPC_CONFIG_NO_ALGO: ''
+    FPC_CONFIG_NO_SENSOR: ''
+    FPC_CONFIG_SENSE_TOUCH_CALIBRATION_PATH: ''
+    FPC_CONFIG_SENSORTEST: ''
+    FPC_CONFIG_SWIPE_ENROL: ''
+    FPC_CONFIG_TA_FS: ''
+    FPC_CONFIG_TRUSTY_CLEAN_TA: ''
+    FPC_CONFIG_TRUSTY_EMULATOR: ''
+    FPC_CONFIG_TRUSTY_SC: ''
+    FPC_MODULE_TYPE: ''
+    FPC_PLATFORM_TARGET: ''
+    FPC_TEE_RUNTIME: ''
+    GOOGLE_CONFIG_PERFORMANCE: ''
+    GOOGLE_CONFIG_TOUCH_TO_UNLOCK_ANYTIME: ''
+  frameworks_av:
+    use_aosp_audio_effects_config: 'true'
+    use_aosp_audio_policy_volumes: 'true'
+    use_aosp_default_volume_tables: 'true'
+    use_aosp_r_submix_audio_policy_configuration: 'true'
+    use_aosp_surround_sound_configuration_5_0: 'true'
+    use_aosp_usb_audio_policy_configuration: 'true'
+  fs_config:
+    odm: 'true'
+    odm_dlkm: 'true'
+    oem: ''
+    system_dlkm: 'true'
+    vendor: 'true'
+    vendor_dlkm: 'true'
+  google3a_config:
+    target_device: cuttlefish
+  google_graphics:
+    board_hwc_version: ''
+    board_uses_align_restriction: ''
+    board_uses_decon_64bit_address: ''
+    board_uses_dt: ''
+    board_uses_hdrui_gles_conversion: ''
+    board_uses_hwc_services: ''
+    board_uses_scaler_m2m1shot: ''
+    board_uses_virtual_display: ''
+    hwc_no_support_skip_validate: ''
+    hwc_support_color_transform: ''
+    hwc_support_render_intent: ''
+    uses_idisplay_intf_sec: ''
+  gralloc:
+    target_use_pan_display: ''
+  gsi:
+    building_gsi: ''
+  hardware_interfaces_audio:
+    use_default_audio_effects_config: 'true'
+  libsqlite3:
+    release_package_libsqlite3: '3500600'
+  lyric:
+    camera_hardware: cuttlefish
+    tuning_product: cuttlefish
+  messagequeue:
+    release_package_messagequeue_implementation: CombinedDeliMessageQueue/*.java
+  otatools:
+    use_bootable_deprecated_ota_applypatch: 'true'
+    use_otatools_package: 'true'
+  qcom_bluetooth:
+    BOARD_HAVE_QCOM_FM: ''
+    BOARD_HAVE_QTI_BCS: ''
+    BOARD_HAVE_QTI_BT_LAZY_SERVICE: ''
+    QCOM_BLUETOOTH_USING_DIAG: ''
+    TARGET_BLUETOOTH_HCI_V1_1: ''
+    TARGET_BLUETOOTH_SUPPORT_QMI_ADDRESS: ''
+    TARGET_BLUETOOTH_UART_DEVICE: ''
+    TARGET_DROP_BYTES_BEFORE_SSR_DUMP: ''
+    TARGET_USE_QTI_BT_CHANNEL_AVOIDANCE: ''
+    TARGET_USE_QTI_BT_CONFIGSTORE: ''
+    TARGET_USE_QTI_BT_EXT: ''
+    TARGET_USE_QTI_BT_IBS: ''
+    TARGET_USE_QTI_BT_OBS: ''
+    TARGET_USE_QTI_BT_SAR: ''
+    TARGET_USE_QTI_BT_SAR_V1_1: ''
+    TARGET_USE_QTI_VND_FWK_DETECT: ''
+    UART_BAUDRATE_3_0_MBPS: ''
+    UART_USE_TERMIOS_AFC: ''
+  recovery:
+    has_board_cacheimage_partition_size: ''
+    recovery_api_version: '3'
+    recovery_fstab_version: '2'
+    target_recovery_ui_lib: librecovery_ui_cuttlefish
+    target_userimages_use_f2fs: 'true'
+  ril:
+    disable_rild_oem_hook: 'true'
+    sim_count: ''
+    use_aosp_rild: 'true'
+  rust:
+    next: ''
+  sdk:
+    BETA_SDK_VERSION: ''
+    PLATFORM_IS_BASE_SDK: 'true'
+    PLATFORM_PREVIEW_SDK_VERSION: '0'
+    PLATFORM_SDK_EXTENSION_VERSION: '24'
+    PLATFORM_SDK_PACKAGE_REVISION: '1'
+    PLATFORM_SDK_VERSION: '37.2'
+    PLATFORM_SYSTEM_IMAGE_PACKAGE_REVISION: '1'
+    PLATFORM_VERSION: '17'
+    PLATFORM_VERSION_CODENAME: ''
+    sdk_platform_dir_name: android-37.2
+    use_exportable_apis: ''
+  soundtrigger:
+    audioserver_multilib: first
+  telephony:
+    cbd_protocol_sit: ''
+    sec_cp_secure_boot: ''
+    use_radioexternal_hal_aidl: ''
+  tradefed:
+    use_prebuilt: ''
+  vdm:
+    virtual_camera_service_enabled: 'true'
+  webview:
+    release_package_webview_version: 149.0.7827.5
+  wifi:
+    board_wlan_device: emulator
+    driver_fw_path_ap: '"/dev/null"'
+    driver_fw_path_param: '"/dev/null"'
+    driver_fw_path_sta: '"/dev/null"'
+    hal_interface_combinations: '{{{STA}, 1}, {{AP}, 1}, {{P2P}, 1}}'
+    hidl_feature_dual_interface: 'true'
+  wpa_supplicant:
+    nl80211_driver: CONFIG_DRIVER_NL80211_QCA
+    platform_version: '17'
+  wpa_supplicant_8:
+    board_hostapd_private_lib: lib_driver_cmd_simulated_cf_bp
+    board_wlan_device: emulator
+    board_wpa_supplicant_private_lib: lib_driver_cmd_simulated_cf_bp
+    platform_version: '17'
+    wpa_build_hostapd: 'true'
+VendorVarTypes:
+  ANDROID:
+    ASAN_ENABLED: bool
+    BOARD_MOVE_GSI_AVB_KEYS_TO_VENDOR_BOOT: bool
+    BOARD_USES_RECOVERY_AS_BOOT: bool
+    BUILD_HOST_static: bool
+    CLANG_COVERAGE: bool
+    EMMA_INSTRUMENT: bool
+    EMMA_INSTRUMENT_FRAMEWORK: bool
+    GCOV_COVERAGE: bool
+    HAS_BOARD_PRODUCT_SEPOLICY_PREBUILT_DIRS: bool
+    HAS_BOARD_SYSTEM_EXT_SEPOLICY_PREBUILT_DIRS: bool
+    HAS_SANITIZE_HOST: bool
+    HWASAN_ENABLED: bool
+    PRODUCT_FSVERITY_GENERATE_METADATA: bool
+    PRODUCT_PRECOMPILED_SEPOLICY: bool
+    RELEASE_BOARD_API_LEVEL_FROZEN: bool
+    SANITIZE_TARGET_SYSTEM_ENABLED: bool
+    TARGET_RESTRICTS_ASHMEM_USAGE: bool
+    TARGET_SUPPORTS_32_BIT_APPS: bool
+    TARGET_SUPPORTS_64_BIT_APPS: bool
+    TARGET_USES_SYSTEM_PREBUILT_MODULE: bool
+    platform_security_patch_timestamp: int
+    pvmfw_partition_size: int
+    release_deprecate_runtime_apex: bool
+  ANDROID_MULTIUSER:
+    PRODUCT_USE_HSUM: bool
+  AUTO:
+    USE_AUTOMTIVE_SETUPWIZARD_TEST_CERTIFICATE: bool
+  Aconfig: {}
+  GTVS:
+    GTVS_COMPRESSED_PREBUILTS: bool
+    GTVS_GMSCORE_BETA: bool
+    GTVS_SETUPWRAITH_BETA: bool
+    PRODUCT_USE_PREBUILT_GTVS: bool
+  GTVS_GTV:
+    PRODUCT_USE_PREBUILT_GTVS_GTV: bool
+  art_module:
+    art_build_host: bool
+    art_build_host_debug: bool
+    art_build_target: bool
+    art_use_simulator: bool
+    host_prefer_32_bit: bool
+  audio_hal: {}
+  berberis: {}
+  bionic: {}
+  bootclasspath: {}
+  camera:
+    use_camera_v4l2_hal: bool
+  chre:
+    building_vendor_image: bool
+    chre_daemon_lpma_enabled: bool
+    chre_dedicated_transport_channel_enabled: bool
+    chre_log_atom_extension_enabled: bool
+    chre_usf_daemon_enabled: bool
+  ci_tests:
+    uses_storage_manager_tests: bool
+    uses_widevine_tests: bool
+  cronet: {}
+  cuttlefish_config:
+    bt_lpp_service_instance_enabled: bool
+    use_audio_policy: bool
+    use_general_files: bool
+    use_init_graphics_vendor_rc: bool
+    use_pci_ids: bool
+  cvd: {}
+  cvdhost: {}
+  fp_hal_feature:
+    FPC_CONFIG_DEBUG: bool
+    FPC_CONFIG_ENGINEERING: bool
+    FPC_CONFIG_ENROL_TIMEOUT: bool
+    FPC_CONFIG_FIDO_AUTH: bool
+    FPC_CONFIG_FIDO_AUTH_VER_GMRZ: bool
+    FPC_CONFIG_GOOGLE_CUSTOMIZE: bool
+    FPC_CONFIG_GOOGLE_RELEASE: bool
+    FPC_CONFIG_HW_AUTH: bool
+    FPC_CONFIG_NAVIGATION: bool
+    FPC_CONFIG_NORMAL_SENSOR_RESET: bool
+    FPC_CONFIG_NORMAL_SPI_RESET: bool
+    FPC_CONFIG_NO_ALGO: bool
+    FPC_CONFIG_NO_SENSOR: bool
+    FPC_CONFIG_SENSORTEST: bool
+    FPC_CONFIG_SWIPE_ENROL: bool
+    FPC_CONFIG_TA_FS: bool
+    FPC_CONFIG_TRUSTY_CLEAN_TA: bool
+    FPC_CONFIG_TRUSTY_EMULATOR: bool
+    FPC_CONFIG_TRUSTY_SC: bool
+    GOOGLE_CONFIG_PERFORMANCE: bool
+    GOOGLE_CONFIG_TOUCH_TO_UNLOCK_ANYTIME: bool
+  frameworks_av:
+    use_aosp_audio_effects_config: bool
+    use_aosp_audio_policy_volumes: bool
+    use_aosp_default_volume_tables: bool
+    use_aosp_r_submix_audio_policy_configuration: bool
+    use_aosp_surround_sound_configuration_5_0: bool
+    use_aosp_usb_audio_policy_configuration: bool
+  fs_config:
+    odm: bool
+    odm_dlkm: bool
+    oem: bool
+    system_dlkm: bool
+    vendor: bool
+    vendor_dlkm: bool
+  google3a_config: {}
+  google_graphics:
+    board_uses_align_restriction: bool
+    board_uses_decon_64bit_address: bool
+    board_uses_dt: bool
+    board_uses_hdrui_gles_conversion: bool
+    board_uses_hwc_services: bool
+    board_uses_scaler_m2m1shot: bool
+    board_uses_virtual_display: bool
+    hwc_no_support_skip_validate: bool
+    hwc_support_color_transform: bool
+    hwc_support_render_intent: bool
+    uses_idisplay_intf_sec: bool
+  gralloc:
+    target_use_pan_display: bool
+  gsi:
+    building_gsi: bool
+  hardware_interfaces_audio:
+    use_default_audio_effects_config: bool
+  libsqlite3: {}
+  lyric: {}
+  messagequeue: {}
+  otatools:
+    use_bootable_deprecated_ota_applypatch: bool
+    use_otatools_package: bool
+  qcom_bluetooth:
+    BOARD_HAVE_QCOM_FM: bool
+    BOARD_HAVE_QTI_BCS: bool
+    BOARD_HAVE_QTI_BT_LAZY_SERVICE: bool
+    QCOM_BLUETOOTH_USING_DIAG: bool
+    TARGET_BLUETOOTH_HCI_V1_1: bool
+    TARGET_BLUETOOTH_SUPPORT_QMI_ADDRESS: bool
+    TARGET_DROP_BYTES_BEFORE_SSR_DUMP: bool
+    TARGET_USE_QTI_BT_CHANNEL_AVOIDANCE: bool
+    TARGET_USE_QTI_BT_CONFIGSTORE: bool
+    TARGET_USE_QTI_BT_EXT: bool
+    TARGET_USE_QTI_BT_IBS: bool
+    TARGET_USE_QTI_BT_OBS: bool
+    TARGET_USE_QTI_BT_SAR: bool
+    TARGET_USE_QTI_BT_SAR_V1_1: bool
+    TARGET_USE_QTI_VND_FWK_DETECT: bool
+    UART_BAUDRATE_3_0_MBPS: bool
+    UART_USE_TERMIOS_AFC: bool
+  recovery:
+    has_board_cacheimage_partition_size: bool
+    target_recovery_ui_lib: string_list
+    target_userimages_use_f2fs: bool
+  ril:
+    disable_rild_oem_hook: bool
+    use_aosp_rild: bool
+  rust:
+    next: bool
+  sdk:
+    use_exportable_apis: bool
+  soundtrigger: {}
+  telephony:
+    cbd_protocol_sit: bool
+    sec_cp_secure_boot: bool
+    use_radioexternal_hal_aidl: bool
+  tradefed:
+    use_prebuilt: bool
+  vdm: {}
+  webview: {}
+  wifi: {}
+  wpa_supplicant: {}
+  wpa_supplicant_8:
+    wpa_build_hostapd: bool

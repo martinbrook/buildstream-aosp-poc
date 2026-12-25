@@ -1,0 +1,120 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+flags_asm = -nostdlibinc -D__ANDROID_APEX__ -Werror=implicit-function-declaration -fstack-clash-protection -D__BIONIC_NO_PAGE_SIZE_MACRO -O2 -Wall -Wextra -Wpointer-arith -Wunguarded-availability -Werror=bool-operation -Werror=date-time -Werror=format-security -Werror=int-conversion -Werror=multichar -Werror=pragma-pack -Werror=pragma-pack-suspicious-include -Werror=sizeof-array-div -Werror=sizeof-pointer-memaccess -Werror=string-plus-int -Werror=unreachable-code-loop-increment -Wno-error=deprecated-declarations -Wno-c23-extensions -Wno-c99-designator -Wno-gnu-folding-constant -Wno-inconsistent-missing-override -Wno-error=reorder-init-list -Wno-reorder-init-list -Wno-sign-compare -Wno-unused -DANDROID -DNDEBUG -UDEBUG -D__compiler_offsetof=__builtin_offsetof -D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ -faddrsig -fdebug-default-version=5 -fcolor-diagnostics -ffp-contract=off -fno-exceptions -fno-strict-aliasing -fmessage-length=0 -gsimple-template-names -gz=zstd -no-canonical-prefixes -fdebug-prefix-map=/proc/self/cwd= -ftrivial-auto-var-init=zero -g -ffunction-sections -fdata-sections -fno-short-enums -funwind-tables -Wa,--noexecstack -D_FORTIFY_SOURCE=3 -fstack-protector-strong -Werror=non-virtual-dtor -Werror=address -Werror=sequence-point -Wno-enum-compare -Wno-enum-compare-switch -Wno-null-pointer-arithmetic -Wno-null-pointer-subtraction -Wno-string-concatenation -Wno-deprecated-non-prototype -Wno-unused -Wno-unused-but-set-variable -Wno-deprecated -Wno-tautological-constant-compare -march=armv8-a -mcpu=cortex-a53 -target aarch64-linux-android10000 -D__ASSEMBLY__ -fdebug-default-version=4 -Iexternal/arm-optimized-routines/math/include -Iexternal/arm-optimized-routines -isystem bionic/libc/include -isystem bionic/libc/kernel/uapi/asm-arm64 -isystem bionic/libc/kernel/uapi -isystem bionic/libc/kernel/android/scsi -isystem bionic/libc/kernel/android/uapi -Isystem/core/include -Isystem/logging/liblog/include -Isystem/media/audio/include -Ihardware/libhardware/include -Ihardware/libhardware_legacy/include -Ihardware/ril/include -Iframeworks/native/include -Iframeworks/native/opengl/include -Iframeworks/av/include
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memchr-mte.o: cc external/arm-optimized-routines/string/aarch64/memchr-mte.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memchr.o: cc external/arm-optimized-routines/string/aarch64/memchr.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memcmp.o: cc external/arm-optimized-routines/string/aarch64/memcmp.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memcpy-advsimd.o: cc external/arm-optimized-routines/string/aarch64/memcpy-advsimd.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memcpy-sve.o: cc external/arm-optimized-routines/string/aarch64/memcpy-sve.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memcpy.o: cc external/arm-optimized-routines/string/aarch64/memcpy.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memmove-mops.o: cc external/arm-optimized-routines/string/aarch64/memmove-mops.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memrchr.o: cc external/arm-optimized-routines/string/aarch64/memrchr.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memset-mops.o: cc external/arm-optimized-routines/string/aarch64/memset-mops.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memset-sve.o: cc external/arm-optimized-routines/string/aarch64/memset-sve.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memset.o: cc external/arm-optimized-routines/string/aarch64/memset.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/stpcpy.o: cc external/arm-optimized-routines/string/aarch64/stpcpy.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strchrnul-mte.o: cc external/arm-optimized-routines/string/aarch64/strchrnul-mte.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strchrnul.o: cc external/arm-optimized-routines/string/aarch64/strchrnul.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strchr-mte.o: cc external/arm-optimized-routines/string/aarch64/strchr-mte.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strchr.o: cc external/arm-optimized-routines/string/aarch64/strchr.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strcmp.o: cc external/arm-optimized-routines/string/aarch64/strcmp.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strcpy.o: cc external/arm-optimized-routines/string/aarch64/strcpy.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strlen-mte.o: cc external/arm-optimized-routines/string/aarch64/strlen-mte.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strlen.o: cc external/arm-optimized-routines/string/aarch64/strlen.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strncmp.o: cc external/arm-optimized-routines/string/aarch64/strncmp.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strnlen.o: cc external/arm-optimized-routines/string/aarch64/strnlen.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strrchr-mte.o: cc external/arm-optimized-routines/string/aarch64/strrchr-mte.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strrchr.o: cc external/arm-optimized-routines/string/aarch64/strrchr.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/libarm-optimized-routines-string.a: run_rsp out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memchr-mte.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memchr.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memcmp.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memcpy-advsimd.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memcpy-sve.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memcpy.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memmove-mops.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memrchr.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memset-mops.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memset-sve.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memset.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/stpcpy.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strchrnul-mte.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strchrnul.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strchr-mte.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strchr.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strcmp.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strcpy.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strlen-mte.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strlen.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strncmp.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strnlen.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strrchr-mte.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strrchr.o
+  cmd = rm -f out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/libarm-optimized-routines-string.a && prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-ar crsPD --format=gnu out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/libarm-optimized-routines-string.a @out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/libarm-optimized-routines-string.a.rsp
+  response = out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memchr-mte.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memchr.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memcmp.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memcpy-advsimd.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memcpy-sve.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memcpy.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memmove-mops.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memrchr.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memset-mops.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memset-sve.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/memset.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/stpcpy.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strchrnul-mte.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strchrnul.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strchr-mte.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strchr.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strcmp.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strcpy.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strlen-mte.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strlen.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strncmp.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strnlen.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strrchr-mte.o out/soong/.intermediates/external/arm-optimized-routines/libarm-optimized-routines-string/android_arm64_armv8-a_cortex-a53_static_lto-none_apex10000/obj/external/arm-optimized-routines/string/aarch64/strrchr.o
+  suffix = .rsp

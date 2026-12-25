@@ -1,0 +1,176 @@
+kind: aosp_ninja
+
+build-depends:
+- android-tools/base.bst
+- android-tools/clang.bst
+- arm64/modules/bionic/libc/async_safe/libasync_safe/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/zstd/libzstd/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/headers/system/unwinding/libunwindstack/include.bst
+- arm64/headers/system/unwinding/libunwindstack.bst
+- arm64/headers/bionic/libc/platform.bst
+- arm64/headers/bionic/libc/async_safe/include.bst
+- arm64/headers/system/logging/liblog/include.bst
+- arm64/headers/external/rust/android-crates-io/crates/rustc-demangle-capi/include.bst
+- arm64/headers/external/zstd/lib.bst
+- arm64/headers/system/libprocinfo/include.bst
+- arm64/headers/system/libbase/include.bst
+- arm64/headers/external/fmtlib/include.bst
+- arm64/headers/external/lzma/C.bst
+- arm64/headers/external/zlib.bst
+- arm64/headers/external/scudo/standalone/include.bst
+- arm64/headers/bionic/libc/system_properties/include.bst
+- arm64/headers/system/core/property_service/libpropertyinfoparser/include.bst
+- arm64/headers/bionic/libc/include.bst
+- arm64/headers/bionic/libc/kernel/uapi/asm-arm64.bst
+- arm64/headers/bionic/libc/kernel/uapi.bst
+- arm64/headers/bionic/libc/kernel/android/scsi.bst
+- arm64/headers/bionic/libc/kernel/android/uapi.bst
+- arm64/headers/system/core/include.bst
+- arm64/headers/system/core/libcutils/include/cutils.bst
+- arm64/headers/system/core/libsystem/include/system.bst
+- arm64/headers/system/core/libutils/include/utils.bst
+- arm64/headers/system/core/libutils/binder/include/utils.bst
+- arm64/headers/system/core/libcutils/include/private.bst
+- arm64/headers/system/media/audio/include.bst
+- arm64/headers/hardware/libhardware/include.bst
+- arm64/headers/hardware/libhardware/include_all/hardware.bst
+- arm64/headers/hardware/libhardware_legacy/include.bst
+- arm64/headers/hardware/ril/include.bst
+- arm64/headers/frameworks/native/include.bst
+- arm64/headers/frameworks/native/libs/binder/include/binder.bst
+- arm64/headers/frameworks/native/libs/gui/include/gui.bst
+- arm64/headers/frameworks/native/services/surfaceflinger/layerproto/include/layerproto.bst
+- arm64/headers/frameworks/native/headers/media_plugin/media.bst
+- arm64/headers/frameworks/native/libs/gui/include/private/gui.bst
+- arm64/headers/frameworks/native/libs/ui/include/ui.bst
+- arm64/headers/frameworks/native/opengl/include.bst
+- arm64/headers/frameworks/av/include.bst
+- arm64/headers/frameworks/av/media/libaudioprocessing/include/media.bst
+- arm64/headers/frameworks/av/media/libeffects/factory/include/media.bst
+- arm64/headers/frameworks/av/media/libmediaplayerservice/include.bst
+
+sources:
+- kind: local
+  path: elements/arm64/modules/system/unwinding/libunwindstack/libunwindstack_no_dex_no_std/android_arm64_armv8-a_cortex-a53_static_apex10000.ninja
+- kind: aosp_tree
+  files:
+  - system/unwinding/libunwindstack/AndroidUnwinder.cpp
+  - system/unwinding/libunwindstack/ArmExidx.cpp
+  - system/unwinding/libunwindstack/Demangle.cpp
+  - system/unwinding/libunwindstack/DexFiles.cpp
+  - system/unwinding/libunwindstack/DwarfCfa.cpp
+  - system/unwinding/libunwindstack/DwarfEhFrameWithHdr.cpp
+  - system/unwinding/libunwindstack/DwarfMemory.cpp
+  - system/unwinding/libunwindstack/DwarfOp.cpp
+  - system/unwinding/libunwindstack/DwarfSection.cpp
+  - system/unwinding/libunwindstack/Elf.cpp
+  - system/unwinding/libunwindstack/ElfInterface.cpp
+  - system/unwinding/libunwindstack/ElfInterfaceArm.cpp
+  - system/unwinding/libunwindstack/Global.cpp
+  - system/unwinding/libunwindstack/JitDebug.cpp
+  - system/unwinding/libunwindstack/MapInfo.cpp
+  - system/unwinding/libunwindstack/Maps.cpp
+  - system/unwinding/libunwindstack/Memory.cpp
+  - system/unwinding/libunwindstack/MemoryMte.cpp
+  - system/unwinding/libunwindstack/MemoryXz.cpp
+  - system/unwinding/libunwindstack/Regs.cpp
+  - system/unwinding/libunwindstack/RegsArm.cpp
+  - system/unwinding/libunwindstack/RegsArm64.cpp
+  - system/unwinding/libunwindstack/RegsRiscv64.cpp
+  - system/unwinding/libunwindstack/RegsX86.cpp
+  - system/unwinding/libunwindstack/RegsX86_64.cpp
+  - system/unwinding/libunwindstack/Symbols.cpp
+  - system/unwinding/libunwindstack/ThreadEntry.cpp
+  - system/unwinding/libunwindstack/ThreadUnwinder.cpp
+  - system/unwinding/libunwindstack/Unwinder.cpp
+  - system/unwinding/libunwindstack/LogAndroid.cpp
+  - system/unwinding/libunwindstack/AndroidLogStdout.cpp
+  - system/unwinding/libunwindstack/AsmGetRegsX86.S
+  - system/unwinding/libunwindstack/AsmGetRegsX86_64.S
+  - system/unwinding/libunwindstack/DexFile.cpp
+  - system/unwinding/libunwindstack/LogStdout.cpp
+  - external/lzma/C/7zAlloc.c
+  - external/lzma/C/7zArcIn.c
+  - external/lzma/C/7zBuf.c
+  - external/lzma/C/7zBuf2.c
+  - external/lzma/C/7zCrc.c
+  - external/lzma/C/7zCrcOpt.c
+  - external/lzma/C/7zDec.c
+  - external/lzma/C/7zFile.c
+  - external/lzma/C/7zStream.c
+  - external/lzma/C/Aes.c
+  - external/lzma/C/AesOpt.c
+  - external/lzma/C/Alloc.c
+  - external/lzma/C/Bcj2.c
+  - external/lzma/C/Bcj2Enc.c
+  - external/lzma/C/Blake2s.c
+  - external/lzma/C/Bra.c
+  - external/lzma/C/Bra86.c
+  - external/lzma/C/BraIA64.c
+  - external/lzma/C/BwtSort.c
+  - external/lzma/C/CpuArch.c
+  - external/lzma/C/Delta.c
+  - external/lzma/C/DllSecur.c
+  - external/lzma/C/HuffEnc.c
+  - external/lzma/C/LzFind.c
+  - external/lzma/C/LzFindMt.c
+  - external/lzma/C/LzFindOpt.c
+  - external/lzma/C/Lzma2Dec.c
+  - external/lzma/C/Lzma2DecMt.c
+  - external/lzma/C/Lzma2Enc.c
+  - external/lzma/C/Lzma86Dec.c
+  - external/lzma/C/Lzma86Enc.c
+  - external/lzma/C/LzmaDec.c
+  - external/lzma/C/LzmaEnc.c
+  - external/lzma/C/LzmaLib.c
+  - external/lzma/C/Md5.c
+  - external/lzma/C/MtCoder.c
+  - external/lzma/C/MtDec.c
+  - external/lzma/C/Ppmd7.c
+  - external/lzma/C/Ppmd7Dec.c
+  - external/lzma/C/Ppmd7Enc.c
+  - external/lzma/C/Ppmd7aDec.c
+  - external/lzma/C/Ppmd8.c
+  - external/lzma/C/Ppmd8Dec.c
+  - external/lzma/C/Ppmd8Enc.c
+  - external/lzma/C/Sha1.c
+  - external/lzma/C/Sha1Opt.c
+  - external/lzma/C/Sha256.c
+  - external/lzma/C/Sha256Opt.c
+  - external/lzma/C/Sha3.c
+  - external/lzma/C/Sha512.c
+  - external/lzma/C/Sha512Opt.c
+  - external/lzma/C/Sort.c
+  - external/lzma/C/SwapBytes.c
+  - external/lzma/C/Threads.c
+  - external/lzma/C/Xxh64.c
+  - external/lzma/C/Xz.c
+  - external/lzma/C/XzCrc64.c
+  - external/lzma/C/XzCrc64Opt.c
+  - external/lzma/C/XzDec.c
+  - external/lzma/C/XzEnc.c
+  - external/lzma/C/XzIn.c
+  - external/lzma/C/ZstdDec.c
+  - external/zlib/adler32.c
+  - external/zlib/adler32_simd.c
+  - external/zlib/compress.c
+  - external/zlib/cpu_features.c
+  - external/zlib/crc32.c
+  - external/zlib/crc32_simd.c
+  - external/zlib/crc_folding.c
+  - external/zlib/deflate.c
+  - external/zlib/gzclose.c
+  - external/zlib/gzlib.c
+  - external/zlib/gzread.c
+  - external/zlib/gzwrite.c
+  - external/zlib/infback.c
+  - external/zlib/inffast.c
+  - external/zlib/inflate.c
+  - external/zlib/inftrees.c
+  - external/zlib/trees.c
+  - external/zlib/uncompr.c
+  - external/zlib/zutil.c
+
+config:
+  ninja-file: android_arm64_armv8-a_cortex-a53_static_apex10000.ninja
+  output: out/soong/.intermediates/system/unwinding/libunwindstack/libunwindstack_no_dex_no_std/android_arm64_armv8-a_cortex-a53_static_apex10000

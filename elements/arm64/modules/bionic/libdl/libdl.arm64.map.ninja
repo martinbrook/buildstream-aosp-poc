@@ -1,0 +1,21 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+
+build out/soong/.intermediates/bionic/libdl/libdl.arm64.map/gen/libdl.arm64.map.txt: run bionic/libdl/libdl.map.txt out/soong/.intermediates/bionic/tools/generate-version-script/linux_glibc_x86_64/generate-version-script
+  cmd = T=$$(mktemp -d) && ln -s "$$PWD"/* $$T && rm $$T/out && mkdir $$T/out && ln -s "$$PWD"/out/* $$T/out && (cd $$T && mkdir -p ./out && { out/host/linux-x86/bin/generate-version-script arm64 bionic/libdl/libdl.map.txt ./out/libdl.arm64.map.txt; }) && mv $$T/./out/libdl.arm64.map.txt out/soong/.intermediates/bionic/libdl/libdl.arm64.map/gen/libdl.arm64.map.txt && rm -r $$T

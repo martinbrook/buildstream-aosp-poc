@@ -1,0 +1,90 @@
+kind: import
+
+runtime-depends:
+- arm64/headers/bionic/libc/arch-arm64.bst
+- arm64/headers/bionic/libc/arch-common/bionic.bst
+- arm64/headers/bionic/libc/async_safe.bst
+- arm64/headers/bionic/libc/bionic.bst
+- arm64/headers/bionic/libc/dns/include.bst
+- arm64/headers/bionic/libc/dns/nameser.bst
+- arm64/headers/bionic/libc/dns/net.bst
+- arm64/headers/bionic/libc/dns/resolv.bst
+- arm64/headers/bionic/libc/include.bst
+- arm64/headers/bionic/libc/kernel/android/scsi.bst
+- arm64/headers/bionic/libc/kernel/android/uapi.bst
+- arm64/headers/bionic/libc/kernel/uapi.bst
+- arm64/headers/bionic/libc/platform.bst
+- arm64/headers/bionic/libc/portable-simd.bst
+- arm64/headers/bionic/libc/private.bst
+- arm64/headers/bionic/libc/stdio.bst
+- arm64/headers/bionic/libc/system_properties.bst
+- arm64/headers/bionic/libc/tzcode.bst
+- arm64/headers/bionic/libc/upstream-freebsd/android/include.bst
+- arm64/headers/bionic/libc/upstream-freebsd/lib/libc/gen.bst
+- arm64/headers/bionic/libc/upstream-freebsd/lib/libc/locale.bst
+- arm64/headers/bionic/libc/upstream-freebsd/lib/libc/stdlib.bst
+- arm64/headers/bionic/libc/upstream-netbsd/android/include.bst
+- arm64/headers/bionic/libc/upstream-netbsd/common/lib/libc/stdlib.bst
+- arm64/headers/bionic/libc/upstream-netbsd/lib/libc/gen.bst
+- arm64/headers/bionic/libc/upstream-netbsd/lib/libc/include.bst
+- arm64/headers/bionic/libc/upstream-netbsd/lib/libc/inet.bst
+- arm64/headers/bionic/libc/upstream-netbsd/lib/libc/isc.bst
+- arm64/headers/bionic/libc/upstream-netbsd/lib/libc/regex.bst
+- arm64/headers/bionic/libc/upstream-netbsd/lib/libc/stdlib.bst
+- arm64/headers/bionic/libc/upstream-openbsd/android.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/crypt.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/gdtoa.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/gen.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/include.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/locale.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/net.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/stdio.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/stdlib.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/string.bst
+
+sources:
+- kind: aosp_tree
+  directory: aosp
+  headers:
+  - bionic/libc
+  except:
+  - bionic/libc/arch-arm64
+  - bionic/libc/arch-common/bionic
+  - bionic/libc/async_safe
+  - bionic/libc/bionic
+  - bionic/libc/dns/include
+  - bionic/libc/dns/nameser
+  - bionic/libc/dns/net
+  - bionic/libc/dns/resolv
+  - bionic/libc/include
+  - bionic/libc/kernel/android/scsi
+  - bionic/libc/kernel/android/uapi
+  - bionic/libc/kernel/uapi
+  - bionic/libc/platform
+  - bionic/libc/portable-simd
+  - bionic/libc/private
+  - bionic/libc/stdio
+  - bionic/libc/system_properties
+  - bionic/libc/tzcode
+  - bionic/libc/upstream-freebsd/android/include
+  - bionic/libc/upstream-freebsd/lib/libc/gen
+  - bionic/libc/upstream-freebsd/lib/libc/locale
+  - bionic/libc/upstream-freebsd/lib/libc/stdlib
+  - bionic/libc/upstream-netbsd/android/include
+  - bionic/libc/upstream-netbsd/common/lib/libc/stdlib
+  - bionic/libc/upstream-netbsd/lib/libc/gen
+  - bionic/libc/upstream-netbsd/lib/libc/include
+  - bionic/libc/upstream-netbsd/lib/libc/inet
+  - bionic/libc/upstream-netbsd/lib/libc/isc
+  - bionic/libc/upstream-netbsd/lib/libc/regex
+  - bionic/libc/upstream-netbsd/lib/libc/stdlib
+  - bionic/libc/upstream-openbsd/android
+  - bionic/libc/upstream-openbsd/lib/libc/crypt
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa
+  - bionic/libc/upstream-openbsd/lib/libc/gen
+  - bionic/libc/upstream-openbsd/lib/libc/include
+  - bionic/libc/upstream-openbsd/lib/libc/locale
+  - bionic/libc/upstream-openbsd/lib/libc/net
+  - bionic/libc/upstream-openbsd/lib/libc/stdio
+  - bionic/libc/upstream-openbsd/lib/libc/stdlib
+  - bionic/libc/upstream-openbsd/lib/libc/string

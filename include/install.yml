@@ -1,0 +1,24 @@
+# Puts what the modules of the Android tree made where a device has it: libraries in /system/lib64, programs in
+# /system/bin. Everything else, such as the files with debug information, is left behind.
+
+environment:
+  PATH: "%{aosp-root}/prebuilts/build-tools/path/linux-x86"
+
+config:
+  commands:
+  - |
+    set -e
+    mkdir -p %{install-root}%{system-bindir} %{install-root}%{system-libdir}
+    for variant in $(find %{aosp-root}/out/soong/.intermediates -type d -name 'android_*'); do
+      name=$(basename $(dirname $variant))
+      # The name of a program can end in 32 or 64
+      for program in $variant/$name $variant/${name}64; do
+        if [ -f $program ]; then
+          cp $program %{install-root}%{system-bindir}/
+        fi
+      done
+      for library in $(find $variant -maxdepth 1 -name '*.so'); do
+        cp $library %{install-root}%{system-libdir}/
+      done
+    done
+    rmdir --ignore-fail-on-non-empty %{install-root}%{system-bindir} %{install-root}%{system-libdir}

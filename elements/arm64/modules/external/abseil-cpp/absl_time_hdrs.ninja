@@ -1,0 +1,21 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+
+build out/soong/.intermediates/external/abseil-cpp/absl_time_hdrs/gen/my_include_dir/absl/time/civil_time.h out/soong/.intermediates/external/abseil-cpp/absl_time_hdrs/gen/my_include_dir/absl/time/clock.h out/soong/.intermediates/external/abseil-cpp/absl_time_hdrs/gen/my_include_dir/absl/time/time.h out/soong/.intermediates/external/abseil-cpp/absl_time_hdrs/gen/my_include_dir/absl/time/internal/get_current_time_chrono.inc out/soong/.intermediates/external/abseil-cpp/absl_time_hdrs/gen/my_include_dir/absl/time/internal/get_current_time_posix.inc: run external/abseil-cpp/absl/time/civil_time.h external/abseil-cpp/absl/time/clock.h external/abseil-cpp/absl/time/time.h external/abseil-cpp/absl/time/internal/get_current_time_chrono.inc external/abseil-cpp/absl/time/internal/get_current_time_posix.inc
+  cmd = T=$$(mktemp -d) && ln -s "$$PWD"/* $$T && rm $$T/out && mkdir $$T/out && ln -s "$$PWD"/out/* $$T/out && (cd $$T && mkdir -p ./out/my_include_dir/absl/time ./out/my_include_dir/absl/time/internal && { mkdir -p ./out/my_include_dir ./out/temp && cp --parents external/abseil-cpp/absl/time/civil_time.h external/abseil-cpp/absl/time/clock.h external/abseil-cpp/absl/time/time.h external/abseil-cpp/absl/time/internal/get_current_time_chrono.inc external/abseil-cpp/absl/time/internal/get_current_time_posix.inc ./out/temp && rm -rf ./out/my_include_dir/* && mv ./out/temp/external/abseil-cpp/absl ./out/my_include_dir/ && rm -rf ./out/temp; }) && mv $$T/./out/my_include_dir/absl/time/civil_time.h out/soong/.intermediates/external/abseil-cpp/absl_time_hdrs/gen/my_include_dir/absl/time/civil_time.h && mv $$T/./out/my_include_dir/absl/time/clock.h out/soong/.intermediates/external/abseil-cpp/absl_time_hdrs/gen/my_include_dir/absl/time/clock.h && mv $$T/./out/my_include_dir/absl/time/time.h out/soong/.intermediates/external/abseil-cpp/absl_time_hdrs/gen/my_include_dir/absl/time/time.h && mv $$T/./out/my_include_dir/absl/time/internal/get_current_time_chrono.inc out/soong/.intermediates/external/abseil-cpp/absl_time_hdrs/gen/my_include_dir/absl/time/internal/get_current_time_chrono.inc && mv $$T/./out/my_include_dir/absl/time/internal/get_current_time_posix.inc out/soong/.intermediates/external/abseil-cpp/absl_time_hdrs/gen/my_include_dir/absl/time/internal/get_current_time_posix.inc && rm -r $$T

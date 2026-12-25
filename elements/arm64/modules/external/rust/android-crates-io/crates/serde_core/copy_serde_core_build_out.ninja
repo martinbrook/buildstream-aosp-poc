@@ -1,0 +1,21 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+
+build out/soong/.intermediates/external/rust/android-crates-io/crates/serde_core/copy_serde_core_build_out/gen/private.rs: run external/rust/android-crates-io/crates/serde_core/out/private.rs
+  cmd = T=$$(mktemp -d) && ln -s "$$PWD"/* $$T && rm $$T/out && mkdir $$T/out && ln -s "$$PWD"/out/* $$T/out && (cd $$T && mkdir -p ./out && { cp external/rust/android-crates-io/crates/serde_core/out/private.rs ./out; }) && mv $$T/./out/private.rs out/soong/.intermediates/external/rust/android-crates-io/crates/serde_core/copy_serde_core_build_out/gen/private.rs && rm -r $$T

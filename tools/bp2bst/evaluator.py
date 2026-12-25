@@ -21,6 +21,8 @@ class BuildConfig:
     arch: str = "x86_64"
     os: str = "android"
     release_flags: Dict[str, Union[str, bool]] = field(default_factory=dict)
+    # namespace -> name -> value. The product makefiles set these
+    soong_config: Dict[str, Dict[str, Union[str, bool, int]]] = field(default_factory=dict)
     # As for an "userdebug" build
     product_variables: Dict[str, Union[str, bool]] = field(
         default_factory=lambda: {
@@ -46,13 +48,13 @@ class BuildConfig:
         if condition.name == "release_flag":
             return self.release_flags.get(condition.args[0])
         if condition.name == "product_variable":
-            if condition.args[0] == "device_primary_arch":
-                return self.arch
             if condition.args[0] in self.product_variables:
                 return self.product_variables[condition.args[0]]
+            if condition.args[0] == "device_primary_arch":
+                return self.arch
         if condition.name == "soong_config_variable":
-            # These are for vendors to set: none are in a plain AOSP build
-            return None
+            namespace, name = condition.args
+            return self.soong_config.get(namespace, {}).get(name)
         raise EvalError(f"Unknown select condition: {condition}")
 
 
@@ -154,6 +156,8 @@ def _to_expression(value) -> ast.Expression:
         return ast.BoolExpr(value)
     if isinstance(value, int):
         return ast.IntExpr(value)
+    if isinstance(value, list):
+        return ast.ListExpr([ast.StringExpr(v) for v in value])
     return ast.StringExpr(value)
 
 

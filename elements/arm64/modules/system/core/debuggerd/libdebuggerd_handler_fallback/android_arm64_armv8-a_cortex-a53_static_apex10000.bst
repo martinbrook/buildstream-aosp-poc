@@ -1,0 +1,398 @@
+kind: aosp_ninja
+
+build-depends:
+- android-tools/base.bst
+- android-tools/clang.bst
+- arm64/modules/bionic/libc/async_safe/libasync_safe/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/system/core/debuggerd/proto/libtombstone_proto/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_log_severity_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_raw_logging_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_spinlock_wait_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_hash_city_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_throw_delegate_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_numeric_int128_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_strings_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_types_source_location_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_strings_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_hash_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_utf8_for_code_point_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_decode_rust_punycode_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_demangle_rust_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_demangle_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_crc_cpu_detect_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_crc_crc_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_strings_str_format_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_crc_crc32c_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_crc_crc_cord_state_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cord_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_profiling_exponential_biased_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_functions_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_malloc_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_graphcycles_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_time_internal_cctz_civil_time_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_time_internal_cctz_time_zone_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_time_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_kernel_timeout_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_tracing_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_debugging_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_stacktrace_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_symbolize_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_handle_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_info_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cord_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_container_hashtablez_sampler_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_container_raw_hash_set_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_nullguard_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_globals_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_format_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_fnmatch_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_vlog_config_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_globals_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_proto_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_log_entry_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_log_sink_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_log_sink_set_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_structured_proto_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_strerror_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_examine_stack_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_log_message_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_leak_check_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_check_op_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_conditions_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_status_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/protobuf/libprotobuf-cpp-lite-notls-for-linker/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/system/core/debuggerd/libdebuggerd_tombstone_proto_to_text/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/gwp_asan/gwp_asan_crash_handler/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/system/libprocinfo/libprocinfo/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/system/core/debuggerd/libdebuggerd/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/system/core/debuggerd/libdebuggerd_handler_core/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/system/core/libcutils/libcutils_sockets/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/system/core/libcutils/libcutils/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/fmtlib/fmtlib/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/system/libbase/libbase/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/system/core/debuggerd/libtombstoned_client_static/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/zstd/libzstd/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/system/unwinding/libunwindstack/libunwindstack_no_dex_no_std/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_dynamic_annotations_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_config_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_core_headers_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_container_common_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_meta_type_traits_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_types_optional_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_utility_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_container_common_policy_traits_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_container_compressed_tuple_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_atomic_hook_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_base_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_cycleclock_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_nullability_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_errno_saver_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_hash_weakly_mixed_integer_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_prefetch_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_algorithm_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_hardening_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_iterator_traits_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_memory_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_functional_function_ref_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_functional_any_invocable_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_types_compare_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_strings_charset_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_strings_string_view_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_types_variant_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_crc_non_temporal_memcpy_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_crc_non_temporal_arm_intrinsics_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_numeric_representation_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_base_no_destructor_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_statistics_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_update_tracker_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_cleanup_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_cleanup_cleanup_internal_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_container_hashtable_debug_hooks_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_container_raw_hash_set_resize_impl_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_algorithm_container_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_config_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_strings_has_ostream_operator_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_voidify_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/modules/external/abseil-cpp/absl_types_optional_ref_notls/android_arm64_armv8-a_cortex-a53_static_apex10000.bst
+- arm64/headers/system/core/debuggerd/include.bst
+- arm64/headers/system/core/debuggerd.bst
+- arm64/headers/bionic/libc/platform.bst
+- arm64/headers/system/core/debuggerd/common/include.bst
+- arm64/headers/bionic/libc/async_safe/include.bst
+- arm64/headers/system/logging/liblog/include.bst
+- arm64/headers/system/core/debuggerd/libdebuggerd/include.bst
+- arm64/headers/external/protobuf/src.bst
+- arm64/headers/external/protobuf/third_party/utf8_range.bst
+- arm64/modules/external/abseil-cpp/absl_base_config_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_core_headers_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_dynamic_annotations_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_meta_type_traits_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_utility_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_optional_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_common_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_common_policy_traits_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_compressed_tuple_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_atomic_hook_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_base_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_cycleclock_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_nullability_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_errno_saver_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_log_severity_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_raw_logging_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_spinlock_wait_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_endian_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_numeric_bits_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_hash_city_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_hash_weakly_mixed_integer_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_prefetch_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_algorithm_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_hardening_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_iterator_traits_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_throw_delegate_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_memory_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_fixed_array_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_functional_any_invocable_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_functional_function_ref_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_compare_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_numeric_int128_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_resize_and_overwrite_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_append_and_overwrite_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_string_view_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_charset_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_source_location_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_variant_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_hash_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_container_memory_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_bounded_utf8_length_sequence_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_utf8_for_code_point_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_decode_rust_punycode_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_demangle_rust_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_demangle_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_span_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_layout_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_inlined_vector_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_inlined_vector_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_crc_cpu_detect_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_crc_crc_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_crc_non_temporal_arm_intrinsics_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_crc_non_temporal_memcpy_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_numeric_representation_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_str_format_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_str_format_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_crc_crc32c_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_no_destructor_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_crc_crc_cord_state_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cord_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_profiling_exponential_biased_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_functions_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_malloc_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_graphcycles_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_time_internal_cctz_civil_time_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_time_internal_cctz_time_zone_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_time_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_kernel_timeout_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_tracing_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_debugging_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_stacktrace_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_symbolize_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_handle_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_update_tracker_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_statistics_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_info_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_update_scope_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_cleanup_cleanup_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_cleanup_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cord_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_btree_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_hash_function_defaults_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_hash_container_defaults_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_hash_policy_traits_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_hashtable_control_bytes_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_hashtable_debug_hooks_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_profiling_sample_recorder_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_hashtablez_sampler_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_raw_hash_set_resize_impl_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_raw_hash_set_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_raw_hash_map_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_algorithm_container_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_flat_hash_map_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_flat_hash_set_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_nullguard_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_nullstream_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_append_truncated_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_config_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_globals_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_format_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_fnmatch_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_vlog_config_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_globals_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_proto_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_log_entry_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_log_sink_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_log_sink_set_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_structured_proto_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_strerror_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_examine_stack_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_log_sink_registry_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_log_message_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_strip_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_leak_check_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_has_ostream_operator_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_check_op_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_voidify_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_conditions_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_check_impl_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_absl_check_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_absl_vlog_is_on_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_log_impl_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_absl_log_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_optional_ref_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_status_hdrs.bst
+- arm64/headers/system/libprocinfo/include.bst
+- arm64/headers/system/core/debuggerd/tombstoned/include.bst
+- arm64/headers/system/core/libcutils/include.bst
+- arm64/headers/system/core/libprocessgroup/include.bst
+- arm64/headers/system/libbase/include.bst
+- arm64/headers/external/fmtlib/include.bst
+- arm64/headers/system/unwinding/libunwindstack/include.bst
+- arm64/headers/external/rust/android-crates-io/crates/rustc-demangle-capi/include.bst
+- arm64/headers/external/zstd/lib.bst
+- arm64/headers/external/lzma/C.bst
+- arm64/headers/external/scudo/standalone/include.bst
+- arm64/headers/bionic/libc/system_properties/include.bst
+- arm64/headers/system/core/property_service/libpropertyinfoparser/include.bst
+- arm64/headers/bionic/libc/include.bst
+- arm64/headers/bionic/libc/kernel/uapi/asm-arm64.bst
+- arm64/headers/bionic/libc/kernel/uapi.bst
+- arm64/headers/bionic/libc/kernel/android/scsi.bst
+- arm64/headers/bionic/libc/kernel/android/uapi.bst
+- arm64/headers/system/core/include.bst
+- arm64/headers/system/core/libcutils/include/cutils.bst
+- arm64/headers/system/core/libsystem/include/system.bst
+- arm64/headers/system/core/libutils/include/utils.bst
+- arm64/headers/system/core/libutils/binder/include/utils.bst
+- arm64/headers/system/core/libcutils/include/private.bst
+- arm64/headers/system/media/audio/include.bst
+- arm64/headers/hardware/libhardware/include.bst
+- arm64/headers/hardware/libhardware/include_all/hardware.bst
+- arm64/headers/hardware/libhardware_legacy/include.bst
+- arm64/headers/hardware/ril/include.bst
+- arm64/headers/frameworks/native/include.bst
+- arm64/headers/frameworks/native/libs/binder/include/binder.bst
+- arm64/headers/frameworks/native/libs/gui/include/gui.bst
+- arm64/headers/frameworks/native/services/surfaceflinger/layerproto/include/layerproto.bst
+- arm64/headers/frameworks/native/headers/media_plugin/media.bst
+- arm64/headers/frameworks/native/libs/gui/include/private/gui.bst
+- arm64/headers/frameworks/native/libs/ui/include/ui.bst
+- arm64/headers/frameworks/native/opengl/include.bst
+- arm64/headers/frameworks/av/include.bst
+- arm64/headers/frameworks/av/media/libaudioprocessing/include/media.bst
+- arm64/headers/frameworks/av/media/libeffects/factory/include/media.bst
+- arm64/headers/frameworks/av/media/libmediaplayerservice/include.bst
+- arm64/headers/system/core/debuggerd/handler.bst
+
+sources:
+- kind: local
+  path: elements/arm64/modules/system/core/debuggerd/libdebuggerd_handler_fallback/android_arm64_armv8-a_cortex-a53_static_apex10000.ninja
+- kind: aosp_tree
+  files:
+  - system/core/debuggerd/handler/debuggerd_fallback.cpp
+  - system/core/debuggerd/handler/debuggerd_fallback_nop.cpp
+  - system/core/debuggerd/handler/debuggerd_handler.cpp
+  - system/core/debuggerd/crash_dump.cpp
+  - system/core/debuggerd/crash_test.cpp
+  - system/core/debuggerd/debuggerd.cpp
+  - system/core/debuggerd/debuggerd_benchmark.cpp
+  - system/core/debuggerd/debuggerd_test.cpp
+  - system/core/debuggerd/pbtombstone.cpp
+  - system/core/debuggerd/tombstone_handler.cpp
+  - system/core/debuggerd/tombstone_symbolize.cpp
+  - system/core/debuggerd/util.cpp
+  - external/protobuf/third_party/utf8_range/ascii.cpp
+  - external/protobuf/third_party/utf8_range/boost.cpp
+  - external/protobuf/third_party/utf8_range/lemire-avx2.c
+  - external/protobuf/third_party/utf8_range/lemire-neon.c
+  - external/protobuf/third_party/utf8_range/lemire-sse.c
+  - external/protobuf/third_party/utf8_range/lookup.c
+  - external/protobuf/third_party/utf8_range/main.c
+  - external/protobuf/third_party/utf8_range/naive.c
+  - external/protobuf/third_party/utf8_range/range-avx2.c
+  - external/protobuf/third_party/utf8_range/range-neon.c
+  - external/protobuf/third_party/utf8_range/range-sse.c
+  - external/protobuf/third_party/utf8_range/range2-neon.c
+  - external/protobuf/third_party/utf8_range/range2-sse.c
+  - external/protobuf/third_party/utf8_range/utf8_range.c
+  - external/protobuf/third_party/utf8_range/utf8_validity_test.cc
+  - external/lzma/C/7zAlloc.c
+  - external/lzma/C/7zArcIn.c
+  - external/lzma/C/7zBuf.c
+  - external/lzma/C/7zBuf2.c
+  - external/lzma/C/7zCrc.c
+  - external/lzma/C/7zCrcOpt.c
+  - external/lzma/C/7zDec.c
+  - external/lzma/C/7zFile.c
+  - external/lzma/C/7zStream.c
+  - external/lzma/C/Aes.c
+  - external/lzma/C/AesOpt.c
+  - external/lzma/C/Alloc.c
+  - external/lzma/C/Bcj2.c
+  - external/lzma/C/Bcj2Enc.c
+  - external/lzma/C/Blake2s.c
+  - external/lzma/C/Bra.c
+  - external/lzma/C/Bra86.c
+  - external/lzma/C/BraIA64.c
+  - external/lzma/C/BwtSort.c
+  - external/lzma/C/CpuArch.c
+  - external/lzma/C/Delta.c
+  - external/lzma/C/DllSecur.c
+  - external/lzma/C/HuffEnc.c
+  - external/lzma/C/LzFind.c
+  - external/lzma/C/LzFindMt.c
+  - external/lzma/C/LzFindOpt.c
+  - external/lzma/C/Lzma2Dec.c
+  - external/lzma/C/Lzma2DecMt.c
+  - external/lzma/C/Lzma2Enc.c
+  - external/lzma/C/Lzma86Dec.c
+  - external/lzma/C/Lzma86Enc.c
+  - external/lzma/C/LzmaDec.c
+  - external/lzma/C/LzmaEnc.c
+  - external/lzma/C/LzmaLib.c
+  - external/lzma/C/Md5.c
+  - external/lzma/C/MtCoder.c
+  - external/lzma/C/MtDec.c
+  - external/lzma/C/Ppmd7.c
+  - external/lzma/C/Ppmd7Dec.c
+  - external/lzma/C/Ppmd7Enc.c
+  - external/lzma/C/Ppmd7aDec.c
+  - external/lzma/C/Ppmd8.c
+  - external/lzma/C/Ppmd8Dec.c
+  - external/lzma/C/Ppmd8Enc.c
+  - external/lzma/C/Sha1.c
+  - external/lzma/C/Sha1Opt.c
+  - external/lzma/C/Sha256.c
+  - external/lzma/C/Sha256Opt.c
+  - external/lzma/C/Sha3.c
+  - external/lzma/C/Sha512.c
+  - external/lzma/C/Sha512Opt.c
+  - external/lzma/C/Sort.c
+  - external/lzma/C/SwapBytes.c
+  - external/lzma/C/Threads.c
+  - external/lzma/C/Xxh64.c
+  - external/lzma/C/Xz.c
+  - external/lzma/C/XzCrc64.c
+  - external/lzma/C/XzCrc64Opt.c
+  - external/lzma/C/XzDec.c
+  - external/lzma/C/XzEnc.c
+  - external/lzma/C/XzIn.c
+  - external/lzma/C/ZstdDec.c
+
+config:
+  ninja-file: android_arm64_armv8-a_cortex-a53_static_apex10000.ninja
+  output: out/soong/.intermediates/system/core/debuggerd/libdebuggerd_handler_fallback/android_arm64_armv8-a_cortex-a53_static_apex10000

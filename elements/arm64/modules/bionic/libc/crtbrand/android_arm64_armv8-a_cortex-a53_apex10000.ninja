@@ -1,0 +1,26 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+flags_asm = -nostdlibinc -D__ANDROID_APEX__ -Werror=implicit-function-declaration -fstack-clash-protection -D__BIONIC_NO_PAGE_SIZE_MACRO -O2 -Wall -Wextra -Wpointer-arith -Wunguarded-availability -Werror=bool-operation -Werror=date-time -Werror=format-security -Werror=int-conversion -Werror=multichar -Werror=pragma-pack -Werror=pragma-pack-suspicious-include -Werror=sizeof-array-div -Werror=sizeof-pointer-memaccess -Werror=string-plus-int -Werror=unreachable-code-loop-increment -Wno-error=deprecated-declarations -Wno-c23-extensions -Wno-c99-designator -Wno-gnu-folding-constant -Wno-inconsistent-missing-override -Wno-error=reorder-init-list -Wno-reorder-init-list -Wno-sign-compare -Wno-unused -DANDROID -DNDEBUG -UDEBUG -D__compiler_offsetof=__builtin_offsetof -D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ -faddrsig -fdebug-default-version=5 -fcolor-diagnostics -ffp-contract=off -fno-exceptions -fno-strict-aliasing -fmessage-length=0 -gsimple-template-names -gz=zstd -no-canonical-prefixes -fdebug-prefix-map=/proc/self/cwd= -ftrivial-auto-var-init=zero -g -ffunction-sections -fdata-sections -fno-short-enums -funwind-tables -Wa,--noexecstack -D_FORTIFY_SOURCE=3 -fstack-protector-strong -Werror=non-virtual-dtor -Werror=address -Werror=sequence-point -march=armv8-a -mcpu=cortex-a53 -target aarch64-linux-android10000 -D__ASSEMBLY__ -fdebug-default-version=4 -Ibionic/libc/bionic -Ibionic/libc/private -Ibionic/libc -isystem bionic/libc/include -isystem bionic/libc/kernel/uapi/asm-arm64 -isystem bionic/libc/kernel/uapi -isystem bionic/libc/kernel/android/scsi -isystem bionic/libc/kernel/android/uapi -DPLATFORM_SDK_VERSION=37 -Isystem/core/include -Isystem/logging/liblog/include -Isystem/media/audio/include -Ihardware/libhardware/include -Ihardware/libhardware_legacy/include -Ihardware/ril/include -Iframeworks/native/include -Iframeworks/native/opengl/include -Iframeworks/av/include
+
+build out/soong/.intermediates/bionic/libc/crtbrand/android_arm64_armv8-a_cortex-a53_apex10000/obj/bionic/libc/arch-common/bionic/crtbrand.o: cc bionic/libc/arch-common/bionic/crtbrand.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/bionic/libc/crtbrand/android_arm64_armv8-a_cortex-a53_apex10000/crtbrand.o: run out/soong/.intermediates/bionic/libc/crtbrand/android_arm64_armv8-a_cortex-a53_apex10000/obj/bionic/libc/arch-common/bionic/crtbrand.o
+  cmd = rm -f out/soong/.intermediates/bionic/libc/crtbrand/android_arm64_armv8-a_cortex-a53_apex10000/crtbrand.o && cp out/soong/.intermediates/bionic/libc/crtbrand/android_arm64_armv8-a_cortex-a53_apex10000/obj/bionic/libc/arch-common/bionic/crtbrand.o out/soong/.intermediates/bionic/libc/crtbrand/android_arm64_armv8-a_cortex-a53_apex10000/crtbrand.o

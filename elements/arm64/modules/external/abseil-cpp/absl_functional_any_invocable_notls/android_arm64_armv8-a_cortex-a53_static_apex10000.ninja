@@ -1,0 +1,23 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+
+build out/soong/.intermediates/external/abseil-cpp/absl_functional_any_invocable_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_functional_any_invocable_notls.a: run_rsp out/soong/.intermediates/external/abseil-cpp/absl_base_config_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_base_config_notls.a out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_base_core_headers_notls.a out/soong/.intermediates/external/abseil-cpp/absl_base_nullability_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_base_nullability_notls.a out/soong/.intermediates/external/abseil-cpp/absl_meta_type_traits_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_meta_type_traits_notls.a out/soong/.intermediates/external/abseil-cpp/absl_utility_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_utility_notls.a
+  cmd = rm -f out/soong/.intermediates/external/abseil-cpp/absl_functional_any_invocable_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_functional_any_invocable_notls.a && prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-ar crsPD --format=gnu out/soong/.intermediates/external/abseil-cpp/absl_functional_any_invocable_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_functional_any_invocable_notls.a @out/soong/.intermediates/external/abseil-cpp/absl_functional_any_invocable_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_functional_any_invocable_notls.a.rsp && prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-ar cqsL --format=gnu out/soong/.intermediates/external/abseil-cpp/absl_functional_any_invocable_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_functional_any_invocable_notls.a out/soong/.intermediates/external/abseil-cpp/absl_base_config_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_base_config_notls.a out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_base_core_headers_notls.a out/soong/.intermediates/external/abseil-cpp/absl_base_nullability_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_base_nullability_notls.a out/soong/.intermediates/external/abseil-cpp/absl_meta_type_traits_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_meta_type_traits_notls.a out/soong/.intermediates/external/abseil-cpp/absl_utility_notls/android_arm64_armv8-a_cortex-a53_static_apex10000/absl_utility_notls.a
+  response = 
+  suffix = .rsp

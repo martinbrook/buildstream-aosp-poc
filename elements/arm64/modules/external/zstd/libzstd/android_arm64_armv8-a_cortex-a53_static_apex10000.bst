@@ -1,0 +1,129 @@
+kind: aosp_ninja
+
+build-depends:
+- android-tools/base.bst
+- android-tools/clang.bst
+- arm64/headers/external/zstd/lib.bst
+- arm64/headers/external/zstd/lib/common.bst
+- arm64/headers/external/zstd.bst
+- arm64/headers/external/scudo/standalone/include.bst
+- arm64/headers/bionic/libc/async_safe/include.bst
+- arm64/headers/system/logging/liblog/include.bst
+- arm64/headers/bionic/libc/system_properties/include.bst
+- arm64/headers/system/core/property_service/libpropertyinfoparser/include.bst
+- arm64/headers/bionic/libc/include.bst
+- arm64/headers/bionic/libc/kernel/uapi/asm-arm64.bst
+- arm64/headers/bionic/libc/kernel/uapi.bst
+- arm64/headers/bionic/libc/kernel/android/scsi.bst
+- arm64/headers/bionic/libc/kernel/android/uapi.bst
+- arm64/headers/system/core/include.bst
+- arm64/headers/system/core/libcutils/include/cutils.bst
+- arm64/headers/system/core/libsystem/include/system.bst
+- arm64/headers/system/core/libutils/include/utils.bst
+- arm64/headers/system/core/libutils/binder/include/utils.bst
+- arm64/headers/system/core/libcutils/include/private.bst
+- arm64/headers/system/media/audio/include.bst
+- arm64/headers/hardware/libhardware/include.bst
+- arm64/headers/hardware/libhardware/include_all/hardware.bst
+- arm64/headers/hardware/libhardware_legacy/include.bst
+- arm64/headers/hardware/ril/include.bst
+- arm64/headers/frameworks/native/include.bst
+- arm64/headers/frameworks/native/libs/binder/include/binder.bst
+- arm64/headers/frameworks/native/libs/gui/include/gui.bst
+- arm64/headers/frameworks/native/services/surfaceflinger/layerproto/include/layerproto.bst
+- arm64/headers/frameworks/native/headers/media_plugin/media.bst
+- arm64/headers/frameworks/native/libs/gui/include/private/gui.bst
+- arm64/headers/frameworks/native/libs/ui/include/ui.bst
+- arm64/headers/frameworks/native/opengl/include.bst
+- arm64/headers/frameworks/av/include.bst
+- arm64/headers/frameworks/av/media/libaudioprocessing/include/media.bst
+- arm64/headers/frameworks/av/media/libeffects/factory/include/media.bst
+- arm64/headers/frameworks/av/media/libmediaplayerservice/include.bst
+- arm64/headers/external/zstd/lib/compress.bst
+- arm64/headers/external/zstd/lib/decompress.bst
+- arm64/headers/external/zstd/lib/deprecated.bst
+- arm64/headers/external/zstd/lib/dictBuilder.bst
+- arm64/headers/external/zstd/lib/legacy.bst
+
+sources:
+- kind: local
+  path: elements/arm64/modules/external/zstd/libzstd/android_arm64_armv8-a_cortex-a53_static_apex10000.ninja
+- kind: aosp_tree
+  files:
+  - external/zstd/lib/common/debug.c
+  - external/zstd/lib/common/entropy_common.c
+  - external/zstd/lib/common/error_private.c
+  - external/zstd/lib/common/fse_decompress.c
+  - external/zstd/lib/common/pool.c
+  - external/zstd/lib/common/threading.c
+  - external/zstd/lib/common/xxhash.c
+  - external/zstd/lib/common/zstd_common.c
+  - external/zstd/lib/compress/fse_compress.c
+  - external/zstd/lib/compress/hist.c
+  - external/zstd/lib/compress/huf_compress.c
+  - external/zstd/lib/compress/zstd_compress.c
+  - external/zstd/lib/compress/zstd_compress_literals.c
+  - external/zstd/lib/compress/zstd_compress_sequences.c
+  - external/zstd/lib/compress/zstd_compress_superblock.c
+  - external/zstd/lib/compress/zstd_double_fast.c
+  - external/zstd/lib/compress/zstd_fast.c
+  - external/zstd/lib/compress/zstd_lazy.c
+  - external/zstd/lib/compress/zstd_ldm.c
+  - external/zstd/lib/compress/zstd_opt.c
+  - external/zstd/lib/compress/zstd_preSplit.c
+  - external/zstd/lib/compress/zstdmt_compress.c
+  - external/zstd/lib/decompress/huf_decompress.c
+  - external/zstd/lib/decompress/zstd_ddict.c
+  - external/zstd/lib/decompress/zstd_decompress.c
+  - external/zstd/lib/decompress/zstd_decompress_block.c
+  - external/zstd/lib/deprecated/zbuff_common.c
+  - external/zstd/lib/deprecated/zbuff_compress.c
+  - external/zstd/lib/deprecated/zbuff_decompress.c
+  - external/zstd/lib/dictBuilder/cover.c
+  - external/zstd/lib/dictBuilder/divsufsort.c
+  - external/zstd/lib/dictBuilder/fastcover.c
+  - external/zstd/lib/dictBuilder/zdict.c
+  - external/zstd/lib/legacy/zstd_v01.c
+  - external/zstd/lib/legacy/zstd_v02.c
+  - external/zstd/lib/legacy/zstd_v03.c
+  - external/zstd/lib/legacy/zstd_v04.c
+  - external/zstd/lib/legacy/zstd_v05.c
+  - external/zstd/lib/legacy/zstd_v06.c
+  - external/zstd/lib/legacy/zstd_v07.c
+  - external/zstd/lib/decompress/huf_decompress_amd64.S
+  - external/zstd/lib/zstd.h
+  - external/zstd/lib/zstd_errors.h
+  - external/zstd/lib/common/allocations.h
+  - external/zstd/lib/common/bits.h
+  - external/zstd/lib/common/bitstream.h
+  - external/zstd/lib/common/compiler.h
+  - external/zstd/lib/common/cpu.h
+  - external/zstd/lib/common/debug.h
+  - external/zstd/lib/common/error_private.h
+  - external/zstd/lib/common/fse.h
+  - external/zstd/lib/common/huf.h
+  - external/zstd/lib/common/mem.h
+  - external/zstd/lib/common/pool.h
+  - external/zstd/lib/common/portability_macros.h
+  - external/zstd/lib/common/threading.h
+  - external/zstd/lib/common/xxhash.h
+  - external/zstd/lib/common/zstd_deps.h
+  - external/zstd/lib/common/zstd_internal.h
+  - external/zstd/lib/common/zstd_trace.h
+  - external/zstd/lib/legacy/zstd_legacy.h
+  - external/zstd/lib/legacy/zstd_v01.h
+  - external/zstd/lib/legacy/zstd_v02.h
+  - external/zstd/lib/legacy/zstd_v03.h
+  - external/zstd/lib/legacy/zstd_v04.h
+  - external/zstd/lib/legacy/zstd_v05.h
+  - external/zstd/lib/legacy/zstd_v06.h
+  - external/zstd/lib/legacy/zstd_v07.h
+  - external/zstd/lib/compress/zstd_compress_internal.h
+  - external/zstd/lib/compress/zstd_cwksp.h
+  - external/zstd/lib/compress/zstd_preSplit.h
+  - external/zstd/lib/compress/zstdmt_compress.h
+  - external/zstd/lib/zdict.h
+
+config:
+  ninja-file: android_arm64_armv8-a_cortex-a53_static_apex10000.ninja
+  output: out/soong/.intermediates/external/zstd/libzstd/android_arm64_armv8-a_cortex-a53_static_apex10000

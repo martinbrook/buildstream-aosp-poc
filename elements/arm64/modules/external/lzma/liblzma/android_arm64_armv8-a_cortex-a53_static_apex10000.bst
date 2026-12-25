@@ -1,0 +1,112 @@
+kind: aosp_ninja
+
+build-depends:
+- android-tools/base.bst
+- android-tools/clang.bst
+- arm64/headers/external/lzma/C.bst
+- arm64/headers/external/lzma.bst
+- arm64/headers/external/scudo/standalone/include.bst
+- arm64/headers/bionic/libc/async_safe/include.bst
+- arm64/headers/system/logging/liblog/include.bst
+- arm64/headers/bionic/libc/system_properties/include.bst
+- arm64/headers/system/core/property_service/libpropertyinfoparser/include.bst
+- arm64/headers/bionic/libc/include.bst
+- arm64/headers/bionic/libc/kernel/uapi/asm-arm64.bst
+- arm64/headers/bionic/libc/kernel/uapi.bst
+- arm64/headers/bionic/libc/kernel/android/scsi.bst
+- arm64/headers/bionic/libc/kernel/android/uapi.bst
+- arm64/headers/system/core/include.bst
+- arm64/headers/system/core/libcutils/include/cutils.bst
+- arm64/headers/system/core/libsystem/include/system.bst
+- arm64/headers/system/core/libutils/include/utils.bst
+- arm64/headers/system/core/libutils/binder/include/utils.bst
+- arm64/headers/system/core/libcutils/include/private.bst
+- arm64/headers/system/media/audio/include.bst
+- arm64/headers/hardware/libhardware/include.bst
+- arm64/headers/hardware/libhardware/include_all/hardware.bst
+- arm64/headers/hardware/libhardware_legacy/include.bst
+- arm64/headers/hardware/ril/include.bst
+- arm64/headers/frameworks/native/include.bst
+- arm64/headers/frameworks/native/libs/binder/include/binder.bst
+- arm64/headers/frameworks/native/libs/gui/include/gui.bst
+- arm64/headers/frameworks/native/services/surfaceflinger/layerproto/include/layerproto.bst
+- arm64/headers/frameworks/native/headers/media_plugin/media.bst
+- arm64/headers/frameworks/native/libs/gui/include/private/gui.bst
+- arm64/headers/frameworks/native/libs/ui/include/ui.bst
+- arm64/headers/frameworks/native/opengl/include.bst
+- arm64/headers/frameworks/av/include.bst
+- arm64/headers/frameworks/av/media/libaudioprocessing/include/media.bst
+- arm64/headers/frameworks/av/media/libeffects/factory/include/media.bst
+- arm64/headers/frameworks/av/media/libmediaplayerservice/include.bst
+
+sources:
+- kind: local
+  path: elements/arm64/modules/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000.ninja
+- kind: aosp_tree
+  files:
+  - external/lzma/C/7zAlloc.c
+  - external/lzma/C/7zArcIn.c
+  - external/lzma/C/7zBuf2.c
+  - external/lzma/C/7zBuf.c
+  - external/lzma/C/7zCrc.c
+  - external/lzma/C/7zCrcOpt.c
+  - external/lzma/C/7zDec.c
+  - external/lzma/C/7zFile.c
+  - external/lzma/C/7zStream.c
+  - external/lzma/C/Aes.c
+  - external/lzma/C/AesOpt.c
+  - external/lzma/C/Alloc.c
+  - external/lzma/C/Bcj2.c
+  - external/lzma/C/Bra86.c
+  - external/lzma/C/Bra.c
+  - external/lzma/C/BraIA64.c
+  - external/lzma/C/CpuArch.c
+  - external/lzma/C/Delta.c
+  - external/lzma/C/LzFind.c
+  - external/lzma/C/Lzma2Dec.c
+  - external/lzma/C/Lzma2Enc.c
+  - external/lzma/C/Lzma86Dec.c
+  - external/lzma/C/Lzma86Enc.c
+  - external/lzma/C/LzmaDec.c
+  - external/lzma/C/LzmaEnc.c
+  - external/lzma/C/LzmaLib.c
+  - external/lzma/C/Ppmd7.c
+  - external/lzma/C/Ppmd7Dec.c
+  - external/lzma/C/Ppmd7Enc.c
+  - external/lzma/C/Sha256.c
+  - external/lzma/C/Sha256Opt.c
+  - external/lzma/C/Sort.c
+  - external/lzma/C/Xz.c
+  - external/lzma/C/XzCrc64.c
+  - external/lzma/C/XzCrc64Opt.c
+  - external/lzma/C/XzDec.c
+  - external/lzma/C/XzEnc.c
+  - external/lzma/C/XzIn.c
+  - external/lzma/C/Bcj2Enc.c
+  - external/lzma/C/Blake2s.c
+  - external/lzma/C/BwtSort.c
+  - external/lzma/C/DllSecur.c
+  - external/lzma/C/HuffEnc.c
+  - external/lzma/C/LzFindMt.c
+  - external/lzma/C/LzFindOpt.c
+  - external/lzma/C/Lzma2DecMt.c
+  - external/lzma/C/Md5.c
+  - external/lzma/C/MtCoder.c
+  - external/lzma/C/MtDec.c
+  - external/lzma/C/Ppmd7aDec.c
+  - external/lzma/C/Ppmd8.c
+  - external/lzma/C/Ppmd8Dec.c
+  - external/lzma/C/Ppmd8Enc.c
+  - external/lzma/C/Sha1.c
+  - external/lzma/C/Sha1Opt.c
+  - external/lzma/C/Sha3.c
+  - external/lzma/C/Sha512.c
+  - external/lzma/C/Sha512Opt.c
+  - external/lzma/C/SwapBytes.c
+  - external/lzma/C/Threads.c
+  - external/lzma/C/Xxh64.c
+  - external/lzma/C/ZstdDec.c
+
+config:
+  ninja-file: android_arm64_armv8-a_cortex-a53_static_apex10000.ninja
+  output: out/soong/.intermediates/external/lzma/liblzma/android_arm64_armv8-a_cortex-a53_static_apex10000

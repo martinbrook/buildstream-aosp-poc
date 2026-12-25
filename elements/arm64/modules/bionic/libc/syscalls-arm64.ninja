@@ -1,0 +1,21 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+
+build out/soong/.intermediates/bionic/libc/syscalls-arm64/gen/syscalls-arm64.S: run bionic/libc/SYSCALLS.TXT out/soong/.intermediates/bionic/libc/tools/gensyscalls/linux_glibc_x86_64/gensyscalls
+  cmd = T=$$(mktemp -d) && ln -s "$$PWD"/* $$T && rm $$T/out && mkdir $$T/out && ln -s "$$PWD"/out/* $$T/out && (cd $$T && mkdir -p ./out && { out/host/linux-x86/bin/gensyscalls arm64 bionic/libc/SYSCALLS.TXT > ./out/syscalls-arm64.S; }) && mv $$T/./out/syscalls-arm64.S out/soong/.intermediates/bionic/libc/syscalls-arm64/gen/syscalls-arm64.S && rm -r $$T

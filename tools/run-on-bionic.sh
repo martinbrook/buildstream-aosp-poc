@@ -6,12 +6,11 @@
 # This is not an Android device: there is little else than /system, on top of
 # the kernel of this machine.
 #
-# For x86_64 this uses bionic as of Android 17. For arm64, all there is in
-# Android's prebuilts is one of API level 34, which lacks newer functions: the
-# api37 test is expected to fail with it.
+# Both architectures use bionic as of Android 17: for x86_64 the prebuilt one
+# for workstations, for arm64 the one that this project builds for devices.
 #
-# Needs bst and bwrap. For arm64 also unzip, debugfs (from e2fsprogs) and,
-# except on an arm64 machine, qemu-aarch64-static.
+# Needs bst and bwrap, and for arm64 qemu-aarch64-static, except on an arm64
+# machine.
 
 set -euo pipefail
 
@@ -40,27 +39,13 @@ checkout() {
 }
 
 checkout system.bst "${root}/rootfs"
+checkout "runtime/bionic-${arch}.bst" "${root}/bionic"
+cp -r "${root}/bionic/system" "${root}/rootfs/"
 environment=()
 if [ "${arch}" = x86_64 ]; then
-    checkout runtime/bionic-x86_64.bst "${root}/bionic"
     checkout runtime/malloc-shim.bst "${root}/shim"
-    cp -r "${root}/bionic/system" "${root}/shim/system" "${root}/rootfs/"
+    cp -r "${root}/shim/system" "${root}/rootfs/"
     environment=(--setenv LD_PRELOAD /system/lib64/libmalloc_shim.so)
-else
-    # An APEX is a zip file with a file system image
-    checkout runtime/runtime-apex.bst "${root}/apex"
-    unzip -q "${root}/apex/com.android.runtime-${arch}.apex" apex_payload.img -d "${root}"
-    runtime="${root}/rootfs/apex/com.android.runtime"
-    mkdir -p "${runtime}"
-    # This complains about not being able to set the owner of files
-    debugfs -R "rdump / ${runtime}" "${root}/apex_payload.img" > /dev/null 2>&1
-    [ -x "${runtime}/bin/linker64" ] || { echo "Failed to extract the APEX" >&2; exit 1; }
-
-    # As on a device
-    ln -s /apex/com.android.runtime/bin/linker64 "${root}/rootfs/system/bin/linker64"
-    for lib in libc libm libdl; do
-        ln -s "/apex/com.android.runtime/lib64/bionic/${lib}.so" "${root}/rootfs/system/lib64/${lib}.so"
-    done
 fi
 
 bwrap=(bwrap --unshare-all --die-with-parent --bind "${root}/rootfs" / --proc /proc --dev /dev

@@ -1,0 +1,107 @@
+kind: aosp_ninja
+
+build-depends:
+- android-tools/base.bst
+- android-tools/clang.bst
+- arm64/modules/prebuilts/rust-toolchain/linux-x86/libcore.rust_sysroot/android_arm64_armv8-a_cortex-a53_rlib_apex10000.bst
+- arm64/modules/prebuilts/rust-toolchain/linux-x86/libcompiler_builtins.rust_sysroot/android_arm64_armv8-a_cortex-a53_rlib_apex10000.bst
+- arm64/modules/prebuilts/rust-toolchain/linux-x86/liballoc.rust_sysroot/android_arm64_armv8-a_cortex-a53_rlib_apex10000.bst
+- arm64/modules/external/rust/android-crates-io/crates/serde_core/libserde_core/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.bst
+- android-tools/rust.bst
+- arm64/modules/external/rust/android-crates-io/crates/unicode-ident/libunicode_ident/linux_glibc_x86_64_rlib_rlib-std.bst
+- arm64/modules/external/rust/android-crates-io/crates/proc-macro2/libproc_macro2/linux_glibc_x86_64_rlib_rlib-std.bst
+- arm64/modules/external/rust/android-crates-io/crates/quote/libquote/linux_glibc_x86_64_rlib_rlib-std.bst
+- arm64/modules/external/rust/android-crates-io/crates/syn/libsyn/linux_glibc_x86_64_rlib_rlib-std.bst
+- arm64/modules/external/rust/android-crates-io/crates/serde_derive/libserde_derive/linux_glibc_x86_64.bst
+- arm64/modules/external/rust/android-crates-io/crates/serde/libserde/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.bst
+- arm64/modules/external/rust/android-crates-io/crates/stable_deref_trait/libstable_deref_trait/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.bst
+- arm64/modules/external/rust/android-crates-io/crates/synstructure/libsynstructure/linux_glibc_x86_64_rlib_rlib-std.bst
+- arm64/modules/external/rust/android-crates-io/crates/zerofrom-derive/libzerofrom_derive/linux_glibc_x86_64.bst
+- arm64/modules/external/rust/android-crates-io/crates/zerofrom/libzerofrom/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.bst
+- arm64/modules/external/rust/android-crates-io/crates/yoke-derive/libyoke_derive/linux_glibc_x86_64.bst
+- arm64/modules/external/rust/android-crates-io/crates/yoke/libyoke/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.bst
+- arm64/modules/external/rust/android-crates-io/crates/zerovec-derive/libzerovec_derive/linux_glibc_x86_64.bst
+- android-tools/go-tools.bst
+- arm64/crates/external/rust/android-crates-io/crates/serde_core/libserde_core.bst
+- arm64/modules/external/rust/android-crates-io/crates/serde_core/copy_serde_core_build_out.bst
+- arm64/crates/external/rust/android-crates-io/crates/unicode-ident/libunicode_ident.bst
+- arm64/crates/external/rust/android-crates-io/crates/proc-macro2/libproc_macro2.bst
+- arm64/crates/external/rust/android-crates-io/crates/quote/libquote.bst
+- arm64/crates/external/rust/android-crates-io/crates/syn/libsyn.bst
+- arm64/crates/external/rust/android-crates-io/crates/serde_derive/libserde_derive.bst
+- arm64/crates/external/rust/android-crates-io/crates/serde/libserde.bst
+- arm64/modules/external/rust/android-crates-io/crates/serde/copy_serde_build_out.bst
+- arm64/crates/external/rust/android-crates-io/crates/stable_deref_trait/libstable_deref_trait.bst
+- arm64/crates/external/rust/android-crates-io/crates/synstructure/libsynstructure.bst
+- arm64/crates/external/rust/android-crates-io/crates/zerofrom-derive/libzerofrom_derive.bst
+- arm64/crates/external/rust/android-crates-io/crates/zerofrom/libzerofrom.bst
+- arm64/crates/external/rust/android-crates-io/crates/yoke-derive/libyoke_derive.bst
+- arm64/crates/external/rust/android-crates-io/crates/yoke/libyoke.bst
+- arm64/crates/external/rust/android-crates-io/crates/zerovec-derive/libzerovec_derive.bst
+
+sources:
+- kind: local
+  path: elements/arm64/modules/external/rust/android-crates-io/crates/zerovec/libzerovec/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.ninja
+- kind: aosp_tree
+  files:
+  - external/rust/android-crates-io/crates/zerovec/src/lib.rs
+  - external/rust/android-crates-io/crates/zerovec/README.md
+  - external/rust/android-crates-io/crates/zerovec/benches/vzv.rs
+  - external/rust/android-crates-io/crates/zerovec/benches/zeromap.rs
+  - external/rust/android-crates-io/crates/zerovec/benches/zerovec.rs
+  - external/rust/android-crates-io/crates/zerovec/benches/zerovec_iai.rs
+  - external/rust/android-crates-io/crates/zerovec/benches/zerovec_serde.rs
+  - external/rust/android-crates-io/crates/zerovec/examples/zv_serde.rs
+  - external/rust/android-crates-io/crates/zerovec/src/cow.rs
+  - external/rust/android-crates-io/crates/zerovec/src/samples.rs
+  - external/rust/android-crates-io/crates/zerovec/src/schemars.rs
+  - external/rust/android-crates-io/crates/zerovec/src/yoke_impls.rs
+  - external/rust/android-crates-io/crates/zerovec/src/zerofrom_impls.rs
+  - external/rust/android-crates-io/crates/zerovec/src/hashmap/algorithms.rs
+  - external/rust/android-crates-io/crates/zerovec/src/hashmap/mod.rs
+  - external/rust/android-crates-io/crates/zerovec/src/hashmap/serde.rs
+  - external/rust/android-crates-io/crates/zerovec/src/map/borrowed.rs
+  - external/rust/android-crates-io/crates/zerovec/src/map/databake.rs
+  - external/rust/android-crates-io/crates/zerovec/src/map/kv.rs
+  - external/rust/android-crates-io/crates/zerovec/src/map/map.rs
+  - external/rust/android-crates-io/crates/zerovec/src/map/mod.rs
+  - external/rust/android-crates-io/crates/zerovec/src/map/serde.rs
+  - external/rust/android-crates-io/crates/zerovec/src/map/serde_helpers.rs
+  - external/rust/android-crates-io/crates/zerovec/src/map/vecs.rs
+  - external/rust/android-crates-io/crates/zerovec/src/map2d/borrowed.rs
+  - external/rust/android-crates-io/crates/zerovec/src/map2d/cursor.rs
+  - external/rust/android-crates-io/crates/zerovec/src/map2d/databake.rs
+  - external/rust/android-crates-io/crates/zerovec/src/map2d/map.rs
+  - external/rust/android-crates-io/crates/zerovec/src/map2d/mod.rs
+  - external/rust/android-crates-io/crates/zerovec/src/map2d/serde.rs
+  - external/rust/android-crates-io/crates/zerovec/src/ule/chars.rs
+  - external/rust/android-crates-io/crates/zerovec/src/ule/custom.rs
+  - external/rust/android-crates-io/crates/zerovec/src/ule/encode.rs
+  - external/rust/android-crates-io/crates/zerovec/src/ule/macros.rs
+  - external/rust/android-crates-io/crates/zerovec/src/ule/mod.rs
+  - external/rust/android-crates-io/crates/zerovec/src/ule/multi.rs
+  - external/rust/android-crates-io/crates/zerovec/src/ule/niche.rs
+  - external/rust/android-crates-io/crates/zerovec/src/ule/option.rs
+  - external/rust/android-crates-io/crates/zerovec/src/ule/plain.rs
+  - external/rust/android-crates-io/crates/zerovec/src/ule/slices.rs
+  - external/rust/android-crates-io/crates/zerovec/src/ule/test_utils.rs
+  - external/rust/android-crates-io/crates/zerovec/src/ule/tuple.rs
+  - external/rust/android-crates-io/crates/zerovec/src/ule/tuplevar.rs
+  - external/rust/android-crates-io/crates/zerovec/src/ule/vartuple.rs
+  - external/rust/android-crates-io/crates/zerovec/src/varzerovec/components.rs
+  - external/rust/android-crates-io/crates/zerovec/src/varzerovec/databake.rs
+  - external/rust/android-crates-io/crates/zerovec/src/varzerovec/error.rs
+  - external/rust/android-crates-io/crates/zerovec/src/varzerovec/lengthless.rs
+  - external/rust/android-crates-io/crates/zerovec/src/varzerovec/mod.rs
+  - external/rust/android-crates-io/crates/zerovec/src/varzerovec/owned.rs
+  - external/rust/android-crates-io/crates/zerovec/src/varzerovec/serde.rs
+  - external/rust/android-crates-io/crates/zerovec/src/varzerovec/slice.rs
+  - external/rust/android-crates-io/crates/zerovec/src/varzerovec/vec.rs
+  - external/rust/android-crates-io/crates/zerovec/src/zerovec/databake.rs
+  - external/rust/android-crates-io/crates/zerovec/src/zerovec/mod.rs
+  - external/rust/android-crates-io/crates/zerovec/src/zerovec/serde.rs
+  - external/rust/android-crates-io/crates/zerovec/src/zerovec/slice.rs
+
+config:
+  ninja-file: android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000.ninja
+  output: out/soong/.intermediates/external/rust/android-crates-io/crates/zerovec/libzerovec/android_arm64_armv8-a_cortex-a53_rlib_rlib-core_apex10000
