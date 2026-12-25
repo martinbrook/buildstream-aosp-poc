@@ -172,6 +172,8 @@ def check_deps(args):
                 record(f"missing in reference: {dep.kind}", f"{label}: {dep_name}")
                 # Soong leaves out what is required but does not exist for a target
                 bad = bad or dep.kind != "required"
+            elif dep.kind == "profile":
+                exact.add((dep_name, f"android_{parsed.target.variation}"))
             elif found is None or found.type not in CC_TYPES or module.type == "ndk_library" or dep.kind == "required":
                 exact |= {(dep_name, v) for v in theirs[dep_name]}
             elif resolved.name in theirs[dep_name]:

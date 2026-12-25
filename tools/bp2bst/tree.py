@@ -106,6 +106,17 @@ NAME_SUFFIXES = {
 }
 
 
+def _whole_static(name: str) -> ast.MapExpr:
+    return ast.MapExpr([ast.Property("whole_static_libs", ast.ListExpr([ast.StringExpr(name)]))])
+
+
+# The Rust standard library, for C and C++ that links Rust. See ccDefaultsRustStaticStdHook()
+RUST_STATIC_STD = ast.MapExpr([ast.Property("target", ast.MapExpr([
+    ast.Property("android", _whole_static("libstd")),
+    ast.Property("linux_glibc", _whole_static("libstd.linux-x86")),
+]))])
+
+
 def is_prebuilt_type(name: str) -> bool:
     return name in PREBUILT_TYPES or name.startswith(("cc_prebuilt_", "rust_prebuilt_"))
 
@@ -378,6 +389,8 @@ class Tree:
         if module.config_type is not None and isinstance(conditional, ast.MapExpr):
             for extra in self._config_properties(module.config_type, conditional):
                 properties = merge(properties, extra)
+        if module.type == "cc_defaults_rust_static_std":
+            properties = merge(properties, RUST_STATIC_STD)
         return properties
 
     def _config_properties(self, config_type: ConfigModuleType, conditional: ast.MapExpr):
@@ -398,7 +411,8 @@ class Tree:
             is_bool = name in config_type.bool_variables
             if _is_true(values.get(name)) if is_bool else name in values:
                 chosen = ast.MapExpr([p for p in branch.properties if p.name != CONDITIONS_DEFAULT])
-                yield chosen if is_bool else _substitute(chosen, str(values[name]))
+                value = values[name]
+                yield chosen if is_bool else _substitute(chosen, " ".join(value) if isinstance(value, list) else str(value))
             else:
                 yield branch.get(CONDITIONS_DEFAULT) or ast.MapExpr()
 

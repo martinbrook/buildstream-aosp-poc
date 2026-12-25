@@ -46,6 +46,8 @@ class Settings:
     cfi_include_paths: List[str] = field(default_factory=list)
     cfi_exclude_paths: List[str] = field(default_factory=list)
     sanitize_device: List[str] = field(default_factory=list)
+    # The modules with a profile for optimization, and the label of its fdo_profile
+    afdo_profiles: Dict[str, str] = field(default_factory=dict)
     # Glob patterns relative to root, can be replaced for tests
     find: Optional[Callable[[str], List[str]]] = None
 

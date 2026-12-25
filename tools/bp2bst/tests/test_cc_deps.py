@@ -3,6 +3,7 @@ import unittest
 from tools.bp2bst.cc_deps import CcResolver, CcVariant, native_api_level
 from tools.bp2bst.check import parse_variant
 from tools.bp2bst.evaluator import BuildConfig
+from tools.bp2bst.generate import Settings
 from tools.bp2bst.parser import parse_string
 from tools.bp2bst.tree import Tree
 from tools.bp2bst.variants import Target
@@ -113,6 +114,39 @@ class CcDepsTest(unittest.TestCase):
         text = """cc_binary { name: "x", static_libs: ["s"] } cc_library_static { name: "s", static_libs: ["t"] }
             cc_library_static { name: "t", sanitize: { integer_overflow: true } }"""
         self.assertEqual(self._deps(text, CcVariant(DEVICE))["runtime static"], ["libclang_rt.ubsan_minimal"])
+
+    def test_profile_and_platform(self):
+        text = """cc_library { name: "x", afdo: true, stl: "none", product_variables: { debuggable: { static_libs: ["d"] } },
+            apex_available: ["a"], stubs: { symbol_file: "x.map" }, required: ["r"],
+            target: { platform: { required: ["p"] }, recovery: { required: ["q"] }, vendor: { no_stubs: true } } }
+            cc_library { name: "d" }"""
+        settings = Settings(afdo_profiles={"x": "//profiles:x"})
+        tree = Tree()
+        tree.add_files({"": parse_string(text)})
+        resolver = CcResolver(tree, BuildConfig(), settings)
+        module = tree.find("x")
+        deps = resolver.deps(module, CcVariant(DEVICE, link="shared"))
+        names = {(d.kind, d.name) for d in deps}
+        self.assertLessEqual({("profile", "//profiles:x"), ("static", "d"), ("required", "p")}, names)
+        self.assertNotIn(("required", "q"), names)
+        # Not installed for the platform, so that its ABI is not described
+        found = {d.name: resolver.resolve(module, CcVariant(DEVICE, link="shared"), d)[1] for d in deps}
+        self.assertFalse(found["d"].sabi)
+        self.assertEqual(resolver.stub_versions(module, CcVariant(DEVICE, "vendor", "shared")), [])
+        self.assertNotIn("profile", {d.kind for d in resolver.deps(module, CcVariant(DEVICE, link="static"))})
+
+    def test_only_partition(self):
+        text = """cc_library { name: "x", shared_libs: ["product", "both"], stl: "none", system_shared_libs: [] }
+            cc_library { name: "product", product_specific: true } cc_library { name: "both", vendor_available: true }"""
+        found = self._resolve(text, CcVariant(DEVICE, link="shared"))
+        self.assertEqual(found["shared", "product"], "android_product_x86_64_shared")
+        self.assertEqual(found["shared", "both"], "android_x86_64_shared")
+
+    def test_art_codegen(self):
+        text = """art_cc_library { name: "x", codegen: { x86: { static_libs: ["i"] }, arm: { static_libs: ["a"] } } }"""
+        self.assertIn("i", self._deps(text, CcVariant(DEVICE, link="shared"))["static"])
+        self.assertNotIn("a", self._deps(text, CcVariant(DEVICE, link="shared"))["static"])
+        self.assertIn("a", self._deps(text, CcVariant(HOST, link="shared"))["static"])
 
     def test_aidl_imports(self):
         text = """aidl_interface { name: "a", versions: ["1", "2"] } aidl_interface { name: "b", unstable: true }

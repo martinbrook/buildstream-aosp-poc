@@ -156,6 +156,8 @@ def _to_expression(value) -> ast.Expression:
         return ast.BoolExpr(value)
     if isinstance(value, int):
         return ast.IntExpr(value)
+    if isinstance(value, list):
+        return ast.ListExpr([ast.StringExpr(v) for v in value])
     return ast.StringExpr(value)
 
 

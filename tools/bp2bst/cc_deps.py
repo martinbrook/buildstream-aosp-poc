@@ -16,7 +16,7 @@ from .evaluator import BuildConfig, extract_string_list, merge
 from .generate import SDK_CODENAMES, Parent, Settings, aidl_versions, sdk_version, to_ast
 from .properties import Properties
 from .tree import Tree, TreeModule
-from .variants import Target
+from .variants import Target, linkable_images
 
 SYSTEM_LIBRARIES = ["libc", "libm", "libdl"]
 BUILTINS = "libclang_rt.builtins"
@@ -60,6 +60,10 @@ PREBUILT_PROPERTIES = {
 }
 LLNDK_RUNTIME_PROPERTIES = {
     "stubs": {"versions": ["29", "10000"], "symbol_file": "exported"}, "llndk": {"symbol_file": "exported"}}
+
+# The architectures that the compiler of ART can produce code for, by that of the device. On the host it is all of them
+ART_CODEGEN = {"arm64": ["arm64", "arm"], "x86_64": ["x86", "x86_64"], "arm": ["arm"], "x86": ["x86"]}
+ART_HOST_CODEGEN = ["arm", "arm64", "riscv64", "x86", "x86_64"]
 
 STUBLESS_IMAGES = {"ramdisk", "vendor_ramdisk", "ota_recovery_ramdisk"}
 
@@ -159,7 +163,16 @@ class CcResolver:
             for properties in extra:
                 merged = merge(ast.MapExpr(evaluated.properties), to_ast(properties))
                 evaluated = ast.Module(evaluated.type, merged.properties)
-            self._properties[key] = Properties(evaluated, target)
+            result = Properties(evaluated, target)
+            conditional = [
+                result.group("product_variables").group(name).map
+                for name, value in self.config.product_variables.items() if value is True]
+            if module.type.startswith("art_cc_"):
+                arches = ART_CODEGEN.get(self.config.arch, []) if target.is_device else ART_HOST_CODEGEN
+                conditional += [result.group("codegen").group(arch).map for arch in arches]
+            for properties in conditional:
+                result.map = merge(result.map, properties)
+            self._properties[key] = result
         return self._properties[key]
 
     def find(self, name: str, module: TreeModule) -> Optional[TreeModule]:
@@ -186,6 +199,9 @@ class CcResolver:
 
         llndk = _is_llndk(properties, variant)
         result: List[Dep] = []
+        profiled = module.name if properties.bool("afdo") and variant.link != "static" else ""
+        if variant.target.is_device and _has_optimizations(module):
+            result.append(Dep("profile", self.settings.afdo_profiles.get(variant.afdo or profiled, "")))
         if module.type in BOTH_TYPES | SHARED_TYPES and variant.link == "shared":
             result += self._own_variants(module, properties, variant)
 
@@ -217,9 +233,9 @@ class CcResolver:
         result += [Dep("header", name) for name in lists.headers]
         result += [Dep("whole static", name, "static") for name in lists.whole_static]
         result += [Dep("static", name, "static") for name in lists.static + lists.late_static]
-        result += [Dep("source", name) for name in _sources(properties)]
+        result += [Dep("source", name) for name in _sources(properties, module.type in TEST_TYPES | BENCHMARK_TYPES)]
         result += [Dep("required", name) for name in
-                   properties.strings("required") + properties.strings("vintf_fragment_modules")]
+                   self._required(properties, variant) + properties.strings("vintf_fragment_modules")]
         minimal, full = self.ubsan_runtimes(module, variant, _unique(
             [Dep("whole static", n, "static") for n in lists.whole_static]
             + [Dep("static", n, "static") for n in lists.static + lists.late_static]))
@@ -241,11 +257,13 @@ class CcResolver:
                 result.append(Dep("shared", library, "shared", version))
         result += [Dep("runtime", name, "shared") for name in lists.runtime]
         level = ""
-        if use_sdk:
+        if module.type in OBJECT_TYPES and variant.version:
+            level = variant.version
+        elif use_sdk:
             minimum = properties.string("min_sdk_version")
             if minimum in ("", "apex_inherit"):
                 minimum = properties.string("sdk_version")
-            level = variant.version if module.type in OBJECT_TYPES and variant.version else native_api_level(minimum)
+            level = native_api_level(minimum)
         result += [Dep("object", name, "", level) for name in lists.objects]
         result += [Dep("crt", name, "", level) for name in lists.crt]
         return _unique(result)
@@ -262,6 +280,10 @@ class CcResolver:
         result = replace(variant, link=dep.link, version="", cfi=False, afdo="", lto="", apex="", sabi=False)
         if dep.kind == "llndk headers":
             result = replace(result, image="vendor")
+        if result.target.is_device:
+            images = linkable_images(theirs.map)
+            if len(images) == 1 and result.image != "vendor":
+                result = replace(result, image=images[0])
 
         is_crt = found.type == "cc_object" and theirs.bool("crt")
         always_sdk = found.type.startswith("ndk_") or theirs.bool("sdk_variant_only")
@@ -356,10 +378,12 @@ class CcResolver:
             return ""
         if shared and variant.link == "static":
             return ""
+        if found.type == "ndk_library":
+            return ""
         excluded = own.target("apex").strings("exclude_shared_libs") + own.target("apex").strings("exclude_static_libs")
         if dep.name in excluded and dep.kind in ("shared", "static"):
             return ""
-        if theirs.group("stubs").string("symbol_file") or theirs.group("stubs").strings("versions"):
+        if _has_stubs(theirs, result):
             if shared and not dep.implementation or dep.kind in ("runtime", "header"):
                 return ""
         return "" if _is_llndk(theirs, result) and found.type in CC_TYPES else variant.apex
@@ -373,8 +397,11 @@ class CcResolver:
             return False
         if _is_llndk(properties, variant):
             return False
-        stubs = properties.group("stubs")
-        has_stubs = bool(stubs.string("symbol_file") or stubs.strings("versions"))
+        has_stubs = _has_stubs(properties, variant)
+        available = properties.strings("apex_available")
+        if not variant.apex and available and "//apex_available:platform" not in [
+                *available, *properties.group("shared").strings("apex_available")]:
+            return False  # as it is not installed
         if variant.apex and not has_stubs:
             return False
         if not variant.apex and module.name in BIONIC \
@@ -397,7 +424,7 @@ class CcResolver:
         self._runtimes[key] = (False, False)  # for those that depend on themselves
         sanitize = properties.group("sanitize")
         minimal = full = False
-        if not self._never_sanitized(module, properties, variant) and variant.target.os != "windows":
+        if variant.target.os != "windows":
             diag = sanitize.group("diag")
             full = diag.bool("integer_overflow") or diag.bool("undefined") or bool(diag.strings("misc_undefined"))
             minimal = not full and not sanitize.bool("address") and not sanitize.bool("fuzzer") and (
@@ -446,7 +473,18 @@ class CcResolver:
 
     def _uses_sdk(self, properties: Properties, variant: CcVariant) -> bool:
         """The variant for the platform does so as well unless it is split off."""
-        return variant.can_use_sdk and (variant.sdk and bool(properties.string("sdk_version")))
+        return variant.can_use_sdk and variant.sdk and (properties.bool("crt") or bool(properties.string("sdk_version")))
+
+    @staticmethod
+    def _required(properties: Properties, variant: CcVariant) -> List[str]:
+        """See RequiredModuleNames()."""
+        group = properties.target({"": "platform"}.get(variant.image, variant.image))
+        if variant.image == "ota_recovery_ramdisk" and not (group.strings("required") or group.strings("exclude_required")):
+            group = properties.target("recovery")
+        if variant.image not in ("", "recovery", "ota_recovery_ramdisk"):
+            group = Properties.empty()
+        excluded = group.strings("exclude_required")
+        return [name for name in properties.strings("required") + group.strings("required") if name not in excluded]
 
     def _own_variants(self, module: TreeModule, properties: Properties, variant: CcVariant) -> List[Dep]:
         """What the shared variant of a library needs of its other variants."""
@@ -470,7 +508,7 @@ class CcResolver:
     def stub_versions(self, module: TreeModule, variant: CcVariant) -> List[str]:
         properties = self.properties(module, variant.target)
         stubs = properties.group("stubs")
-        if not (stubs.string("symbol_file") or stubs.strings("versions")) or not variant.has_versions:
+        if not _has_stubs(properties, variant) or not variant.has_versions:
             return []
         if variant.image in ("vendor", "product") and properties.group("llndk").string("symbol_file"):
             return []
@@ -607,6 +645,8 @@ class CcResolver:
             lists.shared.append(f"android.frameworks.stats-V{properties.integer('aidl_version', 2)}-ndk")
         elif properties.string("include_default_libs") in ("", "full"):
             lists.shared += ["libstatssocket", "libstatspull"]
+        elif properties.string("include_default_libs") == "header":
+            lists.headers += ["libstatssocket_headers", "libstatspull_headers"]
 
     @staticmethod
     def _add_proto(lists: _Lists, properties: Properties, use_sdk: bool):
@@ -631,7 +671,7 @@ class CcResolver:
         if variant.version and not use_sdk:
             name = "none"
         if name == "none":
-            if bionic and module.name == "libc++":
+            if bionic and module.name == "libc++" and not module.is_prebuilt:
                 lists.static.append("libunwind")
             return
         if use_sdk:
@@ -682,7 +722,14 @@ def _is_public_stub(properties: Properties, variant: CcVariant) -> bool:
         and bool(properties.group("vendor_public_library").string("symbol_file"))
 
 
-def _sources(properties: Properties) -> List[str]:
+def _has_stubs(properties: Properties, variant: CcVariant) -> bool:
+    if variant.image in ("vendor", "product") and properties.target(variant.image).bool("no_stubs"):
+        return False
+    stubs = properties.group("stubs")
+    return bool(stubs.string("symbol_file") or stubs.strings("versions"))
+
+
+def _sources(properties: Properties, is_test: bool = False) -> List[str]:
     """The modules in the properties that take files, as in ":name" and ":name{.tag}"."""
     result = []
 
@@ -696,7 +743,8 @@ def _sources(properties: Properties) -> List[str]:
                 visit(item)
         elif isinstance(value, ast.MapExpr):
             for item in value.properties:
-                if item.name not in ("visibility", "defaults_visibility", "apex_available"):
+                if item.name not in ("visibility", "defaults_visibility", "apex_available") \
+                        and not item.name.endswith("_libs") and (is_test or not item.name.startswith("test_config")):
                     visit(item.value)
 
     visit(properties.map)

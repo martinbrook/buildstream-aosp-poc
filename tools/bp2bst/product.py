@@ -66,6 +66,7 @@ def from_soong_variables(variables: Dict[str, Any]) -> Product:
         cfi_include_paths=variables.get("CFIIncludePaths") or [],
         cfi_exclude_paths=variables.get("CFIExcludePaths") or [],
         sanitize_device=variables.get("SanitizeDevice") or [],
+        afdo_profiles=dict(p.split(":", 1) for p in variables.get("AfdoProfiles") or []),
         nonpublic_framework_api=bool(soong_config.get("ANDROID", {}).get("include_nonpublic_framework_api")),
         sepolicy_compat_versions=variables.get("PlatformSepolicyCompatVersions") or [],
         board_sepolicy_version=variables.get("BoardSepolicyVers") or "",
@@ -80,6 +81,8 @@ def _typed(value: str, type_name: Optional[str]):
         return value == "true"
     if type_name == "int":
         return int(value, 0)
+    if type_name == "string_list":
+        return value.split(" ")
     return value
 
 

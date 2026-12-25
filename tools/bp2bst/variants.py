@@ -222,7 +222,7 @@ def _available(properties: ast.Module, *images: str) -> List[str]:
     return [i for i in images if _bool(properties, i, False) or _bool(properties, f"{i}_available", False)]
 
 
-def _linkable_images(properties: ast.Module) -> List[str]:
+def linkable_images(properties: ast.Module) -> List[str]:
     """C, C++ and Rust: see MutateImage() in cc/image.go."""
     def group(name: str, key: str) -> Optional[ast.Expression]:
         value = properties.get(name)
@@ -347,7 +347,7 @@ def _images(module_type: str, properties: ast.Module) -> List[str]:
     if module_type in IMAGE_RULES:
         return IMAGE_RULES[module_type](properties) or [""]
     if module_type.startswith(LINKABLE):
-        return _linkable_images(properties) or [""]
+        return linkable_images(properties) or [""]
     return [""]
 
 
