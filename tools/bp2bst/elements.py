@@ -17,7 +17,8 @@ from typing import Dict, Iterable, List, Optional, Set, Tuple
 from .cc_actions import Action, unique
 from .cc_deps import BINARY_TYPES, CC_TYPES, CcVariant, _is_llndk, _is_public_stub, native_api_level
 from .cc_flags import INTERMEDIATES, NO_VARIANT, CcFlags, Source, shell_escape
-from .generators import BUILD_TOOLS, HOST_OUT, JDK, RUST_TOOLCHAIN, Generators, Recipe, Step, Unsupported
+from .generators import (
+    BUILD_TOOLS, HOST_OUT, JDK, RUST_TOOLCHAIN, SBOX_OUT, Generators, Recipe, Step, Unsupported, in_sbox)
 from .git_tree import GitTree
 from .other_deps import GENRULE_TYPES
 from .properties import Properties
@@ -434,8 +435,11 @@ class Elements:
         directory = os.path.dirname(generated)
         outs = [generated, f"{base}.h"] + [f"{directory}/{n}.hh" for n in ("location", "position")
                                           if yacc.bool(f"gen_{n}_hh")]
-        return Step(f"BISON_PKGDATADIR=prebuilts/build-tools/common/bison M4={BUILD_TOOLS}/m4 {BUILD_TOOLS}/bison -d "
-                    f"{' '.join(yacc.strings('flags'))} --defines={base}.h -o {generated} {path}", outs, [path])
+        # Soong replaces the name of the directory in #line, but not in include guards
+        top = generated[:generated.index("/gen/yacc/") + len("/gen/yacc")]
+        command = in_sbox(f"BISON_PKGDATADIR=prebuilts/build-tools/common/bison M4={BUILD_TOOLS}/m4 {BUILD_TOOLS}/bison -d "
+                          f"{' '.join(yacc.strings('flags'))} --defines={base}.h -o {generated} {path}", top, outs)
+        return Step(f"{command} && sed -i 's#{SBOX_OUT}#{top}#' {' '.join(outs)}", outs, [path])
 
     # ---- Other modules -------------------------------------------------------
 

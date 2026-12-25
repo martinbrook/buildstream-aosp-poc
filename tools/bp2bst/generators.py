@@ -6,12 +6,14 @@ import shlex
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional, Tuple
 
+from .cc_actions import unique
 from .cc_deps import CcVariant
 from .cc_flags import NO_VARIANT, CcFlags, Exports, Source, shell_escape
 from .properties import Properties
 from .tree import TreeModule
 
 HOST_OUT = "out/host/linux-x86"
+SBOX_OUT = "./out"  # where a command in a sandbox of Soong writes to
 BUILD_TOOLS = "prebuilts/build-tools/linux-x86/bin"
 JDK = "prebuilts/jdk/jdk25/linux-x86"
 RUST_TOOLCHAIN = "prebuilts/rust-toolchain/linux-x86/1.96.0"
@@ -89,6 +91,18 @@ def _tblgen_option(name: str) -> str:
     if option is None:
         raise Unsupported(f"tblgen for {name}")
     return f"-gen-{option}"
+
+
+def in_sbox(command: str, directory: str, outs: List[str]) -> str:
+    """Have the outputs written where Soong's sandbox has them, as generated files quote their own names.
+
+    The command runs in a directory with links to the tree, but with an out/ that it can write to.
+    """
+    made = [out.replace(directory, SBOX_OUT, 1) for out in outs]
+    folders = " ".join(unique(map(os.path.dirname, made)))
+    return ('T=$(mktemp -d) && ln -s "$PWD"/* $T && rm $T/out && mkdir $T/out && ln -s "$PWD"/out/* $T/out && '
+            f"(cd $T && mkdir -p {folders} && {command.replace(directory, SBOX_OUT)}) && "
+            + " && ".join(f"mv $T/{a} {b}" for a, b in zip(made, outs)) + " && rm -r $T")
 
 
 class Generators:
@@ -251,7 +265,8 @@ class Generators:
         base = os.path.join(out_dir, os.path.splitext(path.relative)[0])
         folder, name = os.path.dirname(base), aidl_type(path)
         outs = [f"{base}.cpp", f"{base}.h", f"{folder}/Bn{name}.h", f"{folder}/Bp{name}.h"]
-        return Step(f"{HOST_OUT}/bin/aidl-cpp --ninja {' '.join(options)} {path} {out_dir} {outs[0]}", outs,
+        return Step(in_sbox(f"{HOST_OUT}/bin/aidl-cpp --ninja {' '.join(options)} {path} {out_dir} {outs[0]}",
+                            out_dir, outs), outs,
                     [path, self._tool("aidl-cpp", module)] + ins)
 
     # ---- AIDL interfaces: system/tools/aidl/build ----------------------------
