@@ -17,6 +17,7 @@ from typing import Dict, List, Optional, Tuple, Union
 from . import ast
 from .evaluator import (BuildConfig, EvalError, Evaluator, extract_string, extract_string_list,
                         merge)
+from .generate import GENERATORS, Settings, generate
 from .parser import parse_file
 
 CONDITIONS_DEFAULT = "conditions_default"
@@ -58,6 +59,7 @@ class TreeModule:
     config_type: Optional[ConfigModuleType]
     variables: Dict[str, ast.Expression]
     namespace: str
+    created_by: Optional["TreeModule"] = None
 
     @property
     def name(self) -> str:
@@ -79,6 +81,8 @@ PREBUILT_TYPES = {
     "android_library_import",
     "android_test_import",
     "apex_set",
+    "dex_import",
+    "java_api_contribution_import",
     "java_import",
     "java_import_host",
     "java_sdk_library_import",
@@ -90,6 +94,15 @@ PREBUILT_TYPES = {
     "prebuilt_platform_compat_config",
     "prebuilt_stubs_sources",
     "prebuilt_systemserverclasspath_fragment",
+}
+
+
+# Types that leave their own name to one of the modules that they create
+NAME_SUFFIXES = {
+    "aidl_interface": "_interface",
+    "hidl_interface": "_interface",
+    "sysprop_library": "_sysprop_library",
+    "java_stats_log_library": "_stats_log_library",
 }
 
 
@@ -178,6 +191,28 @@ class Tree:
                 if module.type not in DEFINITION_TYPES:
                     self._add_module(path, module, known.get(module.type), variables[path], namespace)
 
+    def generate(self, config: BuildConfig, settings: Settings) -> int:
+        """Add the modules that others create. Returns how many there are.
+
+        What they inherit is evaluated for the given architecture and operating system.
+        """
+        todo = [m for m in self.all_modules() if m.type in GENERATORS]
+        count = 0
+        while todo:
+            parent = todo.pop()
+            try:
+                created = generate(parent.path, self.evaluate(parent, config), settings)
+            except EvalError as error:
+                self.problems.append(f"{parent} creates no modules: {error}")
+                continue
+            for module in created:
+                entry = TreeModule(parent.path, module, module.type, None, {}, parent.namespace, parent)
+                if self._insert(entry):
+                    count += 1
+                    if entry.type in GENERATORS:
+                        todo.append(entry)
+        return count
+
     def _variables(self, files: Dict[str, ast.File]) -> Dict[str, Dict[str, ast.Expression]]:
         """The variables of each directory, with those inherited from above."""
         result: Dict[str, Dict[str, ast.Expression]] = {}
@@ -245,18 +280,24 @@ class Tree:
         entry = TreeModule(
             path, module, config_type.base if config_type else module.type, config_type, variables, namespace
         )
+        self._insert(entry)
+
+    def _insert(self, entry: TreeModule) -> bool:
+        modules = self.modules[entry.namespace]
         key = self._key(entry)
-        known = self.modules[namespace].get(key)
-        if known is not None:
-            self.problems.append(f"{entry} is defined by {known} already")
-            return
-        self.modules[namespace][key] = entry
+        if key in modules:
+            self.problems.append(f"{entry} is defined by {modules[key]} already")
+            return False
+        modules[key] = entry
+        return True
 
     @staticmethod
     def _key(module: TreeModule) -> str:
         """The name that Soong gives to a module, to tell apart those with the same name."""
         if module.is_prebuilt:
             return f"prebuilt_{module.name}"
+        if module.type in NAME_SUFFIXES:
+            return module.name + NAME_SUFFIXES[module.type]
         if module.type == "ndk_library":
             return f"{module.name}.ndk"
         if module.type == "vndk_prebuilt_shared":

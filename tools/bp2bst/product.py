@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
 from .evaluator import BuildConfig
+from .generate import Settings
 from .tree import SoongConfig
 from .variants import Target
 
@@ -20,6 +21,7 @@ class Product:
     targets: List[Target]
     config: BuildConfig
     soong_config: SoongConfig = field(default_factory=dict)
+    settings: Settings = field(default_factory=Settings)
 
 
 def load_soong_variables(paths: List[str]) -> Product:
@@ -55,7 +57,13 @@ def from_soong_variables(variables: Dict[str, Any]) -> Product:
         unbundled_build=bool(variables.get("Unbundled_build")),
         always_use_prebuilt_sdks=bool(variables.get("Always_use_prebuilt_sdks")),
     )
-    return Product(_targets(variables), config, soong_config)
+    settings = Settings(
+        aapt_characteristics=variables.get("AAPTCharacteristics") or "",
+        build_from_text_stub=not variables.get("BuildFromSourceStub"),
+        platform_sdk_version_full=str(variables.get("Platform_sdk_version_full") or ""),
+        platform_sdk_extension_version=int(variables.get("Platform_sdk_extension_version") or 0),
+    )
+    return Product(_targets(variables), config, soong_config, settings)
 
 
 def _typed(value: str, type_name: Optional[str]):

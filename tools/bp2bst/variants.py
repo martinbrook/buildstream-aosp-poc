@@ -129,7 +129,22 @@ MODULE_TYPES: Dict[str, ModuleType] = {
     **_types(
         "se_policy_cil se_policy_binary se_cil_compat_map se_compat_cil se_versioned_policy file_contexts "
         "property_contexts service_contexts hwservice_contexts file_contexts_test property_contexts_test "
-        "service_contexts_test hwservice_contexts_test", "device", "common"),
+        "service_contexts_test hwservice_contexts_test seapp_contexts mac_permissions keystore2_key_contexts "
+        "tee_service_contexts se_bug_map sepolicy_vers se_neverallow_test se_freeze_test se_compat_test "
+        "vndservice_contexts vndservice_contexts_test fuzzer_bindings_test se_policy_conf build_flags_json "
+        "aconfig_declarations_group otacerts_zip gen_notice global_compat_config ndk_translation_package "
+        "bootclasspath_fragment_test dexpreopt_systemserver_check all_apex_certs all_aconfig_declarations "
+        "release_config soong_filesystem_creator combined_apis sanitizer_libraries_txt sdk_library_xml "
+        "autogen_runtime_resource_overlay sysprop_java_gen_rule",
+        "device", "common"),
+    **_types("prebuilt_avb prebuilt_esp_file all_artless_blocked_symbol_files", "device", "first"),
+    **_types("ndk_prebuilt_static_stl ndk_prebuilt_shared_stl cc_library_bundle artless_denylist all_artless_denylists",
+             "device", "both"),
+    **_types("libclang_rt_prebuilt_object sysprop_rust_library", "device+host", "both"),
+    **_types("art_host_install_file art_host_unzip_file art_boot_images", "host", "common"),
+    **_types("cvd_host_package cidata_iso_package", "host", "first"),
+    **_types("dexpreopt_tools_zip", "host-nocross", "first"),
+    **_types("android_robolectric_runtimes", "host-nocross", "common"),
     **_types(
         "apex apex_test override_apex prebuilt_apex apex_set apex_vndk install_symlink android_filesystem "
         "android_system_image", "device", "common", multi_targets=True),

@@ -26,7 +26,7 @@ import sys
 
 from .evaluator import EvalError
 from .product import load_soong_variables
-from .tree import Tree
+from .tree import NAME_SUFFIXES, Tree
 from .variants import COMMON, COMMON_OS, MODULE_TYPES, Variant, base_variants
 
 OSES = ["linux_glibc", "linux_bionic", "linux_musl", "darwin", "windows", "android", COMMON_OS]
@@ -80,6 +80,9 @@ def check_variants(args):
         print(f"Only the {len(reference)} modules that are needed")
 
     tree = Tree.load(args.aosp, product.soong_config)
+    product.settings.root = args.aosp
+    product.settings.product = args.product
+    print(f"{tree.generate(product.config, product.settings)} modules that others create")
     print(f"{sum(1 for _ in tree.all_modules())} modules here, {len(reference)} in the reference")
     for problem in tree.problems[:20]:
         print("Problem:", problem)
@@ -96,9 +99,8 @@ def check_variants(args):
     for namespace, modules in tree.modules.items():
         for key, module in modules.items():
             names = [(n, module.path or ".") for n in (key, module.name)] + [(key, module.path)]
-            if module.type in ("aidl_interface", "hidl_interface"):
-                # What it generates has the plain name
-                names.insert(0, (module.name + "_interface", module.path))
+            if module.type in NAME_SUFFIXES or module.created_by:
+                names = names[:1]
             found = next((n for n in names if n in reference), None)
             if found is None:
                 if not args.only:
@@ -122,6 +124,11 @@ def check_variants(args):
     print("Total:", dict(total))
     generated = collections.Counter(types[key] for key in reference if key not in seen)
     print(f"Only in the reference: {sum(generated.values())}:", dict(generated.most_common(40)))
+    for module_type, _ in generated.most_common(40):
+        if base_type(module_type) not in ("package", "soong_namespace") and "soong_config" not in module_type:
+            missing = [f"//{path}:{name}" for name, path in reference if (name, path) not in seen
+                       and types[name, path] == module_type]
+            print(f"    {module_type}:", ", ".join(missing[:4]))
     for module_type, counts in sorted(results.items(), key=lambda i: -(sum(i[1].values()) - i[1]["same"])):
         if set(counts) == {"same"}:
             continue
@@ -182,6 +189,7 @@ def main():
     commands = parser.add_subparsers(dest="command", required=True)
     variants = commands.add_parser("variants")
     variants.add_argument("aosp")
+    variants.add_argument("--product", default="aosp_cf_x86_64_only_phone", help="for the names of overlays")
     variants.add_argument("reference")
     variants.add_argument("--only", help="a file from reachable --save: leave out all other modules")
     variants.set_defaults(func=check_variants)
