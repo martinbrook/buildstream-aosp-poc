@@ -114,6 +114,9 @@ class Properties:
         value = extract_bool(self.map.get(name))
         return default if value is None else value
 
+    def optional_bool(self, name: str) -> Optional[bool]:
+        return extract_bool(self.map.get(name))
+
     def names(self) -> List[str]:
         """The properties that have a value which is not empty."""
         return [p.name for p in self.map.properties if not _is_empty(p.value)]

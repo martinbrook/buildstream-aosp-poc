@@ -41,6 +41,11 @@ class Settings:
     # Earlier versions of the policy that a vendor image may have, and that of ours
     sepolicy_compat_versions: List[str] = field(default_factory=list)
     board_sepolicy_version: str = ""
+    # Control flow integrity: whether it is allowed, and where it is on by default
+    enable_cfi: bool = True
+    cfi_include_paths: List[str] = field(default_factory=list)
+    cfi_exclude_paths: List[str] = field(default_factory=list)
+    sanitize_device: List[str] = field(default_factory=list)
     # Glob patterns relative to root, can be replaced for tests
     find: Optional[Callable[[str], List[str]]] = None
 
@@ -103,7 +108,15 @@ def to_ast(value) -> ast.Expression:
 # ---- AIDL: system/tools/aidl/build ---------------------------------------------
 
 
-def _aidl_versions(parent: Parent) -> Dict[str, List[str]]:
+# Names that android/api_levels.go knows
+SDK_CODENAMES = {
+    "G": 9, "I": 14, "J": 16, "J-MR1": 17, "J-MR2": 18, "K": 19, "L": 21, "L-MR1": 22, "M": 23, "N": 24, "N-MR1": 25,
+    "O": 26, "O-MR1": 27, "P": 28, "Q": 29, "R": 30, "S": 31, "S-V2": 32, "Tiramisu": 33, "UpsideDownCake": 34,
+    "VanillaIceCream": 35, "Baklava": 36, "CinnamonBun": 37,
+}
+
+
+def aidl_versions(parent: Parent) -> Dict[str, List[str]]:
     """The frozen versions, and what each of them imports."""
     imports = parent.list("imports")
     versions = {v: imports for v in parent.list("versions")}
@@ -115,7 +128,7 @@ def _aidl_versions(parent: Parent) -> Dict[str, List[str]]:
 
 def _aidl_interface(parent: Parent):
     name = parent.name
-    versions = _aidl_versions(parent)
+    versions = aidl_versions(parent)
     unstable = parent.flag("unstable")
     next_version = "" if unstable else str(int(list(versions)[-1]) + 1) if versions else "1"
 
@@ -712,7 +725,7 @@ def _se_neverallow_test(parent: Parent):
                       installable=False, exclude_build_test=exclude)
 
 
-def _sdk_version(version: str) -> str:
+def sdk_version(version: str) -> str:
     """How Soong writes an API level: minor versions are in use since 37."""
     major, _, minor = version.partition(".")
     return major if minor == "0" and int(major) < 37 else version
@@ -754,7 +767,7 @@ def _prebuilt_apis(parent: Parent):
     limit = parent.settings.platform_sdk_version_full
     for path in api_files:
         module, version, scope = split(path)
-        copy(f"{module}.api.{scope}.{_sdk_version(version)}", path)
+        copy(f"{module}.api.{scope}.{sdk_version(version)}", path)
         if module.endswith("incompatibilities"):
             continue
         known = latest.setdefault((module, scope), None)
@@ -799,7 +812,7 @@ def _prebuilt_apis(parent: Parent):
 
     for path in (p for d in directories for p in find(d, "*.jar")):
         module, version, scope = split(path)
-        version = _sdk_version(version)
+        version = sdk_version(version)
         parent.create("java_import", f"{parent.name}_{scope}_{version}_{module}", jars=[path], installable=False,
                       sdk_version=parent.text("imports_sdk_version") or "current",
                       compile_dex=parent.flag("imports_compile_dex"))

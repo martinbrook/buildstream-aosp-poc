@@ -26,8 +26,7 @@ import os
 import re
 import sys
 
-from .cc_deps import (BINARY_TYPES, BOTH_TYPES, HEADER_TYPES, OBJECT_TYPES, SHARED_TYPES, STATIC_TYPES, CcResolver,
-                      CcVariant)
+from .cc_deps import CC_TYPES, CcResolver, CcVariant
 from .evaluator import EvalError
 from .product import load_soong_variables
 from .tree import NAME_SUFFIXES, Tree
@@ -70,19 +69,23 @@ def base_of(variant, arches):
 
 
 # What follows the architecture in the name of a variant
-LINKING = re.compile(r"(?:_(sdk))?(?:_(static|shared))?(?:_(\d+(?:\.\d+)?|current))?(?=_|$)")
+LINKING = re.compile(
+    r"(?:_(?P<sdk>sdk))?(?:_(?P<link>static|shared))?(?:_(?P<version>\d+(?:\.\d+)?|current))?(?:_(?P<cfi>cfi))?"
+    r"(?:_afdo-(?P<afdo>.+?))?(?:_(?P<lto>lto-\w+?))?(?:_(?P<apex>apex\d+(?:_p)?|prebuilt_.+?))?(?:_(?P<sabi>sabi))?$")
 
-CC_TYPES = BINARY_TYPES | BOTH_TYPES | HEADER_TYPES | OBJECT_TYPES | SHARED_TYPES | STATIC_TYPES
 
-
-def linking_of(variant, arches):
-    """Whether it is for the SDK, how it is linked, and the version of the stubs."""
-    arch = next((a for a in arches if f"_{a}_" in variant + "_"), None)
-    if arch is None:
-        return False, "", ""
-    rest = variant[variant.index(f"_{arch}") + 1 + len(arch):]
-    sdk, link, version = LINKING.match(rest).groups()
-    return bool(sdk), link or "", version or ""
+def parse_variant(name, targets, arches):
+    """The variant of a C or C++ module, None if it is something else."""
+    base = base_of(name, arches)
+    target = targets.get((base.os, base.arch))
+    if target is None:
+        return None
+    match = LINKING.match(name[name.index(f"_{base.arch}") + 1 + len(base.arch):])
+    if match is None:
+        return None
+    parts = match.groupdict()
+    return CcVariant(target, base.image, parts["link"] or "", bool(parts["sdk"]), parts["version"] or "",
+                     bool(parts["cfi"]), parts["afdo"] or "", parts["lto"] or "", parts["apex"] or "", bool(parts["sabi"]))
 
 
 def load_product(args):
@@ -97,19 +100,32 @@ def load_tree(args, product):
     return tree
 
 
+# Dependencies that are not about compiling and linking
+OTHER_TAGS = {
+    "android/soong/android.licensesDependencyTag", "android/soong/android.defaultsDependencyTag",
+    "android/soong/android.HostToolDepTagType", "android/soong/android.apexContributionsDepTag",
+    "android/soong/android.prebuiltDependencyTag", "android/soong/aidl.interfaceDepTag",
+    "android/soong/aidl.importInterfaceDepTag",
+}
+
+
+def plain(name):
+    return name[len("prebuilt_"):] if name.startswith("prebuilt_") else name
+
+
 def check_deps(args):
     product = load_product(args)
-    targets = {t.variation: t for t in product.targets if t.is_device}
-    host_targets = {(t.os, t.variation): t for t in product.targets if not t.is_device}
+    targets = {(t.os, t.variation): t for t in product.targets}
     arches = sorted({t.variation for t in product.targets}, key=len, reverse=True)
-
     tree = load_tree(args, product)
-    resolver = CcResolver(tree, product.config)
+    resolver = CcResolver(tree, product.config, product.settings)
     modules = {}
     for names in tree.modules.values():
         for key, module in names.items():
-            for name in (module.name, key):
-                modules[name, module.path or "."] = modules[name, module.path] = module
+            modules[key, module.path or "."] = modules[key, module.path] = module
+            if module.type != "ndk_library":
+                modules.setdefault((module.name, module.path or "."), module)
+                modules.setdefault((module.name, module.path), module)
 
     only = None
     if args.only:
@@ -119,58 +135,59 @@ def check_deps(args):
     for name, _, directory, variant in read_tsv(os.path.join(args.reference, "variants.tsv.gz")):
         # The types in the reference do not tell what the modules that others create are
         module = modules.get((name, directory))
-        if module is not None and module.type in CC_TYPES and (only is None or (name, variant) in only):
+        if module is not None and module.type in CC_TYPES | {"ndk_library"} and (only is None or (name, variant) in only):
             variants[name, variant] = module
     edges = collections.defaultdict(list)
     for name, variant, dep, dep_variant, tag in read_tsv(os.path.join(args.reference, "deps.tsv.gz")):
-        if (name, variant) in variants:
-            edges[name, variant].append((dep, dep_variant, tag))
-
-    def plain(name):
-        return name[len("prebuilt_"):] if name.startswith("prebuilt_") else name
+        if (name, variant) in variants and tag not in OTHER_TAGS:
+            edges[name, variant].append((plain(dep), dep_variant, tag))
 
     results = collections.Counter()
     problems = collections.defaultdict(list)
     counts = collections.Counter()
+
+    def record(result, text):
+        counts[result] += 1
+        problems[result].append(text)
+
     for (name, variant), module in sorted(variants.items(), key=lambda i: (i[1].path, i[0])):
-        base = base_of(variant, arches)
-        target = targets.get(base.arch) if base.os == "android" else host_targets.get((base.os, base.arch))
-        if target is None or "_lfi_" in variant:
-            results["skipped"] += 1
+        parsed = parse_variant(variant, targets, arches)
+        if parsed is None or parsed.name != variant:
+            record("not understood", f"{module.type} {name} {variant}")
             continue
-        sdk, link, version = linking_of(variant, arches)
-        ours_of = CcVariant(target, base.image, link, sdk, version)
+        label = f"{module.type} {name} {variant}"
         try:
-            ours = resolver.deps(module, ours_of)
+            ours = [(dep, *resolver.resolve(module, parsed, dep)) for dep in resolver.deps(module, parsed)]
         except EvalError as error:
-            results["error"] += 1
-            problems["error"].append(f"{name} {variant}: {error}")
+            record("error", f"{label}: {error}")
             continue
         theirs = collections.defaultdict(set)
-        tags = {}
         for dep, dep_variant, tag in edges[name, variant]:
-            theirs[plain(dep)].add(linking_of(dep_variant, arches)[1:])
-            tags[plain(dep), linking_of(dep_variant, arches)[1:]] = tag
-        found, bad = set(), False
-        for dep in ours:
-            linking = (dep.link, dep.version)
-            if dep.name not in theirs:
-                result = f"missing in reference: {dep.kind}"
-            elif linking not in theirs[dep.name]:
-                result = f"linked differently: {dep.kind}"
+            theirs[dep].add(dep_variant)
+        exact, named, bad = set(), set(), False
+        for dep, found, resolved in ours:
+            dep_name = dep.name.rpartition(":")[2]
+            named.add(dep_name)
+            if dep_name not in theirs:
+                record(f"missing in reference: {dep.kind}", f"{label}: {dep_name}")
+                # Soong leaves out what is required but does not exist for a target
+                bad = bad or dep.kind != "required"
+            elif found is None or found.type not in CC_TYPES or module.type == "ndk_library" or dep.kind == "required":
+                exact |= {(dep_name, v) for v in theirs[dep_name]}
+            elif resolved.name in theirs[dep_name]:
+                exact.add((dep_name, resolved.name))
             else:
-                found.add((dep.name, linking))
-                continue
-            bad = True
-            counts[result] += 1
-            problems[result].append(f"{module.type} {name} {variant}: {dep.name} {linking}, "
-                                    f"Soong {sorted(theirs.get(dep.name, []))}")
-        for key, tag in tags.items():
-            if key not in found:
-                result = f"only in reference: {tag}"
-                counts[result] += 1
-                problems[result].append(f"{module.type} {name} {variant}: {key[0]} {key[1]}")
-        results["different" if bad else "all of ours found"] += 1
+                bad = True
+                record(f"other variant: {dep.kind}",
+                       f"{label}: {dep_name} {resolved.name}, Soong {sorted(theirs[dep_name])}")
+        for dep, dep_variant, tag in edges[name, variant]:
+            if dep not in named:
+                bad = True
+                record(f"only in reference: {tag}", f"{label}: {dep} {dep_variant}")
+            elif (dep, dep_variant) not in exact:
+                bad = True
+                record(f"variant only in reference: {tag}", f"{label}: {dep} {dep_variant}")
+        results["different" if bad else "same"] += 1
     print("Variants:", dict(results))
     for result, count in counts.most_common():
         print(f"\n{count} {result}")
