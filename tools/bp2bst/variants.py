@@ -25,6 +25,8 @@ class Target:
     arch_variation: str = ""
     host_cross: bool = False
     native_bridge: bool = False
+    # Whether an x86 device can also run ARM code
+    runs_arm: bool = False
 
     @property
     def is_device(self) -> bool:
@@ -83,7 +85,7 @@ MODULE_TYPES: Dict[str, ModuleType] = {
     # Rust
     **_types(
         "rust_library rust_library_rlib rust_library_dylib rust_ffi rust_ffi_static rust_ffi_shared "
-        "rust_benchmark rust_aconfig_library rust_protobuf rust_bindgen rust_toolchain_library rust_toolchain_library_rlib "
+        "rust_benchmark aidl_rust_library rust_aconfig_library rust_protobuf rust_bindgen rust_toolchain_library rust_toolchain_library_rlib "
         "rust_toolchain_library_dylib rust_prebuilt_library rust_prebuilt_dylib rust_prebuilt_rlib",
         "device+host", "both"),
     **_types("rust_test", "device+host", "both", host_multilib="first"),
@@ -352,7 +354,7 @@ def _images(module_type: str, properties: ast.Module) -> List[str]:
 
 
 # How the names of C, C++ and Rust types start
-LINKABLE = ("cc_", "art_cc_", "rust_", "sysprop_rust_", "ndk_library", "llvm_prebuilt_library", "libclang_rt_prebuilt_",
+LINKABLE = ("cc_", "art_cc_", "rust_", "aidl_rust_", "sysprop_rust_", "ndk_library", "llvm_prebuilt_library", "libclang_rt_prebuilt_",
             "ndk_prebuilt_", "kernel_headers")
 
 

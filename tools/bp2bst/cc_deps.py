@@ -9,7 +9,7 @@ of the sanitizers only CFI and what UBSan needs.
 
 import re
 from dataclasses import dataclass, field, replace
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 from . import ast
 from .evaluator import BuildConfig, extract_string_list, merge
@@ -75,6 +75,8 @@ class CcVariant:
     link: str = ""  # "static", "shared", or empty for what is not a library
     sdk: bool = False
     version: str = ""  # of the stubs, empty for the implementation
+    rust: str = ""  # "rlib", "dylib" or "source"
+    std: str = ""  # how an rlib links the Rust standard library, such as "rlib-std"
     # Set for libraries by those that link them
     cfi: bool = False
     afdo: str = ""  # the module that a profile is for
@@ -87,8 +89,8 @@ class CcVariant:
         """The name in Soong."""
         return "_".join(part for part in (
             self.target.os, self.image, self.target.variation, "sdk" if self.sdk else "", self.link, self.version,
-            "cfi" if self.cfi else "", f"afdo-{self.afdo}" if self.afdo else "", self.lto, self.apex,
-            "sabi" if self.sabi else "") if part)
+            self.rust, self.std, "cfi" if self.cfi else "", f"afdo-{self.afdo}" if self.afdo else "", self.lto,
+            self.apex, "sabi" if self.sabi else "") if part)
 
     @property
     def has_versions(self) -> bool:
@@ -108,6 +110,9 @@ class Dep:
     version: str = ""
     # For lib#impl: do not use the stubs even from another APEX
     implementation: bool = False
+    # As in CcVariant, for Rust
+    rust: str = ""
+    std: str = ""
 
 
 @dataclass
@@ -139,7 +144,9 @@ class _Lists:
 class CcResolver:
     """The dependencies between the C and C++ modules of a tree."""
 
-    def __init__(self, tree: Tree, config: BuildConfig, settings: Optional[Settings] = None):
+    def __init__(self, tree: Tree, config: BuildConfig, settings: Optional[Settings] = None,
+                 targets: Iterable[Target] = ()):
+        self.targets = list(targets)
         self.settings = settings or Settings()
         self.tree = tree
         self.config = config
@@ -168,7 +175,10 @@ class CcResolver:
                 result.group("product_variables").group(name).map
                 for name, value in self.config.product_variables.items() if value is True]
             if module.type.startswith("art_cc_"):
-                arches = ART_CODEGEN.get(self.config.arch, []) if target.is_device else ART_HOST_CODEGEN
+                devices = {t.arch for t in self.targets if t.is_device} or {self.config.arch}
+                arches = sorted({a for d in devices for a in ART_CODEGEN.get(d, [])})
+                if not target.is_device:
+                    arches = ART_HOST_CODEGEN
                 conditional += [result.group("codegen").group(arch).map for arch in arches]
             for properties in conditional:
                 result.map = merge(result.map, properties)
@@ -191,7 +201,9 @@ class CcResolver:
     def deps(self, module: TreeModule, variant: CcVariant) -> List[Dep]:
         properties = self.properties(module, variant.target)
         if not properties.bool("enabled", True):
-            return []
+            stubs = module.type in BOTH_TYPES | SHARED_TYPES and variant.link == "shared" and not variant.version
+            return [Dep("own stubs", module.name, "shared", version)
+                    for version in (self.stub_versions(module, variant) if stubs else [])]
         if module.type == "ndk_library":
             return _unique([Dep("header", n) for n in properties.strings("export_header_libs")]
                            + [Dep("source", n) for n in _sources(properties)]
@@ -241,8 +253,14 @@ class CcResolver:
             + [Dep("static", n, "static") for n in lists.static + lists.late_static]))
         if minimal:
             result.append(Dep("runtime static", "libclang_rt.ubsan_minimal", "static"))
-        elif full and variant.target.is_device and variant.link != "static" and module.type not in HEADER_TYPES:
-            result.append(Dep("sanitizer", "libclang_rt.ubsan_standalone", "shared"))
+        sanitize = properties.group("sanitize")
+        full = full or not _is_public_stub(properties, variant) and not variant.version and (
+            sanitize.bool("undefined") or sanitize.bool("all_undefined"))
+        if full and variant.target.is_device and variant.link != "static" and module.type not in HEADER_TYPES:
+            if module.type in BINARY_TYPES and properties.bool("static_executable"):
+                result.append(Dep("runtime static", "libclang_rt.ubsan_standalone.static", "static"))
+            else:
+                result.append(Dep("sanitizer", "libclang_rt.ubsan_standalone", "shared"))
         use_sdk = self._uses_sdk(properties, variant)
         named = {name.partition("#")[0] for name in lists.shared}
         for name in lists.shared + [n for n in lists.late_shared if n not in named]:
@@ -277,7 +295,7 @@ class CcResolver:
             return None, variant
         own = self.properties(module, variant.target)
         theirs = self.properties(found, variant.target)
-        result = replace(variant, link=dep.link, version="", cfi=False, afdo="", lto="", apex="", sabi=False)
+        result = CcVariant(variant.target, variant.image, dep.link, variant.sdk)
         if dep.kind == "llndk headers":
             result = replace(result, image="vendor")
         if result.target.is_device:
@@ -289,7 +307,7 @@ class CcResolver:
         always_sdk = found.type.startswith("ndk_") or theirs.bool("sdk_variant_only")
         has_sdk = result.can_use_sdk and (is_crt or bool(theirs.string("sdk_version")))
         result = replace(result, sdk=always_sdk or has_sdk and (variant.sdk or dep.kind == "crt" and bool(dep.version)))
-        if found.type.startswith("rust_") or found.type in HEADER_TYPES:
+        if found.type in HEADER_TYPES:
             result = replace(result, link="")
         elif found.type in STATIC_TYPES | SHARED_TYPES | BOTH_TYPES and not result.link:
             result = replace(result, link=self.links(found, result)[-1])
@@ -308,10 +326,11 @@ class CcResolver:
         if merged and _has_optimizations(module) and _has_optimizations(found):
             result = replace(result, afdo=self._outgoing_afdo(module, own, variant),
                              lto=self._incoming_lto(found, theirs, result, self._outgoing_lto(module, own, variant)))
-        result = replace(result, apex=self._apex(variant, own, found, theirs, result, dep))
+        if self._transitions_apex(own, theirs, dep):
+            result = replace(result, apex=self._apex(variant, own, found, theirs, result, dep))
         if static or dep.kind == "reuse":
             sabi = self.describes_abi(module, own, variant) or variant.sabi and dep.kind in ("whole static", "reuse")
-            result = replace(result, sabi=sabi and (_has_optimizations(found) or found.type.startswith("rust_")))
+            result = replace(result, sabi=sabi and (_has_optimizations(found) or "rust_" in found.type))
         return found, result
 
     def _cfi(self, module: TreeModule, properties: Properties, variant: CcVariant) -> Optional[bool]:
@@ -369,6 +388,9 @@ class CcResolver:
         default = "lto-thin" if self._default_lto(properties, variant) else "lto-none"
         return "" if properties.group("lto").bool("never") or requested == default else requested
 
+    def _transitions_apex(self, own: Properties, theirs: Properties, dep: Dep) -> bool:
+        return True
+
     @staticmethod
     def _apex(variant: CcVariant, own: Properties, found: TreeModule, theirs: Properties, result: CcVariant,
               dep: Dep) -> str:
@@ -390,8 +412,7 @@ class CcResolver:
 
     def describes_abi(self, module: TreeModule, properties: Properties, variant: CcVariant) -> bool:
         """See shouldCreateSourceAbiDumpForLibrary()."""
-        if module.type not in BOTH_TYPES | SHARED_TYPES or module.type == "ndk_library" or module.is_prebuilt \
-                or not variant.target.is_device or variant.link != "shared":
+        if not self._is_abi_library(module, variant) or module.is_prebuilt or not variant.target.is_device:
             return False
         if variant.version or variant.afdo or variant.lto or variant.image not in ("", "vendor", "product"):
             return False
@@ -412,6 +433,9 @@ class CcResolver:
             return bool(checker)
         llndk = properties.group("llndk")
         return has_stubs or bool(llndk.string("symbol_file")) and not llndk.bool("private")
+
+    def _is_abi_library(self, module: TreeModule, variant: CcVariant) -> bool:
+        return module.type in BOTH_TYPES | SHARED_TYPES and module.type != "ndk_library" and variant.link == "shared"
 
     def ubsan_runtimes(self, module: TreeModule, variant: CcVariant, static: List[Dep]) -> Tuple[bool, bool]:
         """Whether the minimal and the full runtime are needed, also by static libraries."""
@@ -473,13 +497,14 @@ class CcResolver:
 
     def _uses_sdk(self, properties: Properties, variant: CcVariant) -> bool:
         """The variant for the platform does so as well unless it is split off."""
-        return variant.can_use_sdk and variant.sdk and (properties.bool("crt") or bool(properties.string("sdk_version")))
+        return variant.can_use_sdk and variant.sdk and (
+            properties.bool("crt") or bool(properties.string("sdk_version")))
 
     @staticmethod
     def _required(properties: Properties, variant: CcVariant) -> List[str]:
         """See RequiredModuleNames()."""
         group = properties.target({"": "platform"}.get(variant.image, variant.image))
-        if variant.image == "ota_recovery_ramdisk" and not (group.strings("required") or group.strings("exclude_required")):
+        if variant.image == "ota_recovery_ramdisk" and not {"required", "exclude_required"} & set(group.names()):
             group = properties.target("recovery")
         if variant.image not in ("", "recovery", "ota_recovery_ramdisk"):
             group = Properties.empty()
@@ -671,7 +696,7 @@ class CcResolver:
         if variant.version and not use_sdk:
             name = "none"
         if name == "none":
-            if bionic and module.name == "libc++" and not module.is_prebuilt:
+            if bionic and module.name == "libc++" and not module.type.startswith("llvm_prebuilt_"):
                 lists.static.append("libunwind")
             return
         if use_sdk:

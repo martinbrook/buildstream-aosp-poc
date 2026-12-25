@@ -189,8 +189,8 @@ def _aidl_interface(parent: Parent):
         else:
             versioned = f"{name}-V{version}" if version else name
             parent.create(
-                "rust_library", module_name, crate_name=_rust_name(name), stem="lib" + _rust_name(versioned),
-                source_stem=_rust_name(versioned), defaults=["aidl-rust-module-defaults"],
+                "aidl_rust_library", module_name, source_gen=source_name, crate_name=_rust_name(name),
+                stem="lib" + _rust_name(versioned), source_stem=_rust_name(versioned), defaults=["aidl-rust-module-defaults"],
                 host_supported=common["host_supported"], vendor_available=common["vendor_available"],
                 product_available=common["product_available"], recovery_available=common["recovery_available"],
                 apex_available=backend("rust", "apex_available"), min_sdk_version=min_sdk_version,

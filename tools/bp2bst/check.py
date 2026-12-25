@@ -12,7 +12,7 @@ REFERENCE is a directory with data from a Soong build:
     deps.tsv.gz       name, variant, dependency, its variant, tag
 
 "variants" compares operating systems, partitions and architectures, "deps" what each
-variant of a C or C++ module needs of other modules, and how that is linked. "reachable" counts
+variant of a C, C++ or Rust module needs of other modules, and how that is linked. "reachable" counts
 what a module, by default the device, needs directly or indirectly.
 """
 
@@ -26,9 +26,10 @@ import os
 import re
 import sys
 
-from .cc_deps import CC_TYPES, CcResolver, CcVariant
+from .cc_deps import CC_TYPES, SYSTEM_LIBRARIES, CcVariant
 from .evaluator import EvalError
 from .product import load_soong_variables
+from .rust_deps import RUST_TYPES, Resolver
 from .tree import NAME_SUFFIXES, Tree
 from .variants import COMMON, COMMON_OS, MODULE_TYPES, Variant, base_variants
 
@@ -70,12 +71,13 @@ def base_of(variant, arches):
 
 # What follows the architecture in the name of a variant
 LINKING = re.compile(
-    r"(?:_(?P<sdk>sdk))?(?:_(?P<link>static|shared))?(?:_(?P<version>\d+(?:\.\d+)?|current))?(?:_(?P<cfi>cfi))?"
+    r"(?:_(?P<sdk>sdk))?(?:_(?P<link>static|shared))?(?:_(?P<version>\d+(?:\.\d+)?|current))?"
+    r"(?:_(?P<rust>rlib|dylib|source))?(?:_(?P<std>rlib-std|dylib-std|rlib-core))?(?:_(?P<cfi>cfi))?"
     r"(?:_afdo-(?P<afdo>.+?))?(?:_(?P<lto>lto-\w+?))?(?:_(?P<apex>apex\d+(?:_p)?|prebuilt_.+?))?(?:_(?P<sabi>sabi))?$")
 
 
 def parse_variant(name, targets, arches):
-    """The variant of a C or C++ module, None if it is something else."""
+    """The variant of a C, C++ or Rust module, None if it is something else."""
     base = base_of(name, arches)
     target = targets.get((base.os, base.arch))
     if target is None:
@@ -85,7 +87,8 @@ def parse_variant(name, targets, arches):
         return None
     parts = match.groupdict()
     return CcVariant(target, base.image, parts["link"] or "", bool(parts["sdk"]), parts["version"] or "",
-                     bool(parts["cfi"]), parts["afdo"] or "", parts["lto"] or "", parts["apex"] or "", bool(parts["sabi"]))
+                     parts["rust"] or "", parts["std"] or "", bool(parts["cfi"]), parts["afdo"] or "",
+                     parts["lto"] or "", parts["apex"] or "", bool(parts["sabi"]))
 
 
 def load_product(args):
@@ -118,7 +121,8 @@ def check_deps(args):
     targets = {(t.os, t.variation): t for t in product.targets}
     arches = sorted({t.variation for t in product.targets}, key=len, reverse=True)
     tree = load_tree(args, product)
-    resolver = CcResolver(tree, product.config, product.settings)
+    resolver = Resolver(tree, product.config, product.settings, product.targets)
+    linkable = CC_TYPES | RUST_TYPES
     modules = {}
     for names in tree.modules.values():
         for key, module in names.items():
@@ -131,12 +135,13 @@ def check_deps(args):
     if args.only:
         with open(args.only, encoding="utf-8") as f:
             only = {tuple(line.rstrip("\n").split("\t")) for line in f}
-    variants = {}
+    variants = collections.defaultdict(list)
     for name, _, directory, variant in read_tsv(os.path.join(args.reference, "variants.tsv.gz")):
         # The types in the reference do not tell what the modules that others create are
         module = modules.get((name, directory))
-        if module is not None and module.type in CC_TYPES | {"ndk_library"} and (only is None or (name, variant) in only):
-            variants[name, variant] = module
+        if module is not None and module.type in linkable | {"ndk_library"} \
+                and (only is None or (name, variant) in only):
+            variants[name, variant].append(module)
     edges = collections.defaultdict(list)
     for name, variant, dep, dep_variant, tag in read_tsv(os.path.join(args.reference, "deps.tsv.gz")):
         if (name, variant) in variants and tag not in OTHER_TAGS:
@@ -150,7 +155,12 @@ def check_deps(args):
         counts[result] += 1
         problems[result].append(text)
 
-    for (name, variant), module in sorted(variants.items(), key=lambda i: (i[1].path, i[0])):
+    # The dependencies in the reference do not tell which namespace a module is in
+    ambiguous = [key for key, found in variants.items() if len(found) > 1]
+    print(f"{len(ambiguous)} variants of modules in several namespaces are left out:", *sorted(ambiguous)[:10])
+    for (name, variant), (module, *others) in sorted(variants.items(), key=lambda i: (i[1][0].path, i[0])):
+        if others:
+            continue
         parsed = parse_variant(variant, targets, arches)
         if parsed is None or parsed.name != variant:
             record("not understood", f"{module.type} {name} {variant}")
@@ -162,6 +172,10 @@ def check_deps(args):
             record("error", f"{label}: {error}")
             continue
         theirs = collections.defaultdict(set)
+        if resolver.properties(module, parsed.target).bool("static_executable"):
+            # Soong also names the shared libraries, without using them
+            edges[name, variant] = [e for e in edges[name, variant]
+                                    if e[0] not in SYSTEM_LIBRARIES or "_shared" not in e[1]]
         for dep, dep_variant, tag in edges[name, variant]:
             theirs[dep].add(dep_variant)
         exact, named, bad = set(), set(), False
@@ -174,7 +188,7 @@ def check_deps(args):
                 bad = bad or dep.kind != "required"
             elif dep.kind == "profile":
                 exact.add((dep_name, f"android_{parsed.target.variation}"))
-            elif found is None or found.type not in CC_TYPES or module.type == "ndk_library" or dep.kind == "required":
+            elif found is None or found.type not in linkable or module.type == "ndk_library" or dep.kind == "required":
                 exact |= {(dep_name, v) for v in theirs[dep_name]}
             elif resolved.name in theirs[dep_name]:
                 exact.add((dep_name, resolved.name))

@@ -5,7 +5,7 @@ converter against it. Builds are meant to use a file of our own instead.
 """
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Optional
 
 from .evaluator import BuildConfig
@@ -107,6 +107,8 @@ def _targets(variables: Dict[str, Any]) -> List[Target]:
         add("android", "Device", middle)
     for middle in ("", "Secondary"):
         add("android", "NativeBridge", middle, native_bridge=True)
+    if any(t.is_device and t.arch.startswith("arm") for t in result):
+        result = [replace(t, runs_arm=t.is_device and t.arch.startswith("x86")) for t in result]
     return result
 
 

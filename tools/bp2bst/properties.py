@@ -61,6 +61,7 @@ def _target_selectors(target: "Target") -> List[tuple]:
         ("arch", target.arch),
         ("multilib", "lib64" if target.is_64_bit else "lib32"),
     ] + [("target", f"{n}_{target.arch}") for n in names_for_arch if n] + (
+        [("target", f"arm_on_{target.arch}")] if target.runs_arm else []) + (
         [("target", "native_bridge")] if target.native_bridge else [])
 
 
@@ -82,10 +83,10 @@ class Properties:
 
     @classmethod
     def empty(cls) -> "Properties":
-        return cls._of(None)
+        return cls.of(None)
 
     @classmethod
-    def _of(cls, value: Optional[ast.Expression]) -> "Properties":
+    def of(cls, value: Optional[ast.Expression]) -> "Properties":
         result = cls.__new__(cls)
         result._target = None
         result.map = value if isinstance(value, ast.MapExpr) else ast.MapExpr()
@@ -93,11 +94,11 @@ class Properties:
 
     def group(self, name: str) -> "Properties":
         """The properties in a map, such as those in static: { ... }."""
-        return self._of(self.map.get(name))
+        return self.of(self.map.get(name))
 
     def target(self, name: str) -> "Properties":
         """What target: { ... } holds for a partition, which is not merged with the rest."""
-        return self._of(self._target.get(name) if isinstance(self._target, ast.MapExpr) else None)
+        return self.of(self._target.get(name) if isinstance(self._target, ast.MapExpr) else None)
 
     def integer(self, name: str, default: int = 0) -> int:
         value = self.map.get(name)
