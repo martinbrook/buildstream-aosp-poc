@@ -117,9 +117,9 @@ class Generators:
         gen_dir = self.flags.gen_dir(module, variant)
         name = package.replace(".", "_")
         cache = self._aconfig_cache(declarations)
-        return Step(f"{BUILD_TOOLS}/aconfig create-cpp-lib --mode {properties.string('mode', 'production')} "
+        return Step(f"{HOST_OUT}/bin/aconfig create-cpp-lib --mode {properties.string('mode', 'production')} "
                     f"--package {package} --cache {cache} --out {gen_dir}",
-                    [f"{gen_dir}/{name}.cc", f"{gen_dir}/include/{name}.h"], [cache])
+                    [f"{gen_dir}/{name}.cc", f"{gen_dir}/include/{name}.h"], [cache, self._tool("aconfig", module)])
 
     def _aconfig_cache(self, declarations: TreeModule) -> str:
         return self.flags.out_dir(declarations, NO_VARIANT, f"{declarations.name}.aconfig.pb")
@@ -135,7 +135,7 @@ class Generators:
         groups = [self._aconfig_cache(found) for name in properties.strings("group_declarations")
                   if (found := self.resolver.find(name, module)) is not None]
         options = [f"--declarations {p}" for p in sources] + [f"--values {p}" for p in values]
-        command = [f"{BUILD_TOOLS}/aconfig create-cache --package {package}"]
+        command = [f"{HOST_OUT}/bin/aconfig create-cache --package {package}"]
         if properties.string("container"):
             command.append(f"--container {properties.string('container')}")
         out = self._aconfig_cache(module)
@@ -149,7 +149,7 @@ class Generators:
         command += [f"--mainline-beta-namespace-config {namespaces}"] if namespaces else []
         command.append(f"--force-read-only {self._yes(self._release_flag('RELEASE_CONFIG_FORCE_READ_ONLY'))}")
         command += [f"--group-cache {p}" for p in groups] + [f"--cache {out}"]
-        ins = sources + values + groups + ([namespaces] if namespaces else [])
+        ins = sources + values + groups + ([namespaces] if namespaces else []) + [self._tool("aconfig", module)]
         return Recipe([Step(" ".join(command), [out], ins, response=" ".join(options))])
 
     @staticmethod
@@ -310,8 +310,8 @@ class Generators:
             options = ["--structured"] if not own.bool("unstable") else []
             options += [f"--stability {own.string('stability')}"] if own.string("stability") else []
             options += [f"-p{p}" for p in imports] + [f"-I{d}" for d in directories + includes + headers + includes]
-            recipe.steps.append(Step(f"{BUILD_TOOLS}/aidl --preprocess {out} {' '.join(options)} {' '.join(sources)}",
-                                     [out], [*sources, *imports, *near]))
+            recipe.steps.append(Step(f"{HOST_OUT}/bin/aidl --preprocess {out} {' '.join(options)} {' '.join(sources)}",
+                                     [out], [*sources, *imports, *near, self._tool("aidl", module)]))
         return recipe
 
     def aidl_gen_rule(self, module: TreeModule) -> Recipe:
@@ -363,8 +363,8 @@ class Generators:
                     base = os.path.splitext(os.path.basename(out))[0]
                     outs += [f"{folder}/{n}.h" for n in (base, f"Bp{aidl_type(path)}", f"Bn{aidl_type(path)}")]
             recipe.steps.append(Step(
-                f"{BUILD_TOOLS}/aidl --lang={lang} {' '.join(options)} --ninja -d {out}.d {header_option}-o {gen_dir} "
-                f"{search} {path}", outs, [path, *near]))
+                f"{HOST_OUT}/bin/aidl --lang={lang} {' '.join(options)} --ninja -d {out}.d {header_option}-o {gen_dir} "
+                f"{search} {path}", outs, [path, *near, self._tool("aidl", module)]))
         if lang in ("cpp", "ndk") and version and not unstable:
             name = own.string("base_name")
             macro = "AIDL_VERSION_" + re.sub(r"[.-]", "_", name).upper()
@@ -379,7 +379,7 @@ class Generators:
         outs = self.flags.outputs(module, NO_VARIANT)
         if language not in ("c++-sources", "c++-headers"):
             raise Unsupported(f"HIDL in {language}")
-        options, ins = [], self.flags._paths(module, own.strings("inputs"))
+        options, ins = [], self.flags._paths(module, own.strings("inputs")) + [self._tool("hidl-gen", module)]
         for name in [own.string("fq_name")] + own.strings("interfaces"):
             found = self.resolver.find(f"{name}_interface", module)
             if found is None:
@@ -393,13 +393,12 @@ class Generators:
             package, _, version = name.partition("@")
             ins += self._files([f"{path}/{package.removeprefix(theirs.string('root') + '.').replace('.', '/')}/{version}"],
                                ".hal")
+            ins += self.resolver.settings.files(f"{path}/current.txt")
         root = self.resolver.find(own.string("root"), module)
         if root is not None:
-            directory = self._interface(root).string("path") or root.path
-            ins += self.resolver.settings.files(f"{directory}/current.txt")
             options += ["-F"] if self._interface(root).bool("require_frozen") else []
         gen_dir = self.flags.gen_dir(module, NO_VARIANT)
-        return Recipe([Step(f"{BUILD_TOOLS}/hidl-gen -R -p . -d {gen_dir}/deps.d -o {gen_dir} -L {language} "
+        return Recipe([Step(f"{HOST_OUT}/bin/hidl-gen -R -p . -d {gen_dir}/deps.d -o {gen_dir} -L {language} "
                             f"{' '.join(dict.fromkeys(options))} {own.string('fq_name')}", outs, ins)])
 
     # ---- Others --------------------------------------------------------------
@@ -470,8 +469,9 @@ class Generators:
             package = self.resolver.properties(declarations, variant.target).string("package")
             cache = self._aconfig_cache(declarations)
             return Recipe([Step(
-                f"{BUILD_TOOLS}/aconfig create-rust-lib --mode {properties.string('mode', 'production')} "
-                f"--package {package} --cache {cache} --out {self.flags.gen_dir(module, variant)}", outs, [cache])])
+                f"{HOST_OUT}/bin/aconfig create-rust-lib --mode {properties.string('mode', 'production')} "
+                f"--package {package} --cache {cache} --out {self.flags.gen_dir(module, variant)}", outs,
+                [cache, self._tool("aconfig", module)])])
         if kind == "aidl_rust_library":
             return self._aidl_rust(module, properties, outs)
         if kind.startswith("rust_protobuf"):
