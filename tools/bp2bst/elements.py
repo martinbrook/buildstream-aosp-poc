@@ -53,6 +53,9 @@ BASE = "android-tools/base.bst"
 CLANG = "android-tools/clang.bst"
 GO_TOOLS = "android-tools/go-tools.bst"
 
+# Types of modules with data for programs, and where it goes
+HOST_DATA = {"prebuilt_etc_host": "etc", "prebuilt_usr_share_host": "usr/share", "prebuilt_root_host": "."}
+
 # What the aosp_tree source takes for headers
 HEADER = re.compile(r"(^|/)[^/.]+$|\.(h|hh|hpp|hxx|h\+\+|H|inc|inl|def|ipp|tcc|td|in|x|macros|modulemap)$")
 
@@ -212,10 +215,26 @@ class Elements:
             if edge.dep.kind == "shared":
                 recipe.runtime.append(self.actions.build(edge.module, edge.variant).output)
         for dep in self.resolver.deps(module, variant):
+            if dep.kind not in ("runtime", "required"):
+                continue
+            found, resolved = self.resolver.resolve(module, variant, dep)
+            if found is None:
+                continue
             if dep.kind == "runtime":
-                found, resolved = self.resolver.resolve(module, variant, dep)
-                if found is not None:
-                    recipe.runtime.append(self.actions.build(found, resolved).output)
+                recipe.runtime.append(self.actions.build(found, resolved).output)
+            elif found.type in HOST_DATA:
+                self._install_data(found, variant, os.path.dirname(output), recipe)
+
+    def _install_data(self, module: TreeModule, variant: CcVariant, out_dir: str, recipe: Recipe):
+        """Files that a program for the build machine reads. Some expect them where Soong's sandbox has them."""
+        properties = self.resolver.properties(module, variant.target)
+        directory = os.path.join(HOST_DATA[module.type], properties.string("sub_dir")
+                                 or properties.string("relative_install_path"))
+        for path in self.flags.expand(module, variant, properties.strings("srcs") or [properties.string("src")], []):
+            name = f"{directory}/{properties.string('filename') or os.path.basename(path)}"
+            recipe.steps.append(Step(f"cp {path} {out_dir}/{name}", [f"{out_dir}/{name}"], [path]))
+            for top in (HOST_OUT, "tools/out"):
+                recipe.installs[f"{top}/{name}"] = f"{out_dir}/{name}"
 
     def _step(self, action: Action) -> Step:
         out, ins, values = action.outs[0], action.ins, action.vars
