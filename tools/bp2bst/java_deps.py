@@ -17,7 +17,7 @@ from .properties import Properties
 from .rust_deps import RUST_TYPES
 from .rust_deps import Resolver as NativeResolver
 from .tree import TreeModule
-from .variants import COMMON, MODULE_TYPES, Target, choose_targets
+from .variants import COMMON, MODULE_TYPES, Target, choose_targets, images_of
 
 LIBRARY_TYPES = {
     "java_library", "java_library_static", "java_library_host", "java_fuzz", "java_test", "java_test_host",
@@ -267,6 +267,8 @@ class JavaResolver(NativeResolver):
             libs.append("androidx.annotation_annotation")
             result.append(Dep("source", "stats-log-api-gen-java-srcs"))
         static_libs += self._imported(module, properties)
+        if device:
+            result.append(Dep("public stub", properties.string("sysprop_public_stub")))
         result += self._uses_library_of(module, properties, libs)
         result += [Dep("lib", n) for n in libs]
         result += [Dep("static lib", n) for n in static_libs]
@@ -588,7 +590,7 @@ class JavaResolver(NativeResolver):
             native = CcVariant(target, variant.image, sdk=dep.sdk, apex=self.shared_apex_variation(module, apex))
             return super().resolve(module, native, dep)
         if found.type in ("apex", "apex_test", "prebuilt_apex", "apex_set"):
-            return found, CcVariant(common(variant.target), apex=found.name)
+            return found, self.apex_variant(found, common(variant.target))
         kind = MODULE_TYPES.get(found.type)
         if kind is None:
             return found, CcVariant(Target("", ""))
@@ -598,14 +600,23 @@ class JavaResolver(NativeResolver):
         elif target.arch == COMMON:
             target = self.first_target(target.is_device)
         result = CcVariant(target)
+        if target.is_device:
+            images = images_of(found.type, self.properties(found, target).map)
+            result = replace(result, image=variant.image if variant.image in images else images[0])
         if dep.kind == "overridden":
             result = replace(result, override=module.name)
         same_apex = dep.kind in SAME_APEX or module.type == "sdk_library_xml" and dep.kind == "lib"
-        if variant.apex and same_apex and found.type not in NO_APEX_TYPES:
+        has_variants = found.type in JAVA_TYPES - NO_APEX_TYPES or found.type == "libbpf_prog"
+        if found.type == "cc_genrule" and target.is_device:
+            result = replace(result, apex=self.shared_apex_variation(module, variant.apex))
+        elif variant.apex and same_apex and has_variants:
             unique = found.type in UNIQUE_APEX_TYPES or found.type.startswith("java_sdk_library") \
                 and is_shared_library(self.properties(found, target))
             result = replace(result, apex=variant.apex if unique else self.shared_apex_variation(module, variant.apex))
         return found, result
+
+    def apex_variant(self, module: TreeModule, target: Target) -> CcVariant:
+        return CcVariant(target, apex=module.name)
 
     def shared_apex_variation(self, module: TreeModule, name: str) -> str:
         """What the variant of a module for an APEX is called, when others that are alike can use it as well."""

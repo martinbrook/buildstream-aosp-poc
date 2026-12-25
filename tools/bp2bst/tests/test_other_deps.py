@@ -49,6 +49,15 @@ class OtherDepsTest(unittest.TestCase):
         self.assertEqual(deps["content"], {
             "l": "android_x86_64_shared_apex31", "b": "android_x86_64_apex31", "j": "android_common_apex31"})
 
+    def test_sanitized_apex(self):
+        text = """phony { name: "x", required: ["a"] } apex { name: "a", binaries: ["b"], prebuilts: ["p"] }
+            cc_binary { name: "b", sanitize: { cfi: %s } } prebuilt_etc { name: "p", vendor: true }"""
+        self.assertEqual(self._deps(text % "true")["required"], {"a": "android_common_cfi_a"})
+        self.assertEqual(self._deps(text % "false")["required"], {"a": "android_common_a"})
+        deps = self._deps(text.replace('"x"', '"y"').replace('"a"', '"x"') % "false",
+                          CcVariant(common(DEVICE), apex="x"))
+        self.assertEqual(deps["content"], {"b": "android_x86_64_apex10000", "p": "android_vendor_x86_64"})
+
     def test_filesystem(self):
         deps = self._deps(
             """android_filesystem { name: "x", deps: ["b", "l"], multilib: { common: { deps: ["j"] } } }

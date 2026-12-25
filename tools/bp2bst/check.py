@@ -98,12 +98,15 @@ def parse_java_variant(name, targets, overrides):
     if not name:
         return CcVariant(Target("", ""))
     os_name, found, rest = name.partition(f"_{COMMON}")
+    os_name, _, image = os_name.partition("_") if os_name.startswith("android_") else (os_name, "", "")
     target = targets.get((os_name, COMMON))
     if not found or target is None:
         return None
     rest = rest[1:]
+    cfi = rest.startswith("cfi_")
+    rest = rest[4:] if cfi else rest
     override = next((o for o in overrides if rest == o or rest.startswith(o + "_")), "")
-    return CcVariant(target, override=override, apex=rest[len(override):].lstrip("_"))
+    return CcVariant(target, image, cfi=cfi, override=override, apex=rest[len(override):].lstrip("_"))
 
 
 def load_product(args):
@@ -161,7 +164,8 @@ def check_deps(args):
             variants[name, variant].append(module)
     edges = collections.defaultdict(list)
     for name, variant, dep, dep_variant, tag in read_tsv(os.path.join(args.reference, "deps.tsv.gz")):
-        if (name, variant) in variants and tag not in OTHER_TAGS and dep != "all_apex_contributions":
+        ignored = tag in OTHER_TAGS and not (dep.endswith("_interface") and name.endswith("-source"))
+        if (name, variant) in variants and not ignored and dep != "all_apex_contributions":
             edges[name, variant].append((plain(dep), dep_variant, tag))
 
     results = {"C, C++ and Rust": collections.Counter(), "Java": collections.Counter(), "Others": collections.Counter()}
@@ -223,7 +227,8 @@ def check_deps(args):
             elif (dep, dep_variant) not in exact:
                 bad = True
                 record(f"variant only in reference: {tag}", f"{label}: {dep} {dep_variant}")
-        results["Java" if java else "C, C++ and Rust" if module.type in code else "Others"]["different" if bad else "same"] += 1
+        language = "Java" if java else "C, C++ and Rust" if module.type in code else "Others"
+        results[language]["different" if bad else "same"] += 1
     for language, result in results.items():
         print(f"Variants of {language}:", dict(result))
     for result, count in counts.most_common():

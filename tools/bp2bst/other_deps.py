@@ -9,13 +9,13 @@ from dataclasses import replace
 from typing import Callable, Dict, List, Optional, Tuple
 
 from . import ast
-from .cc_deps import CC_TYPES, CcVariant, Dep, _unique
+from .cc_deps import CC_TYPES, SYSTEM_LIBRARIES, VERSION_SUFFIX, CcVariant, Dep, _unique
 from .evaluator import merge
-from .java_deps import JAVA_TYPES, NO_APEX_TYPES, JavaResolver, common
+from .java_deps import JAVA_TYPES, JavaResolver, common
 from .properties import Properties
 from .rust_deps import RUST_TYPES
 from .tree import TreeModule
-from .variants import COMMON, MODULE_TYPES, Target, choose_targets
+from .variants import COMMON, MODULE_TYPES, Target, base_variants, choose_targets
 
 GENRULE_TYPES = {"genrule", "gensrcs", "cc_genrule", "java_genrule", "java_genrule_host"}
 PYTHON_TYPES = {
@@ -30,7 +30,7 @@ NAMES: Dict[str, Tuple[str, ...]] = {
         "aconfig_declarations_groups", "java_aconfig_libraries", "cc_aconfig_libraries", "rust_aconfig_libraries"),
     "bootimg": ("ramdisk_module", "ramdisk_fragment_modules"),
     "build_flags_json": ("deps",),
-    "prebuilt_apex": ("apps", "exported_bootclasspath_fragments", "exported_systemserverclasspath_fragments"),
+    "prebuilt_apex": ("exported_bootclasspath_fragments", "exported_systemserverclasspath_fragments"),
     "se_cil_compat_map": ("top_half",),
     "vbmeta": ("partitions", "chained_partitions"),
     "vintf_compatibility_matrix": ("kernel_configs",),
@@ -47,15 +47,25 @@ APEX_NATIVE = {
     "native_shared_libs": "shared", "jni_libs": "shared", "rust_dyn_libs": "dylib", "binaries": "", "tests": "",
     "libbpf_progs": "", "filesystems": "", "prebuilts": "", "kernel_modules": "",
 }
+# The libraries that create stubs for apps without ART, and how they are linked
+DENYLISTS = {"artless_denylist": "static", "all_artless_denylists": "shared"}
+SANITIZER_LIBRARIES = [
+    f"libclang_rt.{name}" for name in ("asan", "hwasan", "scudo", "tsan", "ubsan_standalone")]
 PYTHON_LAUNCHER_LIBRARIES = ["libsqlite"]
 
 
 class OtherResolver(JavaResolver):
     """The dependencies between all modules of a tree."""
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._sanitized: Dict[int, bool] = {}
+
     def deps(self, module: TreeModule, variant: CcVariant) -> List[Dep]:
         if module.type in CC_TYPES | RUST_TYPES | JAVA_TYPES | {"ndk_library"}:
             return super().deps(module, variant)
+        if module.type in ("se_compat_test", "se_neverallow_test"):
+            return self._sepolicy_test(module)
         target = variant.target if variant.target.os else self.common_target(device=True)
         properties = self.properties(module, target)
         if not properties.bool("enabled", True):
@@ -68,6 +78,8 @@ class OtherResolver(JavaResolver):
         result += self._paths(module, properties)
         result += [Dep("required", n) for n in properties.strings("required")
                    + properties.strings("vintf_fragment_modules")]
+        host = self.first_target(device=False)
+        result += [Dep("required", n, target=host) for n in properties.strings("host_required")]
         return _unique(result)
 
     def _function(self, kind: str) -> Callable:
@@ -82,8 +94,15 @@ class OtherResolver(JavaResolver):
             "llndk_libraries_txt": self._llndk_libraries,
             "prebuilt_bootclasspath_fragment": self._bootclasspath_fragment,
             "prebuilt_systemserverclasspath_fragment": self._systemserver_fragment,
-            "se_compat_test": self._sepolicy_compat_test,
-            "se_neverallow_test": self._sepolicy_neverallow_test,
+            "se_flags_collector": self._sepolicy_flags,
+            "sanitizer_libraries_txt": self._sanitizer_libraries,
+            "aidl_gen_rule": self._aidl_gen_rule,
+            "hidl_gen_rule": self._hidl_gen_rule,
+            "aidl_interfaces_metadata": self._all_interfaces,
+            "hidl_interfaces_metadata": self._all_interfaces,
+            "artless_denylist": self._denylist,
+            "all_artless_denylists": self._all_denylists,
+            "prebuilt_apex": self._prebuilt_apex,
         }.get(kind, lambda *_: [])
 
     # ---- Generated files -----------------------------------------------------------
@@ -101,12 +120,57 @@ class OtherResolver(JavaResolver):
     def _llndk_libraries(self, module, properties, variant) -> List[Dep]:
         return [Dep("llndk", n, "shared") for n in properties.strings("deps")]
 
-    def _sepolicy_compat_test(self, module, properties, variant) -> List[Dep]:
+    def _sepolicy_test(self, module: TreeModule) -> List[Dep]:
+        """These leave their properties to the modules that they create."""
+        if module.type == "se_neverallow_test":
+            return [Dep("test", f"{module.name}.{tool}.conf") for tool in ("checkpolicy", "sepolicy_analyze")]
         return [Dep("test", f"{version}_compat_test") for version in self.settings.sepolicy_compat_versions]
 
+    def _sepolicy_flags(self, module, properties, variant) -> List[Dep]:
+        target = self.common_target(device=True)
+        return [Dep("flags", m.name) for m in self.tree.all_modules() if m.type == "se_flags"
+                and module.name in self.properties(m, target).strings("export_to")]
+
+    def _sanitizer_libraries(self, module, properties, variant) -> List[Dep]:
+        result = []
+        for target in self.targets:
+            for name in SANITIZER_LIBRARIES if target.is_device else ():
+                found = self.find(name, module)
+                if found is not None and any(
+                        v.os == target.os and v.arch == target.variation
+                        for v in base_variants(self.tree, found, self.targets, self.config)):
+                    result.append(Dep("sanitizer", name, "shared", target=target))
+        return result
+
     @staticmethod
-    def _sepolicy_neverallow_test(module, properties, variant) -> List[Dep]:
-        return [Dep("test", f"{module.name}.{tool}.conf") for tool in ("checkpolicy", "sepolicy_analyze")]
+    def _aidl_gen_rule(module, properties, variant) -> List[Dep]:
+        names = [properties.string("base_name")] + [
+            VERSION_SUFFIX.sub("", n) for n in properties.strings("imports")]
+        return [Dep("interface", f"{n}_interface") for n in names] + [
+            Dep("headers", n) for n in properties.strings("headers")]
+
+    @staticmethod
+    def _hidl_gen_rule(module, properties, variant) -> List[Dep]:
+        names = [properties.string("fq_name")] + properties.strings("interfaces")
+        return [Dep("interface", f"{n}_interface") for n in names] + [Dep("root", properties.string("root"))]
+
+    def _all_interfaces(self, module, properties, variant) -> List[Dep]:
+        language = module.type[:4]
+        return [Dep("interface", f"//{m.namespace}:{self.tree.unique_name(m)}") for m in self.tree.all_modules()
+                if m.type in (f"{language}_interface", f"{language}_gen_rule")]
+
+    # ---- Stubs for apps without ART -----------------------------------------------------
+
+    @staticmethod
+    def _denylist(module, properties, variant) -> List[Dep]:
+        """See build/soong/cc/artless_denylist.go."""
+        headers = [Dep("header", "liblog_headers")] if properties.string("symbol_file") else []
+        return headers + [Dep("shared", n, "shared") for n in SYSTEM_LIBRARIES[:3]]
+
+    def _all_denylists(self, module, properties, variant) -> List[Dep]:
+        return ([Dep("whole static", m.name, "static") for m in self.tree.all_modules() if m.type == "artless_denylist"]
+                + [Dep("shared", n, "shared") for n in [*SYSTEM_LIBRARIES[:3], "liblog"]]
+                + [Dep("crt", n) for n in ("crtbegin_so", "crtend_so", "crt_pad_segment")])
 
     # ---- Python ----------------------------------------------------------------------
 
@@ -147,6 +211,20 @@ class OtherResolver(JavaResolver):
                    and (not t.native_bridge or properties.bool("native_bridge_supported"))]
         return choose_targets("first" if multilib == COMMON else multilib, targets, False)
 
+    def apex_variant(self, module: TreeModule, target: Target) -> CcVariant:
+        """An APEX is sanitized if anything in it is."""
+        if module.type not in APEX_TYPES:
+            return CcVariant(target, apex=f"prebuilt_{module.name}")
+        if id(module) not in self._sanitized:
+            variant = CcVariant(target, apex=module.name)
+            deps = self._apex_bundle(module, self.properties(module, target), variant)
+            self._sanitized[id(module)] = any(self.resolve(module, variant, dep)[1].cfi for dep in deps)
+        return CcVariant(target, cfi=self._sanitized[id(module)], apex=module.name)
+
+    @staticmethod
+    def _prebuilt_apex(module, properties, variant) -> List[Dep]:
+        return [Dep("content", n) for n in properties.strings("apps")]
+
     def _apex_bundle(self, module, properties, variant) -> List[Dep]:
         properties = self._packaging(module, variant.target)
         result = [Dep("key", properties.string("key"))]
@@ -185,7 +263,7 @@ class OtherResolver(JavaResolver):
                 continue
             for target in self._multi_targets(properties, "both"):
                 theirs = self.properties(found, target)
-                if theirs.bool("enabled", True) and theirs.group("vndk").bool("enabled"):
+                if theirs.bool("enabled", True) and theirs.strings("srcs") and theirs.group("vndk").bool("enabled"):
                     result.append(Dep("vndk", name, "shared", version, target=target))
         return result
 
@@ -195,6 +273,7 @@ class OtherResolver(JavaResolver):
         result = [Dep("partition", partitions.string(p)) for p in ("system", "system_ext", "product")]
         result += [Dep("partition", n) for n in properties.strings("include_files_of")
                    + _names(properties, "prebuilt_module_name")]
+        result += [Dep("source", n.lstrip(":").partition("{")[0]) for n in properties.group("fsverity").strings("libs")]
         multilib = properties.group("multilib")
         targets = self._multi_targets(properties, COMMON)
         for index, target in enumerate([common(targets[0])] + targets if targets else []):
@@ -224,16 +303,19 @@ class OtherResolver(JavaResolver):
         native = found.type in CC_TYPES | RUST_TYPES
         if native and dep.kind == "file" and found.type in RUST_TYPES:
             kinds = self.library_kinds(found, self.properties(found, dep.target), CcVariant(dep.target))
-            if "dylib" in kinds and "shared" not in kinds:
+            if "shared" in kinds:
+                dep = replace(dep, link="shared")
+            elif "dylib" in kinds:
                 dep = replace(dep, rust="dylib")
+        elif dep.kind in ("file", "whole static") and found.type in DENYLISTS:
+            return found, CcVariant(dep.target or variant.target, link=DENYLISTS[found.type])
         found, result = super().resolve(module, variant, dep)
         if dep.kind == "llndk":
-            result = replace(result, image="vendor")
+            result = replace(result, image="vendor", cfi=False)
         elif dep.kind == "vndk":
             result = CcVariant(dep.target, f"vendor.{dep.version}", dep.link)
         if dep.kind == "content" and module.type in APEX_TYPES:
-            alike = native or found.type == "libbpf_prog"
-            if alike or found.type in JAVA_TYPES and found.type not in NO_APEX_TYPES and not result.apex:
+            if native:
                 result = replace(result, apex=self.shared_apex_variation(module, module.name))
         return found, result
 

@@ -192,7 +192,7 @@ def base_variants(tree: Tree, module: TreeModule, targets: List[Target], config:
         if not os_targets:
             continue
         multilib = _multilib(module_type, properties, os_targets[0])
-        images = _images(module.type, properties) if os_targets[0].is_device else [""]
+        images = images_of(module.type, properties) if os_targets[0].is_device else [""]
         chosen = choose_targets(multilib, os_targets, prefer_32=os == "windows")
         if not chosen:
             # Soong keeps a disabled module
@@ -344,7 +344,7 @@ IMAGE_RULES: Dict[str, Callable[[ast.Module], List[str]]] = {
 }
 
 
-def _images(module_type: str, properties: ast.Module) -> List[str]:
+def images_of(module_type: str, properties: ast.Module) -> List[str]:
     """The partitions that a module has variants for."""
     if module_type in IMAGE_RULES:
         return IMAGE_RULES[module_type](properties) or [""]

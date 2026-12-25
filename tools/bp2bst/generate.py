@@ -757,7 +757,7 @@ def _se_compat_test(parent: Parent):
 def _se_neverallow_test(parent: Parent):
     for suffix, exclude in (("checkpolicy", None), ("sepolicy_analyze", True)):
         parent.create("se_policy_conf", f"{parent.name}.{suffix}.conf", srcs=parent.raw("srcs"), build_variant="user",
-                      installable=False, exclude_build_test=exclude)
+                      installable=False, exclude_build_test=exclude, build_flags=parent.raw("build_flags"))
 
 
 def sdk_version(version: str) -> str:
