@@ -17,11 +17,10 @@ The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`), 
 | | x86_64 | arm64 (on an x86_64 machine) |
 |---|---|---|
 | `bst build all.bst` | builds | builds |
-| C library used to run the tests | Android 17's, in its workstation build | API level 34, under QEMU |
-| `hello`, `smoke` (calls 9 of the converted libraries) | pass | pass |
-| `api37` (calls `sched_getattr()`, new in API level 37) | passes | fails to link, as expected with that C library |
+| Android 17 emulator, with 4 KB and with 16 KB pages | `hello`, `greet-app`, `smoke` and `api37` pass | not run |
+| `tools/run-on-bionic.sh` | all four pass, on Android 17's C library in its workstation build | `hello` and `smoke` pass under QEMU, on a C library of API level 34. `api37` fails to link, as expected with that |
 
-**None of this has been run on an Android 17 device or emulator.** See [Running the results](#running-the-results).
+`smoke` calls 9 of the converted libraries, and `api37` calls `sched_getattr()`, which is new in API level 37. Nothing has been run on a physical device. See [Running the results](#running-the-results).
 
 ## Quick start
 
@@ -46,7 +45,16 @@ tools/run-on-bionic.sh smoke
 
 ## Running the results
 
-On a device or emulator, push `system.bst`'s binaries and libraries to `/data/local/tmp` and set `LD_LIBRARY_PATH`. This is the obvious next test and has not been done.
+On a device or emulator, with `system.bst` checked out to `out` as above:
+
+```bash
+adb shell mkdir -p /data/local/tmp/bst
+adb push out/system/bin out/system/lib64 /data/local/tmp/bst/
+adb shell 'chmod 755 /data/local/tmp/bst/bin/*'
+adb shell LD_LIBRARY_PATH=/data/local/tmp/bst/lib64 /data/local/tmp/bst/bin/smoke
+```
+
+This was tested on 2026-12-25 with the emulator images `system-images;android-37.0;default;x86_64` and `system-images;android-37.0;google_apis_ps16k;x86_64`.
 
 `tools/run-on-bionic.sh [x86_64|arm64] COMMAND` runs them without a device, using a bionic from Android's prebuilts:
 

@@ -170,7 +170,7 @@ config:
       echo "There is nothing to compile" >&2
       exit 1
     fi
-    xargs -r -n 1 -P %{max-jobs} _objs/compile < _objs/sources
+    xargs -r -n 1 -P "${JOBS}" _objs/compile < _objs/sources
 
   - |
     # Link
@@ -270,3 +270,10 @@ config:
 
 environment:
   PATH: "%{aosp-root}/prebuilts/build-tools/path/linux-x86"
+
+  # In the environment rather than in the command, so that the cache key does
+  # not depend on the machine
+  JOBS: "%{max-jobs}"
+
+environment-nocache:
+- JOBS
