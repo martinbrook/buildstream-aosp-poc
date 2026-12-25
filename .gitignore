@@ -16,3 +16,6 @@ __pycache__/
 *~
 .idea/
 .vscode/
+
+# Generated elements for the Android tree
+/elements/android/

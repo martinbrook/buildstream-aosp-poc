@@ -1,0 +1,128 @@
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+
+import yaml
+
+from tools.bp2bst.cc_actions import CcActions
+from tools.bp2bst.cc_deps import CcVariant
+from tools.bp2bst.cc_flags import CcFlags
+from tools.bp2bst.elements import Elements
+from tools.bp2bst.evaluator import BuildConfig
+from tools.bp2bst.generate import Settings
+from tools.bp2bst.git_tree import GitTree
+from tools.bp2bst.other_deps import OtherResolver
+from tools.bp2bst.parser import parse_string
+from tools.bp2bst.tests.test_cc_actions import PLAIN
+from tools.bp2bst.tests.test_cc_flags import DEVICE, HOST, NoDefaults
+from tools.bp2bst.tree import Tree
+
+
+def git(directory, *arguments):
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-C", directory, *arguments],
+                          check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+
+
+class ProjectsTest(unittest.TestCase):
+    """With two git projects: d, and e/f with a link to d."""
+
+    FILES = {
+        "d": {"a.c": "", "inc/a.h": "", "inc/more/b.h": "", ".hidden/c.c": "", "link": "->inc", "gen.sh": ""},
+        "e/f": {"x.y": "", "all/d": "->../../../d/inc", "all/.style": "->../../../d/gen.sh"},
+    }
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = temporary.name
+        manifest = {}
+        for number, (project, files) in enumerate(self.FILES.items()):
+            repo = os.path.join(self.root, "git", str(number))
+            for name, content in files.items():
+                path = os.path.join(repo, name)
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                if content.startswith("->"):
+                    os.symlink(content[2:], path)
+                else:
+                    with open(path, "w", encoding="utf-8") as f:
+                        f.write(content)
+            git(repo, "init", "--quiet")
+            git(repo, "config", "uploadpack.allowAnySHA1InWant", "true")
+            git(repo, "config", "uploadpack.allowFilter", "true")
+            git(repo, "add", "--all")
+            git(repo, "commit", "--quiet", "--message=x")
+            manifest[project] = [str(number), git(repo, "rev-parse", "HEAD")]
+        path = os.path.join(self.root, "manifest.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(manifest, f)
+        self.files = GitTree(path, os.path.join(self.root, "cache"), f"file://{self.root}/git/")
+
+
+class GitTreeTest(ProjectsTest):
+    def test_files(self):
+        self.assertEqual(self.files.project_of("e/f/x.y"), "e/f")
+        self.assertIsNone(self.files.project_of("e/x"))
+        self.assertTrue(self.files.is_file("d/inc/a.h"))
+        self.assertFalse(self.files.is_file("d/inc"))
+        self.assertTrue(self.files.is_directory("d/inc"))
+        self.assertTrue(self.files.is_directory("e"))
+        self.assertFalse(self.files.is_directory("d/in"))
+        self.assertEqual(self.files.below("d/inc"), ["d/inc/a.h", "d/inc/more/b.h"])
+
+    def test_find(self):
+        self.assertEqual(self.files.find("d/**/*.h"), ["d/inc/a.h", "d/inc/more/b.h"])
+        self.assertEqual(self.files.find("d/*/*.h"), ["d/inc/a.h"])
+        self.assertEqual(self.files.find("d/**/*.c"), ["d/a.c"])
+
+    def test_links(self):
+        self.assertEqual(self.files.links_below("e/f/all"), {"e/f/all/d": "d/inc", "e/f/all/.style": "d/gen.sh"})
+        self.assertEqual(self.files.real_path("e/f/all/d/a.h"), "d/inc/a.h")
+        self.assertEqual(self.files.link_in("d/link/a.h"), "d/link")
+        self.assertEqual(self.files.real_path("d/a.c"), "d/a.c")
+
+
+class ElementsTest(ProjectsTest):
+    def _write(self, text, variant):
+        tree = Tree()
+        tree.add_files({"d": parse_string(text.replace("PLAIN", PLAIN))})
+        settings = Settings(find=self.files.find)
+        resolver = OtherResolver(tree, BuildConfig(), settings, [HOST, DEVICE])
+        elements = Elements(CcActions(CcFlags(resolver, NoDefaults())), self.files, "clang")
+        elements.add(tree.find("x"), variant)
+        elements.write(self.root)
+        self.assertEqual((elements.missing, elements.unsupported), ({}, {}))
+        return elements
+
+    def _element(self, name):
+        with open(os.path.join(self.root, name), encoding="utf-8") as f:
+            return yaml.safe_load(f)
+
+    def test_library(self):
+        self._write("""
+            cc_library_static { name: "x", srcs: ["a.c"], static_libs: ["l"], include_dirs: ["e/f/all"], PLAIN }
+            cc_library_static { name: "l", srcs: ["a.c"], export_include_dirs: ["inc/more"], PLAIN }""",
+                    CcVariant(DEVICE, link="static"))
+        element = self._element("android/modules/d/x/android_x86_64_static.bst")
+        self.assertEqual(element["kind"], "aosp_ninja")
+        # The files next to the source, the directory with a link, what the link leads to and that of the other library
+        self.assertEqual({d for d in element["build-depends"] if d.startswith("android/headers/")}, {
+            "android/headers/d.bst", "android/headers/e/f/all.bst", "android/headers/d/inc.bst",
+            "android/headers/d/inc/more.bst"})
+        self.assertEqual(element["sources"][1], {"kind": "aosp_tree", "files": ["d/a.c"]})
+        headers = self._element("android/headers/d/inc.bst")
+        self.assertEqual(headers["runtime-depends"], ["android/headers/d/inc/more.bst"])
+        self.assertEqual(headers["sources"][0]["except"], ["d/inc/more"])
+
+    def test_genrule(self):
+        elements = self._write("""genrule { name: "x", srcs: ["inc/a.h"], tool_files: ["gen.sh"], out: ["o.h"],
+            cmd: "$(location) $$HOME < $(in) > $(out)" }""", CcVariant(HOST))
+        recipe, = elements.recipes.values()
+        gen = "out/soong/.intermediates/d/x/linux_glibc_x86_64/gen"
+        self.assertEqual(recipe.steps[0].command, f"d/gen.sh $HOME < d/inc/a.h > {gen}/o.h")
+        self.assertEqual(recipe.steps[0].ins, ["d/inc/a.h", "d/gen.sh"])
+
+
+if __name__ == "__main__":
+    unittest.main()

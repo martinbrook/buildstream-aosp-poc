@@ -1,0 +1,91 @@
+"""Write the elements for modules of Android, and for all that these need, below elements/android.
+
+    python3 -m tools.bp2bst.android AOSP MODULE@VARIANT...
+
+AOSP is a directory with the Android.bp files, and with build/release and build/soong: a checkout, or the result of
+"python3 -m tools.bp2bst.android --checkout AOSP". What other files there are comes from the git projects.
+"""
+
+import argparse
+import collections
+import json
+import os
+import shutil
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+from .cc_actions import CcActions
+from .cc_flags import CcFlags, Defaults
+from .check import load_tree, parse_variant
+from .elements import API_LEVELS, Elements, load_api_levels
+from .git_tree import GitTree
+from .other_deps import OtherResolver
+from .product import load_product
+
+
+def check_out(files: GitTree, directory: str):
+    """Get the files that describe the modules."""
+    everything = ("build/release", "build/soong")
+
+    def get(project):
+        files.check_out(project, ["/*"] if project in everything else ["Android.bp"], os.path.join(directory, project))
+
+    with ThreadPoolExecutor(8) as executor:
+        list(executor.map(get, files.manifest))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("aosp")
+    parser.add_argument("modules", nargs="*")
+    parser.add_argument("--checkout", action="store_true", help="get the files of AOSP first")
+    parser.add_argument("--product-dir", default="products/aosp_cf_x86_64_only_phone")
+    parser.add_argument("--manifest", default="manifests/android-17.0.0_r2.json")
+    parser.add_argument("--url", default="https://android.googlesource.com/", help="of the git projects")
+    parser.add_argument("--cache", default=os.path.expanduser("~/.cache/bp2bst"), help="for the names of files")
+    parser.add_argument("--output-dir", default=".", help="the BuildStream project")
+    args = parser.parse_args()
+
+    files = GitTree(args.manifest, args.cache, args.url)
+    if args.checkout:
+        check_out(files, args.aosp)
+    if not args.modules:
+        return 0
+
+    product = load_product(args.product_dir, args.aosp)
+    args.images, args.product = None, os.path.basename(os.path.normpath(args.product_dir))
+    product.settings.find = files.find
+    tree = load_tree(args, product)
+    resolver = OtherResolver(tree, product.config, product.settings, product.targets)
+    defaults = Defaults(os.path.join(args.aosp, "build", "soong"), product.config.release_flags,
+                        product.settings.page_size, product.settings.page_size_macro)
+    elements = Elements(CcActions(CcFlags(resolver, defaults)), files, defaults.clang_dir)
+
+    targets = {(t.os, t.variation): t for t in product.targets}
+    arches = sorted({t.variation for t in product.targets}, key=len, reverse=True)
+    for argument in args.modules:
+        name, _, variant = argument.partition("@")
+        module, variant = tree.find(name), parse_variant(variant, targets, arches)
+        if module is None or variant is None:
+            parser.error(f"there is no {argument}")
+        elements.add(module, variant)
+
+    output = os.path.join(args.output_dir, "elements")
+    shutil.rmtree(os.path.join(output, "android"), ignore_errors=True)
+    elements.write(output)
+    levels = load_api_levels(os.path.join(args.aosp, "build", "soong", "android"))
+    with open(os.path.join(args.output_dir, "sources/android-tools/files", API_LEVELS), "w", encoding="utf-8") as f:
+        json.dump(levels, f, sort_keys=True, separators=(",", ":"))
+    print(f"{len(elements.recipes)} elements")
+    reasons = collections.defaultdict(list)
+    for directory, reason in elements.unsupported.items():
+        reasons[reason].append(directory)
+    for reason, directories in sorted(reasons.items()):
+        print(f"Not supported: {reason}: {len(directories)}, such as {directories[0]}")
+    for name, paths in sorted(elements.missing.items()):
+        print(f"Missing for {name}: {', '.join(sorted(paths)[:4])}")
+    return 1 if elements.unsupported or elements.missing else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,5 @@
+environment:
+  # As in Soong's own rules, plus the tools that they call by name
+  PATH: "%{aosp-root}/prebuilts/build-tools/path/linux-x86:%{aosp-root}/prebuilts/build-tools/linux-x86/bin"
+  LC_ALL: C
+  TZ: UTC
