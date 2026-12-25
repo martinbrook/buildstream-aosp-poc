@@ -66,6 +66,7 @@ class TestTree(unittest.TestCase):
         self.assertEqual(path(tree.find("only_a")), None)
         self.assertEqual(path(tree.find("//a/lib:only_a")), "a/lib")
         self.assertEqual(path(tree.find("//a:only_a")), "a/lib")
+        self.assertEqual(path(tree.find("//a/other:only_a")), "a/lib")
         self.assertEqual(path(tree.find("//b:only_a")), None)
         self.assertEqual(tree.problems, [])
 

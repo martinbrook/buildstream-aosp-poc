@@ -358,9 +358,8 @@ class Tree:
         """
         if name.startswith("//"):
             path, _, name = name[2:].partition(":")
-            module = self._find(name, [self._namespace_of(path)])
-            # In a namespace, the directory need not be that of the module
-            return module if module and path in (module.path, module.namespace) else None
+            # Any directory of the namespace will do: see ModuleFromName() in android/namespace.go
+            return self._find(name, [self._namespace_of(path)])
         return self._find(name, self.visible_namespaces(namespace))
 
     def _find(self, name: str, namespaces: List[str]) -> Optional[TreeModule]:

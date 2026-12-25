@@ -215,7 +215,11 @@ def check_deps(args):
                 bad = bad or dep.kind != "required"
             elif dep.kind == "profile":
                 exact.add((dep_name, f"android_{parsed.target.variation}"))
-            elif found is None or INFORMATION.match(found.type) or module.type == "ndk_library" or dep.kind == "required":
+            elif found is None and dep.kind != "required":
+                bad = True
+                record(f"not found: {dep.kind}", f"{label}: {dep.name}")
+                exact |= {(dep_name, v) for v in theirs[dep_name]}
+            elif found is None or INFORMATION.match(found.type) or module.type == "ndk_library":
                 exact |= {(dep_name, v) for v in theirs[dep_name]}
             elif resolved.name in theirs[dep_name]:
                 exact.add((dep_name, resolved.name))
@@ -362,6 +366,45 @@ def check_reachable(args):
     print("First reached through:", dict(tags.most_common(25)))
 
 
+def compare_walk(args, graph):
+    """Show where the ways of Soong and of us part, instead of all that follows from it."""
+    with open(args.needed, encoding="utf-8") as f:
+        needed = {(plain(n), v) for n, v in (line.rstrip("\n").split("\t") for line in f)}
+    types = {(plain(n), v): base_type(t) for n, t, _, v in
+             read_tsv(os.path.join(args.reference, "variants.tsv.gz")) if (plain(n), v) in needed}
+    ours = {node: (plain(node[0].rpartition(":")[2]), node[1]) for node in graph.deps}
+    walked = set(ours.values())
+    build = {ours[n] for n, m in graph.modules.items() if not INFORMATION.match(m.type)}
+    their_build = {n for n in needed if not INFORMATION.match(types.get(n, ""))}
+    print(f"To build: {len(build & needed)} in both, {len(build - needed)} only ours, "
+          f"{len(their_build - walked)} only Soong's")
+
+    groups = collections.defaultdict(dict)
+    for node, deps in graph.deps.items():
+        for dep in deps:
+            if ours[node] in needed and ours[dep] not in needed:
+                key = graph.modules[node].type, graph.kinds[dep, node], graph.modules[dep].type
+                groups[key].setdefault(ours[dep], ours[node])
+    _show_groups("Only ours, first needed by", groups, args)
+
+    groups = collections.defaultdict(dict)
+    for name, variant, dep, dep_variant, tag in read_tsv(os.path.join(args.reference, "deps.tsv.gz")):
+        node, dep = (plain(name), variant), (plain(dep), dep_variant)
+        if node in walked and dep in needed and dep not in walked and node in needed \
+                and not INFORMATION.match(types.get(dep, "")):
+            groups[types.get(node, "?"), tag.rpartition("/")[2], types.get(dep, "?")].setdefault(dep, node)
+    _show_groups("Only Soong's, first needed by", groups, args)
+
+
+def _show_groups(title, groups, args):
+    print(f"{title}:")
+    for key, found in sorted(groups.items(), key=lambda g: -len(g[1]))[:args.top]:
+        print(f"{len(found):6} {' > '.join(key)}")
+        step = max(1, len(found) // args.examples)
+        for dep, node in list(found.items())[::step][:args.examples]:
+            print(f"           {' '.join(node)} > {' '.join(dep)}")
+
+
 def check_walk(args):
     product = load_product(args)
     tree = load_tree(args, product)
@@ -376,6 +419,8 @@ def check_walk(args):
     print(f"{len(graph.missing)} missing:")
     for name, reason in list(graph.missing.items())[:args.top]:
         print(f"    {name}: {reason[:200]}")
+    if args.needed:
+        compare_walk(args, graph)
     if args.save:
         with open(args.save, "w", encoding="utf-8") as f:
             f.writelines(f"{name.rpartition(':')[2]}\t{variant}\n" for name, variant in sorted(graph.deps))
@@ -405,6 +450,8 @@ def main():
     walked.add_argument("modules", nargs="*")
     walked.add_argument("--images", help="the images of the product, see products/")
     walked.add_argument("--product", default="aosp_cf_x86_64_only_phone", help="for the names of overlays")
+    walked.add_argument("--needed", help="a file from reachable --save, to compare with")
+    walked.add_argument("--examples", type=int, default=3)
     walked.add_argument("--save", help="write the names and variants to a file")
     walked.add_argument("--top", type=int, default=100)
     walked.set_defaults(func=check_walk)

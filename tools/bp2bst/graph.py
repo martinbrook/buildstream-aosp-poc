@@ -16,6 +16,8 @@ Node = Tuple[str, str]
 class Graph:
     # In the order in which they are found
     deps: Dict[Node, List[Node]] = field(default_factory=dict)
+    # What the first is needed for by the second
+    kinds: Dict[Tuple[Node, Node], str] = field(default_factory=dict)
     modules: Dict[Node, TreeModule] = field(default_factory=dict)
     # What there is no module for, or what cannot be evaluated, and who needs it
     missing: Dict[str, str] = field(default_factory=dict)
@@ -66,6 +68,7 @@ def walk(resolver: OtherResolver, start: Iterable[Tuple[TreeModule, CcVariant]])
                 found, resolved = resolver.resolve(module, variant, dep)
                 if found is not None:
                     needed.append(node_of(found, resolved))
+                    graph.kinds.setdefault((needed[-1], node), dep.kind)
                 else:
                     graph.missing.setdefault(dep.name, f"{dep.kind} of {node[0]}")
         except EvalError as error:
