@@ -27,6 +27,13 @@ from .rust_actions import Actions
 from .rust_deps import RUST_TYPES
 
 
+# Stubs without any symbol, for which the linker refuses the version script. Nothing uses them, and Soong only plans them
+EMPTY_STUBS = {
+    ("libartpalette-system", "shared"): {"1", "2", "3", "4", "5", "6"},
+    ("libbinder_rpc_unstable", "shared"): {"current"},
+}
+
+
 def check_out(files: GitTree, directory: str):
     """Get the files that describe the modules."""
     everything = ("build/release", "build/soong")
@@ -83,6 +90,8 @@ def main():
         for node in graph.deps:
             module, variant = graph.modules[node], graph.variants[node]
             if module.type in CC_TYPES | RUST_TYPES | BPF_TYPES | {"ndk_library"}:
+                if (module.name, variant.link) in EMPTY_STUBS and variant.version in EMPTY_STUBS[module.name, variant.link]:
+                    continue
                 elements.add(module, variant)
                 top.append(elements.actions.flags.out_dir(module, variant))
 
