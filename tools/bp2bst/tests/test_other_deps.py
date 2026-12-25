@@ -58,6 +58,16 @@ class OtherDepsTest(unittest.TestCase):
                           CcVariant(common(DEVICE), apex="x"))
         self.assertEqual(deps["content"], {"b": "android_x86_64_apex10000", "p": "android_vendor_x86_64"})
 
+    def test_required(self):
+        deps = self._deps(
+            """cc_library { name: "x", vendor: true, required: ["system", "both"] }
+            cc_library { name: "system" } cc_library { name: "both", vendor_available: true }""",
+            CcVariant(DEVICE, "vendor", "shared"))
+        self.assertEqual(deps["required"], {
+            "system": "android_x86_64_shared", "both": "android_vendor_x86_64_shared"})
+        deps = self._deps('phony { name: "x", required: ["r"] } rust_ffi_shared { name: "r" }', CcVariant(DEVICE))
+        self.assertEqual(deps["required"], {"r": "android_x86_64_shared"})
+
     def test_filesystem(self):
         deps = self._deps(
             """android_filesystem { name: "x", deps: ["b", "l"], multilib: { common: { deps: ["j"] } } }

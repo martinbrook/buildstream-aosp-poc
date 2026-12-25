@@ -306,6 +306,8 @@ class CcResolver:
             images = linkable_images(theirs.map)
             if len(images) == 1 and result.image != "vendor":
                 result = replace(result, image=images[0])
+            elif dep.kind == "required" and images and result.image not in images:
+                result = replace(result, image=images[0])
 
         is_crt = found.type == "cc_object" and theirs.bool("crt")
         always_sdk = found.type.startswith("ndk_") or theirs.bool("sdk_variant_only")

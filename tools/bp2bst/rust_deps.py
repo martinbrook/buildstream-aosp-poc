@@ -186,6 +186,8 @@ class Resolver(CcResolver):
         rust = dep.rust
         if not rust:
             kinds = self.library_kinds(found, properties, result)
+            if kinds == ["shared"]:
+                return found, replace(result, link="shared")
             rust = "source" if found.type in SOURCE_TYPES else next((k for k in kinds if k != "shared"), "")
         result = replace(result, rust=rust, std="")
         if rust == "rlib" and found.type not in SYSROOT_TYPES and not properties.bool("sysroot"):
