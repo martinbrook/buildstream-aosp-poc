@@ -50,7 +50,8 @@ def load_product(directory: str, aosp: str) -> Product:
     """A product of ours, for a checkout of AOSP."""
     with open(os.path.join(directory, "settings.yaml"), encoding="utf-8") as f:
         settings = yaml.safe_load(f)
-    flags = release_config.load(os.path.join(aosp, "build", "release"), settings.pop("release_config"))
+    flags = release_config.load(os.path.join(aosp, "build", "release"), settings.pop("release_config"),
+                                settings.pop("build_variant", ""))
     unknown = settings.keys() - set(VARIABLES)
     if unknown:
         raise ValueError(f"settings that nothing uses: {', '.join(sorted(unknown))}")

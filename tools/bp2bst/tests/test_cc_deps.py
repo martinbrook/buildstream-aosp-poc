@@ -59,7 +59,7 @@ class CcDepsTest(unittest.TestCase):
 
     def test_static_binary(self):
         deps = self._deps("""cc_binary { name: "x", static_executable: true }""", CcVariant(DEVICE))
-        self.assertNotIn("shared", deps)
+        self.assertEqual(deps["shared"], ["libc", "libm", "libdl"])  # not linked, but used for their macros
         self.assertEqual(deps["crt"], ["crtbegin_static", "crtend_android"])
         self.assertIn("libc", deps["static"])
 

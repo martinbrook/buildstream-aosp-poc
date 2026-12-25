@@ -42,6 +42,13 @@ class TestReleaseConfig(unittest.TestCase):
     def test_alias(self):
         self.assertEqual(release_config.load(self.dir, "current")["STRING"], "b")
 
+    def test_build_variant(self):
+        self._write("release_configs/userdebug.textproto", 'name: "userdebug"\n')
+        self._flag("flag_values/userdebug", "STRING", 'string_value: "u"')
+        self.assertEqual(release_config.load(self.dir, "b", "userdebug")["STRING"], "b")
+        self._flag("flag_values/b", "RELEASE_BUILD_USE_VARIANT_FLAGS", "bool_value: true")
+        self.assertEqual(release_config.load(self.dir, "b", "userdebug")["STRING"], "u")
+
     def test_unknown(self):
         with self.assertRaises(release_config.ReleaseConfigError):
             release_config.load(self.dir, "c")

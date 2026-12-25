@@ -993,7 +993,9 @@ class CcFlags:
         blocklist = [f"-fsanitize-ignorelist={p}" for p in self._paths(module, [sanitize.string("blocklist")])] \
             if sanitize.string("blocklist") else []
         if not names:
-            if any(self.resolver.ubsan_runtimes(module, variant, self.resolver.static_deps(module, variant))):
+            # Soong counts those that only a variant with control flow integrity has as well
+            if sanitize.bool("cfi") or self.resolver.ubsan_runtimes(
+                    module, variant, self.resolver.static_deps(module, variant))[1]:
                 own.c += blocklist
             return
         diag_names = (["undefined"] if diag.bool("undefined") else []) + diag.strings("misc_undefined")

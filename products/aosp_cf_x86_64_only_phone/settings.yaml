@@ -1,5 +1,6 @@
 # The settings of a product: see tools/bp2bst/product.py
 release_config: cp4a
+build_variant: userdebug
 AAPTCharacteristics: default
 AfdoProfiles:
 - keystore2://toolchain/pgo-profiles/sampling:keystore2

@@ -129,7 +129,7 @@ class Generators:
         package = properties.string("package")
         sources = self.flags.expand(module, variant, properties.strings("srcs"), [])
         values = []
-        for name in str(self._release_flag("RELEASE_ACONFIG_VALUE_SETS") or "").split():
+        for name in self.resolver.settings.aconfig_value_sets:
             value_set = self.resolver.find(name, module)
             values += self._aconfig_values(value_set).get(package, []) if value_set else []
         groups = [self._aconfig_cache(found) for name in properties.strings("group_declarations")
@@ -368,7 +368,7 @@ class Generators:
         if lang in ("cpp", "ndk") and version and not unstable:
             name = own.string("base_name")
             macro = "AIDL_VERSION_" + re.sub(r"[.-]", "_", name).upper()
-            recipe.texts[f"{gen_dir}/include/{prefix}{name}.h"] = f"#pragma once\n#define {macro} {version}\n"
+            recipe.texts[f"{gen_dir}/include/{prefix}{name}.h"] = f"#pragma once\n#define {macro} {version}\n\n"
         return recipe
 
     # ---- HIDL: system/tools/hidl/build ----------------------------------------

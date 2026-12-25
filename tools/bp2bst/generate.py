@@ -178,7 +178,8 @@ def _aidl_interface(parent: Parent):
         imports = parent.list("imports") if version == next_version else versions[version]
         min_sdk_version = backend(kind, "min_sdk_version", default=parent.raw("min_sdk_version"))
         frozen = parent.flag("frozen")
-        gen_trace = kind != "cpp" and parent.flag("gen_trace")
+        gen_trace = kind in ("ndk", "rust") or kind == "java" and bool(
+            extract_bool(backend(kind, "platform_apis")) or parent.flag("gen_trace"))
         own_trace = extract_bool(backend(kind, "gen_trace"))
         gen_trace = lang != "cpp-analyzer" and (gen_trace if own_trace is None else own_trace)
         parent.create(

@@ -20,7 +20,7 @@ class ProductsTest(unittest.TestCase):
             with self.subTest(directory):
                 with open(os.path.join(directory, "settings.yaml"), encoding="utf-8") as f:
                     settings = yaml.safe_load(f)
-                self.assertEqual(settings.keys() - {"release_config", *VARIABLES}, set())
+                self.assertEqual(settings.keys() - {"release_config", "build_variant", *VARIABLES}, set())
                 names = [m.name for m in parse_file(os.path.join(directory, "images.bp")).modules]
                 self.assertEqual(len(names), len(set(names)))
 

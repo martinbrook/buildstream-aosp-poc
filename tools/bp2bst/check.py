@@ -32,7 +32,7 @@ import sys
 
 from . import check_commands
 from . import product as products
-from .cc_deps import CC_TYPES, SYSTEM_LIBRARIES, CcVariant
+from .cc_deps import CC_TYPES, CcVariant
 from .evaluator import EvalError
 from .graph import walk
 from .java_deps import JAVA_TYPES, OVERRIDE_TYPES, common
@@ -205,10 +205,6 @@ def check_deps(args):
             record("error", f"{label}: {error}")
             continue
         theirs = collections.defaultdict(set)
-        if module.type in code and resolver.properties(module, parsed.target).bool("static_executable"):
-            # Soong also names the shared libraries, without using them
-            edges[name, variant] = [e for e in edges[name, variant]
-                                    if e[0] not in SYSTEM_LIBRARIES or "_shared" not in e[1]]
         for dep, dep_variant, tag in edges[name, variant]:
             theirs[dep].add(dep_variant)
         exact, named, bad = set(), set(), False

@@ -302,6 +302,11 @@ class CcResolver:
             return None, variant
         own = self.properties(module, variant.target)
         theirs = self.properties(found, variant.target)
+        if not found.is_prebuilt and not theirs.bool("enabled", True):
+            # A prebuilt takes its place where the one from source is off
+            prebuilt = self.find(f"prebuilt_{dep.name}", module)
+            if prebuilt is not None:
+                found, theirs = prebuilt, self.properties(prebuilt, variant.target)
         result = CcVariant(variant.target, variant.image, dep.link, variant.sdk)
         if dep.kind == "llndk headers":
             result = replace(result, image="vendor")
@@ -635,6 +640,7 @@ class CcResolver:
                 lists.crt += ["crtbegin_static" if is_static_binary else "crtbegin_dynamic", "crtend_android"]
             if is_static_binary:
                 lists.static += properties.group("static").strings("static_libs") + system
+                lists.late_shared += system  # for their headers and macros only
                 if bionic:
                     if not use_sdk and properties.string("stl") in ("", "system", "libc++_static", "c++_static"):
                         lists.static += ["libm", "libc"]

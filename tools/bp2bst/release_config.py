@@ -20,8 +20,8 @@ class ReleaseConfigError(Exception):
     pass
 
 
-def load(release_dir: str, name: str) -> Dict[str, Value]:
-    """The flags of a configuration, given a checkout of build/release.
+def load(release_dir: str, name: str, variant: str = "") -> Dict[str, Value]:
+    """The flags of a configuration, given a checkout of build/release, for a build variant such as "userdebug".
 
     Flags without a value are left out: they are undefined in select().
     """
@@ -30,6 +30,8 @@ def load(release_dir: str, name: str) -> Dict[str, Value]:
     flags: Dict[str, Value] = {}
     _load_values(os.path.join(release_dir, "flag_declarations"), flags)
     _apply(release_dir, name, flags, [])
+    if variant and flags.get("RELEASE_BUILD_USE_VARIANT_FLAGS"):
+        _apply(release_dir, variant, flags, [])
     return flags
 
 
