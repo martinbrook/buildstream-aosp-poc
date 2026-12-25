@@ -77,6 +77,7 @@ EXTRA_NAMES = sorted(EXTRA_INCLUDES)
 # Files with other names than headers that are included, below a directory with headers
 OTHER_INCLUDES = {
     "external/XMP-Toolkit-SDK": ["external/XMP-Toolkit-SDK/**/*.incl_cpp"],
+    "external/XMP-Toolkit-SDK/public/include": ["external/XMP-Toolkit-SDK/public/include/**/*.incl_cpp"],
     "external/angle/third_party/spirv-headers/src/include": ["external/angle/third_party/spirv-headers/src/include/**/*.hpp11"],
     "external/eigen/blas": ["external/eigen/Eigen/**/*"],
     "external/eigen/lapack": ["external/eigen/Eigen/**/*"],
