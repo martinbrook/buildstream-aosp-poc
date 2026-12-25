@@ -65,6 +65,28 @@ def _target_selectors(target: "Target") -> List[tuple]:
         [("target", "native_bridge")] if target.native_bridge else [])
 
 
+# Lists in which the values for an architecture or a system go before those for all: they are tagged
+# "variant_prepend" in Soong
+PREPENDED = {
+    "device_first_generated_headers", "export_header_lib_headers", "export_include_dirs", "export_system_include_dirs",
+    "generated_headers", "header_libs", "include_dirs", "local_include_dirs", "static_libs", "whole_static_libs",
+}
+
+
+def _merge_specific(base: ast.MapExpr, specific: ast.MapExpr) -> ast.MapExpr:
+    merged = merge(base, specific)
+    properties = []
+    for item in merged.properties:
+        first, last = base.get(item.name), specific.get(item.name)
+        value = item.value
+        if isinstance(first, ast.MapExpr) and isinstance(last, ast.MapExpr):
+            value = _merge_specific(first, last)
+        elif item.name in PREPENDED and isinstance(first, ast.ListExpr) and isinstance(last, ast.ListExpr):
+            value = merge(last, first)
+        properties.append(ast.Property(item.name, value))
+    return ast.MapExpr(properties)
+
+
 class Properties:
     """Access to the properties of a module for one architecture."""
 
@@ -78,7 +100,7 @@ class Properties:
             if isinstance(specific, ast.MapExpr):
                 specific = specific.get(name)
                 if isinstance(specific, ast.MapExpr):
-                    flat = merge(flat, specific)
+                    flat = _merge_specific(flat, specific)
         self.map = flat
 
     @classmethod

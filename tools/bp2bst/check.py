@@ -5,6 +5,7 @@ Usage:
     python3 -m tools.bp2bst.check variants AOSP REFERENCE
     python3 -m tools.bp2bst.check deps AOSP REFERENCE
     python3 -m tools.bp2bst.check walk AOSP REFERENCE --images PRODUCT.bp [MODULE...]
+    python3 -m tools.bp2bst.check commands AOSP REFERENCE COMMANDS [MODULE...]
     python3 -m tools.bp2bst.check reachable REFERENCE [MODULE...]
 
 REFERENCE is a directory with data from a Soong build:
@@ -15,7 +16,8 @@ REFERENCE is a directory with data from a Soong build:
 "variants" compares operating systems, partitions and architectures, "deps" what each
 variant of a module needs of other modules, and how that is linked. "walk" follows
 these from a module, by default the device, without using Soong's list. "reachable"
-counts what a module, by default the device, needs directly or indirectly.
+counts what a module, by default the device, needs directly or indirectly. "commands"
+compares options for the compiler and linker with those that ninja.py wrote to COMMANDS.
 """
 
 import argparse
@@ -28,6 +30,7 @@ import os
 import re
 import sys
 
+from . import check_commands
 from . import product as products
 from .cc_deps import CC_TYPES, SYSTEM_LIBRARIES, CcVariant
 from .evaluator import EvalError
@@ -429,6 +432,15 @@ def check_walk(args):
             f.writelines(f"{name.rpartition(':')[2]}\t{variant}\n" for name, variant in sorted(graph.deps))
 
 
+def check_options(args):
+    product = load_product(args)
+    tree = load_tree(args, product)
+    resolver = OtherResolver(tree, product.config, product.settings, product.targets)
+    targets = {(t.os, t.variation): t for t in product.targets}
+    arches = sorted({t.variation for t in product.targets}, key=len, reverse=True)
+    check_commands.check(args, product, tree, resolver, targets, arches, parse_variant)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -461,6 +473,17 @@ def main():
     walked.add_argument("--save", help="write the names and variants to a file")
     walked.add_argument("--top", type=int, default=100)
     walked.set_defaults(func=check_walk)
+    options = commands.add_parser("commands")
+    options.add_argument("aosp")
+    options.add_argument("reference")
+    options.add_argument("commands")
+    options.add_argument("modules", nargs="*")
+    options.add_argument("--images", help="only the images of the product, with the settings of the reference")
+    options.add_argument("--product-dir", help="use our product, such as products/aosp_cf_x86_64_only_phone")
+    options.add_argument("--product", default="aosp_cf_x86_64_only_phone", help="for the names of overlays")
+    options.add_argument("--examples", type=int, default=3)
+    options.add_argument("--top", type=int, default=40)
+    options.set_defaults(func=check_options)
     reachable = commands.add_parser("reachable")
     reachable.add_argument("reference")
     reachable.add_argument("modules", nargs="*")

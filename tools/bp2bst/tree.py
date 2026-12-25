@@ -17,7 +17,7 @@ from typing import Dict, List, Optional, Tuple, Union
 from . import ast
 from .evaluator import (BuildConfig, EvalError, Evaluator, extract_string, extract_string_list,
                         merge)
-from .generate import GENERATORS, Settings, generate
+from .generate import GENERATORS, Settings, generate, to_ast
 from .parser import parse_file
 
 CONDITIONS_DEFAULT = "conditions_default"
@@ -127,6 +127,25 @@ RUST_STATIC_STD = ast.MapExpr([ast.Property("target", ast.MapExpr([
     ast.Property("android", _whole_static("libstd")),
     ast.Property("linux_glibc", _whole_static("libstd.linux-x86")),
 ]))])
+
+
+# The version of the compiler, unless the release configuration has another
+CLANG = "clang-r596125"
+
+# What the load hooks in art/build/art.go add to all code of ART, and to its art_global_defaults
+ART_TARGET = to_ast({"target": {"android": {"cflags": ["-DART_TARGET", "-DART_TARGET_ANDROID"]}}})
+_ART_FRAMES = ["-Wframe-larger-than=1744", "-DART_FRAME_SIZE_LIMIT=1744"]
+_ART_DELTAS = ["-DART_BASE_ADDRESS_MIN_DELTA=(-0x1000000)", "-DART_BASE_ADDRESS_MAX_DELTA=0x1000000"]
+ART_GLOBAL = to_ast({
+    "cflags": [
+        "-O3", "-DART_DEFAULT_GC_TYPE_IS_CMC", "-DART_USE_GENERATIONAL_GC=1", "-DART_USE_TLAB=1",
+        *(f"-DART_STACK_OVERFLOW_GAP_{arch}=8192" for arch in ("arm", "arm64", "riscv64", "x86", "x86_64")),
+        "-DART_PAGE_SIZE_AGNOSTIC=1", "-DUSE_D8_DESUGAR=1"],
+    "target": {
+        "android": {"cflags": [*_ART_FRAMES, "-DART_BASE_ADDRESS=0x70000000", *_ART_DELTAS]},
+        "host": {"cflags": [*_ART_FRAMES, "-DART_BASE_ADDRESS=0x60000000", *_ART_DELTAS]},
+    },
+})
 
 
 def is_prebuilt_type(name: str) -> bool:
@@ -408,6 +427,12 @@ class Tree:
                 properties = merge(properties, extra)
         if module.type == "cc_defaults_rust_static_std":
             properties = merge(properties, RUST_STATIC_STD)
+        if module.type.startswith("art_cc_") and module.type != "art_cc_defaults" or module.type == "art_global_defaults":
+            properties = merge(properties, ART_TARGET)
+        if module.type == "art_global_defaults":
+            properties = merge(properties, ART_GLOBAL)
+            clang = f"prebuilts/clang/host/linux-x86/{config.release_flags.get('RELEASE_BUILD_CLANG_VERSION') or CLANG}"
+            properties = merge(properties, to_ast({"target": {"host": {"cflags": [f'-DART_CLANG_PATH="{clang}"']}}}))
         if module.type in INSTALLABLE_TYPES and properties.get("installable") is None:
             properties = merge(properties, ast.MapExpr([ast.Property("installable", ast.BoolExpr(True))]))
         return properties

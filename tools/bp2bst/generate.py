@@ -41,6 +41,10 @@ class Settings:
     # Earlier versions of the policy that a vendor image may have, and that of ours
     sepolicy_compat_versions: List[str] = field(default_factory=list)
     board_sepolicy_version: str = ""
+    vendor_api_level: str = ""
+    page_size: str = "4096"
+    page_size_macro: bool = True
+    kernel_headers: List[str] = field(default_factory=list)
     # Control flow integrity: whether it is allowed, and where it is on by default
     enable_cfi: bool = True
     cfi_include_paths: List[str] = field(default_factory=list)

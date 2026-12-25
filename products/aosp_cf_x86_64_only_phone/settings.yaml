@@ -119,6 +119,8 @@ CrossHostSecondaryArch: x86_64
 Debuggable: true
 DeviceArch: x86_64
 DeviceArchVariant: silvermont
+DeviceMaxPageSizeSupported: '16384'
+DeviceNoBionicPageSizeMacro: true
 EnableCFI: true
 Eng: false
 HostArch: x86_64
@@ -156,6 +158,7 @@ ReleaseAconfigValueSets:
 - aconfig_value_set-platform_build_release-cp4a
 SelinuxIgnoreNeverallows: false
 Unbundled_build: false
+VendorApiLevel: '202604'
 VendorVars:
   ANDROID:
     ADDITIONAL_M4DEFS: ''

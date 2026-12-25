@@ -26,12 +26,13 @@ from .variants import Target
 VARIABLES = [
     "AAPTCharacteristics", "AfdoProfiles", "Always_use_prebuilt_sdks", "ApexBootJars", "BoardSepolicyVers", "BootJars",
     "BuildFromSourceStub", "CFIExcludePaths", "CFIIncludePaths", "CrossHost", "CrossHostArch", "CrossHostSecondaryArch",
-    "Debuggable", "DeviceArch", "DeviceArchVariant", "DeviceCpuVariant", "DeviceSecondaryArch",
+    "Debuggable", "DeviceArch", "DeviceArchVariant", "DeviceCpuVariant", "DeviceKernelHeaders",
+    "DeviceMaxPageSizeSupported", "DeviceNoBionicPageSizeMacro", "DeviceSecondaryArch",
     "DeviceSecondaryArchVariant", "DeviceSecondaryCpuVariant", "EnableCFI", "Eng", "HostArch", "HostSecondaryArch",
     "NativeBridgeArch", "NativeBridgeArchVariant", "NativeBridgeCpuVariant", "NativeBridgeSecondaryArch",
     "NativeBridgeSecondaryArchVariant", "NativeBridgeSecondaryCpuVariant", "PlatformSepolicyCompatVersions",
     "Platform_sdk_extension_version", "Platform_sdk_version_full", "ReleaseAconfigValueSets", "SanitizeDevice",
-    "SelinuxIgnoreNeverallows", "Unbundled_build", "VendorVars", "VendorVarTypes",
+    "SelinuxIgnoreNeverallows", "Unbundled_build", "VendorApiLevel", "VendorVars", "VendorVarTypes",
 ]
 
 ARCHES_64_BIT = {"arm64", "riscv64", "x86_64"}
@@ -112,6 +113,10 @@ def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, An
         nonpublic_framework_api=bool(soong_config.get("ANDROID", {}).get("include_nonpublic_framework_api")),
         sepolicy_compat_versions=variables.get("PlatformSepolicyCompatVersions") or [],
         board_sepolicy_version=variables.get("BoardSepolicyVers") or "",
+        vendor_api_level=str(variables.get("VendorApiLevel") or ""),
+        page_size=str(variables.get("DeviceMaxPageSizeSupported") or "4096"),
+        page_size_macro=not variables.get("DeviceNoBionicPageSizeMacro"),
+        kernel_headers=variables.get("DeviceKernelHeaders") or [],
         platform_sdk_version_full=str(variables.get("Platform_sdk_version_full") or ""),
         platform_sdk_extension_version=int(variables.get("Platform_sdk_extension_version") or 0),
     )
