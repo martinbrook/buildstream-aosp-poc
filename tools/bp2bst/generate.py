@@ -49,6 +49,10 @@ class Settings:
     enable_cfi: bool = True
     cfi_include_paths: List[str] = field(default_factory=list)
     cfi_exclude_paths: List[str] = field(default_factory=list)
+    # Memory tagging of the heap, for programs on arm64: where it is on by default
+    memtag_heap_sync_paths: List[str] = field(default_factory=list)
+    memtag_heap_async_paths: List[str] = field(default_factory=list)
+    memtag_heap_exclude_paths: List[str] = field(default_factory=list)
     sanitize_device: List[str] = field(default_factory=list)
     # The modules with a profile for optimization, and the label of its fdo_profile
     afdo_profiles: Dict[str, str] = field(default_factory=dict)

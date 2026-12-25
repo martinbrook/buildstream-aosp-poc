@@ -863,6 +863,8 @@ class CcFlags:
             own.c.append("-fopenmp")
         if properties.bool("optimize_for_size"):
             own.c.append("-Oz")
+            if target.arch == "arm64":
+                own.ld += ["-Wl,-mllvm,-enable-ml-inliner=release", "-Wl,-mllvm,-ml-inliner-model-selector=arm64-mixed"]
         if path.startswith(("vendor/", "hardware/")):
             own.c.append("-DDO_NOT_CHECK_MANUAL_BINDER_INTERFACES")
 
@@ -1001,6 +1003,9 @@ class CcFlags:
             names += ["unsigned-integer-overflow", "signed-integer-overflow"]
         blocklist = [f"-fsanitize-ignorelist={p}" for p in self._paths(module, [sanitize.string("blocklist")])] \
             if sanitize.string("blocklist") else []
+        memtag = self.resolver.memtag_heap(module, properties, variant) if module.type in BINARY_TYPES else ""
+        if memtag:
+            names.append("memtag-heap")
         if not names:
             # Soong counts those that only a variant with control flow integrity has as well
             if sanitize.bool("cfi") or self.resolver.ubsan_runtimes(
@@ -1023,6 +1028,8 @@ class CcFlags:
             if "-fvisibility=hidden" not in own.c:
                 own.c.append("-fvisibility=default")
             own.ld += ["-flto", *cross, "-fsanitize=cfi", "-Wl,-plugin-opt,O1"]
+        if memtag:
+            own.ld.append(f"-fsanitize-memtag-mode={memtag}")
         if overflow:
             own.c.append("-fsanitize-ignorelist=build/soong/cc/config/integer_overflow_blocklist.txt")
         argument = "-fsanitize=" + ",".join(names)

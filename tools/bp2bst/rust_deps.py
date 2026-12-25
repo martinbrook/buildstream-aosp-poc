@@ -94,6 +94,9 @@ class Resolver(CcResolver):
 
         if device and kind in BINARY_TYPES:
             add_bionic()
+            memtag = self.memtag_heap(module, properties, variant)
+            if memtag:
+                whole_static.append(f"note_memtag_heap_{memtag}")
             crt = ["crtbegin_static" if static else "crtbegin_dynamic", "crtend_android"]
         elif device and linked_by_us and kind not in SYSROOT_TYPES:
             add_bionic()

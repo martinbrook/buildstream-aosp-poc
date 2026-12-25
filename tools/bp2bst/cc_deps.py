@@ -451,6 +451,18 @@ class CcResolver:
     def _is_abi_library(self, module: TreeModule, variant: CcVariant) -> bool:
         return module.type in BOTH_TYPES | SHARED_TYPES and module.type != "ndk_library" and variant.link == "shared"
 
+    def memtag_heap(self, module: TreeModule, properties: Properties, variant: CcVariant) -> str:
+        """How a program uses memory tagging: "sync", "async" or not at all. See begin() in cc/sanitize.go."""
+        sanitize, settings = properties.group("sanitize"), self.settings
+        if variant.target.arch != "arm64" or not variant.target.is_device or sanitize.bool("never"):
+            return ""
+        allowed = not module.path.startswith(tuple(settings.memtag_heap_exclude_paths))
+        sync = allowed and module.path.startswith(tuple(settings.memtag_heap_sync_paths))
+        default = sync or allowed and module.path.startswith(tuple(settings.memtag_heap_async_paths))
+        if not sanitize.bool("memtag_heap", default):
+            return ""
+        return "sync" if sanitize.group("diag").bool("memtag_heap", sync) else "async"
+
     def ubsan_runtimes(self, module: TreeModule, variant: CcVariant, static: List[Dep]) -> Tuple[bool, bool]:
         """Whether the minimal and the full runtime are needed, also by static libraries."""
         properties = self.properties(module, variant.target)

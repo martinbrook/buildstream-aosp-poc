@@ -29,6 +29,7 @@ VARIABLES = [
     "Debuggable", "DeviceArch", "DeviceArchVariant", "DeviceCpuVariant", "DeviceKernelHeaders",
     "DeviceMaxPageSizeSupported", "DeviceNoBionicPageSizeMacro", "DeviceSecondaryArch",
     "DeviceSecondaryArchVariant", "DeviceSecondaryCpuVariant", "EnableCFI", "Eng", "HostArch", "HostSecondaryArch",
+    "MemtagHeapAsyncIncludePaths", "MemtagHeapExcludePaths", "MemtagHeapSyncIncludePaths",
     "NativeBridgeArch", "NativeBridgeArchVariant", "NativeBridgeCpuVariant", "NativeBridgeSecondaryArch",
     "NativeBridgeSecondaryArchVariant", "NativeBridgeSecondaryCpuVariant", "PlatformSepolicyCompatVersions",
     "Platform_sdk_extension_version", "Platform_sdk_version_full", "ReleaseAconfigValueSets", "SanitizeDevice", "Shipping_api_level",
@@ -109,6 +110,9 @@ def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, An
         enable_cfi=variables.get("EnableCFI") is not False,
         cfi_include_paths=variables.get("CFIIncludePaths") or [],
         cfi_exclude_paths=variables.get("CFIExcludePaths") or [],
+        memtag_heap_sync_paths=variables.get("MemtagHeapSyncIncludePaths") or [],
+        memtag_heap_async_paths=variables.get("MemtagHeapAsyncIncludePaths") or [],
+        memtag_heap_exclude_paths=variables.get("MemtagHeapExcludePaths") or [],
         sanitize_device=variables.get("SanitizeDevice") or [],
         afdo_profiles=dict(p.split(":", 1) for p in variables.get("AfdoProfiles") or []),
         aconfig_value_sets=(variables.get("ReleaseAconfigValueSets") or []) + [

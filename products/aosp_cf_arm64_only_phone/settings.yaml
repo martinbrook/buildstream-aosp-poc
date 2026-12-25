@@ -114,9 +114,8 @@ CFIIncludePaths:
 - system/keymaster
 - system/nfc
 - system/security
-CrossHost: windows
-CrossHostArch: x86
-CrossHostSecondaryArch: x86_64
+CrossHost: linux_musl
+CrossHostArch: arm64
 Debuggable: true
 DeviceArch: arm64
 DeviceArchVariant: armv8-a
@@ -127,6 +126,19 @@ EnableCFI: true
 Eng: false
 HostArch: x86_64
 HostSecondaryArch: x86
+MemtagHeapAsyncIncludePaths:
+- external/android-clat
+- external/iproute2
+- external/iptables
+- external/mtpd
+- external/ppp
+- hardware/st/nfc
+- hardware/st/secure_element
+- hardware/st/secure_element2
+- packages/modules/StatsD
+- system/bpf
+- system/netd/netutil_wrappers
+- system/netd/server
 PlatformSepolicyCompatVersions:
 - '31.0'
 - '32.0'
@@ -229,7 +241,7 @@ VendorVars:
     release_uprobestats_bridge_service: 'true'
     release_webapp_module: 'true'
     release_write_appcompat_override_system_properties: 'true'
-    target_board_platform: vsoc_x86_64
+    target_board_platform: vsoc_arm64
     uprobestats_files_in_module: 'false'
     uprobestats_files_in_platform: 'true'
   ANDROID_MULTIUSER:
@@ -254,7 +266,7 @@ VendorVars:
   audio_hal:
     fcm_version: SYSTEM
   berberis:
-    target_native_bridge_abi: arm64-v8a
+    target_native_bridge_abi: ''
   bionic:
     large_system_property_node: ''
   bootclasspath:

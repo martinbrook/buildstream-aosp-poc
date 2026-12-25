@@ -36,6 +36,23 @@ class CcFlagsTest(unittest.TestCase):
         resolver = OtherResolver(tree, BuildConfig(), settings, [HOST, DEVICE])
         return CcFlags(resolver, NoDefaults()).flags(tree.find(name), variant)
 
+    def test_memtag(self):
+        def options(settings, text="", path="system/x"):
+            tree = Tree()
+            tree.add_files({path: parse_string('cc_binary { name: "x", srcs: ["a.c"], stl: "none", %s }' % text)})
+            target = Target("android", "arm64")
+            resolver = OtherResolver(tree, BuildConfig(), Settings(**settings), [HOST, target])
+            return [f for f in CcFlags(resolver, NoDefaults()).flags(tree.find("x"), CcVariant(target)).link() if "memtag" in f]
+
+        on = ["-fsanitize-memtag-mode=async", "-fsanitize=memtag-heap"]
+        self.assertEqual(options({}), [])
+        self.assertEqual(options({}, "sanitize: { memtag_heap: true }"), on)
+        self.assertEqual(options({}, "sanitize: { memtag_heap: true, diag: { memtag_heap: true } }")[0],
+                         "-fsanitize-memtag-mode=sync")
+        self.assertEqual(options({"memtag_heap_async_paths": ["system/x"]}), on)
+        self.assertEqual(options({"memtag_heap_async_paths": ["system/x"]}, "sanitize: { memtag_heap: false }"), [])
+        self.assertEqual(options({"memtag_heap_async_paths": ["system"], "memtag_heap_exclude_paths": ["system/x"]}), [])
+
     def test_order(self):
         flags = self._flags("""cc_library { name: "x", srcs: ["a.c", "b.cpp"], cflags: ["-DA=\\"b\\"", "-mno-such-option", "-w"],
             conlyflags: ["-C"], cppflags: ["-CPP"], export_include_dirs: ["include"], stl: "none", lto: { never: true },
