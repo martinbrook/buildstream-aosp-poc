@@ -50,6 +50,7 @@ def from_soong_variables(variables: Dict[str, Any]) -> Product:
         arch=variables.get("DeviceArch", "x86_64"), release_flags=flags, soong_config=soong_config
     )
     config.product_variables.update(
+        device_primary_arch=config.arch,
         debuggable=bool(variables.get("Debuggable")),
         eng=bool(variables.get("Eng")),
         build_from_text_stub=bool(variables.get("Build_from_text_stub")),

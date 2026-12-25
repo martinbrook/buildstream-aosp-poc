@@ -3,6 +3,7 @@
 
 Usage:
     python3 -m tools.bp2bst.check variants AOSP REFERENCE
+    python3 -m tools.bp2bst.check deps AOSP REFERENCE
     python3 -m tools.bp2bst.check reachable REFERENCE [MODULE...]
 
 REFERENCE is a directory with data from a Soong build:
@@ -10,7 +11,8 @@ REFERENCE is a directory with data from a Soong build:
     variants.tsv.gz   name, type, directory, variant
     deps.tsv.gz       name, variant, dependency, its variant, tag
 
-"variants" compares operating systems, partitions and architectures. "reachable" counts
+"variants" compares operating systems, partitions and architectures, "deps" what each
+variant of a C or C++ module needs of other modules, and how that is linked. "reachable" counts
 what a module, by default the device, needs directly or indirectly.
 """
 
@@ -24,6 +26,8 @@ import os
 import re
 import sys
 
+from .cc_deps import (BINARY_TYPES, BOTH_TYPES, HEADER_TYPES, OBJECT_TYPES, SHARED_TYPES, STATIC_TYPES, CcResolver,
+                      CcVariant)
 from .evaluator import EvalError
 from .product import load_soong_variables
 from .tree import NAME_SUFFIXES, Tree
@@ -65,8 +69,118 @@ def base_of(variant, arches):
     return Variant(os_name, arch, image.group(1) if image else "")
 
 
+# What follows the architecture in the name of a variant
+LINKING = re.compile(r"(?:_(sdk))?(?:_(static|shared))?(?:_(\d+(?:\.\d+)?|current))?(?=_|$)")
+
+CC_TYPES = BINARY_TYPES | BOTH_TYPES | HEADER_TYPES | OBJECT_TYPES | SHARED_TYPES | STATIC_TYPES
+
+
+def linking_of(variant, arches):
+    """Whether it is for the SDK, how it is linked, and the version of the stubs."""
+    arch = next((a for a in arches if f"_{a}_" in variant + "_"), None)
+    if arch is None:
+        return False, "", ""
+    rest = variant[variant.index(f"_{arch}") + 1 + len(arch):]
+    sdk, link, version = LINKING.match(rest).groups()
+    return bool(sdk), link or "", version or ""
+
+
+def load_product(args):
+    return load_soong_variables(sorted(glob.glob(os.path.join(args.reference, "*.variables"))))
+
+
+def load_tree(args, product):
+    tree = Tree.load(args.aosp, product.soong_config)
+    product.settings.root = args.aosp
+    product.settings.product = args.product
+    print(f"{tree.generate(product.config, product.settings)} modules that others create")
+    return tree
+
+
+def check_deps(args):
+    product = load_product(args)
+    targets = {t.variation: t for t in product.targets if t.is_device}
+    host_targets = {(t.os, t.variation): t for t in product.targets if not t.is_device}
+    arches = sorted({t.variation for t in product.targets}, key=len, reverse=True)
+
+    tree = load_tree(args, product)
+    resolver = CcResolver(tree, product.config)
+    modules = {}
+    for names in tree.modules.values():
+        for key, module in names.items():
+            for name in (module.name, key):
+                modules[name, module.path or "."] = modules[name, module.path] = module
+
+    only = None
+    if args.only:
+        with open(args.only, encoding="utf-8") as f:
+            only = {tuple(line.rstrip("\n").split("\t")) for line in f}
+    variants = {}
+    for name, _, directory, variant in read_tsv(os.path.join(args.reference, "variants.tsv.gz")):
+        # The types in the reference do not tell what the modules that others create are
+        module = modules.get((name, directory))
+        if module is not None and module.type in CC_TYPES and (only is None or (name, variant) in only):
+            variants[name, variant] = module
+    edges = collections.defaultdict(list)
+    for name, variant, dep, dep_variant, tag in read_tsv(os.path.join(args.reference, "deps.tsv.gz")):
+        if (name, variant) in variants:
+            edges[name, variant].append((dep, dep_variant, tag))
+
+    def plain(name):
+        return name[len("prebuilt_"):] if name.startswith("prebuilt_") else name
+
+    results = collections.Counter()
+    problems = collections.defaultdict(list)
+    counts = collections.Counter()
+    for (name, variant), module in sorted(variants.items(), key=lambda i: (i[1].path, i[0])):
+        base = base_of(variant, arches)
+        target = targets.get(base.arch) if base.os == "android" else host_targets.get((base.os, base.arch))
+        if target is None or "_lfi_" in variant:
+            results["skipped"] += 1
+            continue
+        sdk, link, version = linking_of(variant, arches)
+        ours_of = CcVariant(target, base.image, link, sdk, version)
+        try:
+            ours = resolver.deps(module, ours_of)
+        except EvalError as error:
+            results["error"] += 1
+            problems["error"].append(f"{name} {variant}: {error}")
+            continue
+        theirs = collections.defaultdict(set)
+        tags = {}
+        for dep, dep_variant, tag in edges[name, variant]:
+            theirs[plain(dep)].add(linking_of(dep_variant, arches)[1:])
+            tags[plain(dep), linking_of(dep_variant, arches)[1:]] = tag
+        found, bad = set(), False
+        for dep in ours:
+            linking = (dep.link, dep.version)
+            if dep.name not in theirs:
+                result = f"missing in reference: {dep.kind}"
+            elif linking not in theirs[dep.name]:
+                result = f"linked differently: {dep.kind}"
+            else:
+                found.add((dep.name, linking))
+                continue
+            bad = True
+            counts[result] += 1
+            problems[result].append(f"{module.type} {name} {variant}: {dep.name} {linking}, "
+                                    f"Soong {sorted(theirs.get(dep.name, []))}")
+        for key, tag in tags.items():
+            if key not in found:
+                result = f"only in reference: {tag}"
+                counts[result] += 1
+                problems[result].append(f"{module.type} {name} {variant}: {key[0]} {key[1]}")
+        results["different" if bad else "all of ours found"] += 1
+    print("Variants:", dict(results))
+    for result, count in counts.most_common():
+        print(f"\n{count} {result}")
+        step = max(1, len(problems[result]) // args.examples)
+        for example in problems[result][::step][:args.examples]:
+            print(f"    {example}")
+
+
 def check_variants(args):
-    product = load_soong_variables(sorted(glob.glob(os.path.join(args.reference, "*.variables"))))
+    product = load_product(args)
     print("Targets:", ", ".join(f"{t.os} {t.variation}" for t in product.targets))
     arches = sorted({t.variation for t in product.targets} | {COMMON}, key=len, reverse=True)
     arches = [f"lfi_{a}" for a in arches] + arches
@@ -84,10 +198,7 @@ def check_variants(args):
         reference = {key: value for key, value in reference.items() if key[0] in needed}
         print(f"Only the {len(reference)} modules that are needed")
 
-    tree = Tree.load(args.aosp, product.soong_config)
-    product.settings.root = args.aosp
-    product.settings.product = args.product
-    print(f"{tree.generate(product.config, product.settings)} modules that others create")
+    tree = load_tree(args, product)
     print(f"{sum(1 for _ in tree.all_modules())} modules here, {len(reference)} in the reference")
     for problem in tree.problems[:20]:
         print("Problem:", problem)
@@ -198,6 +309,13 @@ def main():
     variants.add_argument("reference")
     variants.add_argument("--only", help="a file from reachable --save: leave out all other modules")
     variants.set_defaults(func=check_variants)
+    deps = commands.add_parser("deps")
+    deps.add_argument("aosp")
+    deps.add_argument("reference")
+    deps.add_argument("--product", default="aosp_cf_x86_64_only_phone", help="for the names of overlays")
+    deps.add_argument("--only", help="a file from reachable --save: leave out all other variants")
+    deps.add_argument("--examples", type=int, default=6)
+    deps.set_defaults(func=check_deps)
     reachable = commands.add_parser("reachable")
     reachable.add_argument("reference")
     reachable.add_argument("modules", nargs="*")

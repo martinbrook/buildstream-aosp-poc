@@ -4,18 +4,24 @@ Soong lets properties be set for some targets only, for example
 `arch: { arm64: { srcs: [...] } }` and `target: { android: { ... } }`.
 """
 
-from typing import List
+from typing import TYPE_CHECKING, List, Optional, Union
 
 from . import ast
 from .evaluator import extract_bool, extract_string, extract_string_list, merge
 
+if TYPE_CHECKING:
+    from .variants import Target
 
-def _selectors(arch: str) -> List[tuple]:
-    """Where to find properties for a 64-bit Android device.
+
+def _selectors(target: Union[str, "Target"]) -> List[tuple]:
+    """Where to find properties for a target, or for a 64-bit Android device given by architecture.
 
     This is in the order in which Soong merges them: see setOSProperties() and
     getArchProperties() in build/soong/android/arch.go.
     """
+    if not isinstance(target, str):
+        return _target_selectors(target)
+    arch = target
     return [
         ("target", "linux"),
         ("target", "bionic"),
@@ -29,10 +35,40 @@ def _selectors(arch: str) -> List[tuple]:
     ]
 
 
+def _target_selectors(target: "Target") -> List[tuple]:
+    device, linux = target.is_device, target.os not in ("windows", "darwin")
+    bionic = target.os in ("android", "linux_bionic")
+    libc = {"linux_glibc": "glibc", "linux_musl": "musl"}.get(target.os)
+    names = [
+        "host" if not device else None,
+        "linux" if linux else None,
+        "host_linux" if linux and not device else None,
+        "bionic" if bionic else None,
+        libc,
+        target.os,
+        "not_windows" if not device and target.os != "windows" else None,
+        # All of a device that has 64-bit code
+        "android64" if device else None,
+    ]
+    names_for_arch = [
+        "linux" if linux else None,
+        "bionic" if bionic else None,
+        "host_linux" if linux and not device else None,
+        target.os,
+        libc,
+    ]
+    return [("target", n) for n in names if n] + [
+        ("arch", target.arch),
+        ("multilib", "lib64" if target.is_64_bit else "lib32"),
+    ] + [("target", f"{n}_{target.arch}") for n in names_for_arch if n] + (
+        [("target", "native_bridge")] if target.native_bridge else [])
+
+
 class Properties:
     """Access to the properties of a module for one architecture."""
 
-    def __init__(self, module: ast.Module, arch: str):
+    def __init__(self, module: ast.Module, arch: Union[str, "Target"]):
+        self._target: Optional[ast.Expression] = module.get("target")
         flat = ast.MapExpr(
             properties=[p for p in module.properties if p.name not in ("arch", "multilib", "target")]
         )
@@ -43,6 +79,29 @@ class Properties:
                 if isinstance(specific, ast.MapExpr):
                     flat = merge(flat, specific)
         self.map = flat
+
+    @classmethod
+    def empty(cls) -> "Properties":
+        return cls._of(None)
+
+    @classmethod
+    def _of(cls, value: Optional[ast.Expression]) -> "Properties":
+        result = cls.__new__(cls)
+        result._target = None
+        result.map = value if isinstance(value, ast.MapExpr) else ast.MapExpr()
+        return result
+
+    def group(self, name: str) -> "Properties":
+        """The properties in a map, such as those in static: { ... }."""
+        return self._of(self.map.get(name))
+
+    def target(self, name: str) -> "Properties":
+        """What target: { ... } holds for a partition, which is not merged with the rest."""
+        return self._of(self._target.get(name) if isinstance(self._target, ast.MapExpr) else None)
+
+    def integer(self, name: str, default: int = 0) -> int:
+        value = self.map.get(name)
+        return value.value if isinstance(value, ast.IntExpr) else default
 
     def strings(self, name: str) -> List[str]:
         return extract_string_list(self.map.get(name))

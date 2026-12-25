@@ -48,10 +48,10 @@ class BuildConfig:
         if condition.name == "release_flag":
             return self.release_flags.get(condition.args[0])
         if condition.name == "product_variable":
-            if condition.args[0] == "device_primary_arch":
-                return self.arch
             if condition.args[0] in self.product_variables:
                 return self.product_variables[condition.args[0]]
+            if condition.args[0] == "device_primary_arch":
+                return self.arch
         if condition.name == "soong_config_variable":
             namespace, name = condition.args
             return self.soong_config.get(namespace, {}).get(name)
