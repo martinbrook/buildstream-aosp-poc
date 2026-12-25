@@ -428,6 +428,9 @@ class Tree:
             defaults = self.find(name, module.namespace)
             if defaults is None:
                 raise EvalError(f"{module}: no defaults {name}")
+            if module.type == "aidl_interface" and defaults.type != "aidl_interface_defaults":
+                # Soong passes on what both types of modules have, which is nothing that matters here
+                continue
             if not any(defaults is f for f in found):
                 found.append(defaults)
                 self._collect_defaults(defaults, self.own_properties(defaults, config), config, found)

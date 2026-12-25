@@ -18,10 +18,10 @@ rule cc
 
 
 build out/soong/.intermediates/build/soong/cc/ndkstubgen/ndkstubgen/linux_glibc_x86_64/ndkstubgen: run
-  cmd = printf %b '#\0041/bin/sh\0012PYTHONPATH=out/host/linux-x86/python/ndkstubgen\0044{PYTHONPATH:\0053:\0044PYTHONPATH} exec prebuilts/build-tools/linux-x86/bin/py3-cmd -s out/host/linux-x86/python/ndkstubgen/ndkstubgen/__init__.py \0042\0044\0100\0042\0012' > out/soong/.intermediates/build/soong/cc/ndkstubgen/ndkstubgen/linux_glibc_x86_64/ndkstubgen && chmod +x out/soong/.intermediates/build/soong/cc/ndkstubgen/ndkstubgen/linux_glibc_x86_64/ndkstubgen
+  cmd = printf %b '#\0041/bin/sh\0012PYTHONPATH=out/host/linux-x86/python/ndkstubgen\0044{PYTHONPATH:\0053:\0044PYTHONPATH} exec prebuilts/build-tools/linux-x86/bin/py3-cmd -s -c \0047import runpy\0054 sys\0073 del sys.path\01330\0135\0054 sys.argv\01330\0135\0073 main = sys.argv.pop\00500\0051\0073 runpy._run_module_as_main\0050main\0054 alter_argv=False\0051\0047 ndkstubgen.__init__ \0042\00440\0042 \0042\0044\0100\0042\0012' > out/soong/.intermediates/build/soong/cc/ndkstubgen/ndkstubgen/linux_glibc_x86_64/ndkstubgen && chmod +x out/soong/.intermediates/build/soong/cc/ndkstubgen/ndkstubgen/linux_glibc_x86_64/ndkstubgen
 
-build out/soong/.intermediates/build/soong/cc/ndkstubgen/ndkstubgen/linux_glibc_x86_64/python/ndkstubgen/__init__.py: run build/soong/cc/ndkstubgen/__init__.py
-  cmd = cp build/soong/cc/ndkstubgen/__init__.py out/soong/.intermediates/build/soong/cc/ndkstubgen/ndkstubgen/linux_glibc_x86_64/python/ndkstubgen/__init__.py
+build out/soong/.intermediates/build/soong/cc/ndkstubgen/ndkstubgen/linux_glibc_x86_64/python/ndkstubgen/__init__.pyc: run build/soong/cc/ndkstubgen/__init__.py
+  cmd = prebuilts/build-tools/linux-x86/bin/py3-cmd -c 'import py_compile, sys; name, source, output = sys.argv[1:]; py_compile.compile(source, output, name, doraise=True, invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)' ndkstubgen/__init__.py build/soong/cc/ndkstubgen/__init__.py out/soong/.intermediates/build/soong/cc/ndkstubgen/ndkstubgen/linux_glibc_x86_64/python/ndkstubgen/__init__.pyc
 
-build out/soong/.intermediates/build/soong/cc/ndkstubgen/ndkstubgen/linux_glibc_x86_64/python/symbolfile/__init__.py: run build/soong/cc/symbolfile/__init__.py
-  cmd = cp build/soong/cc/symbolfile/__init__.py out/soong/.intermediates/build/soong/cc/ndkstubgen/ndkstubgen/linux_glibc_x86_64/python/symbolfile/__init__.py
+build out/soong/.intermediates/build/soong/cc/ndkstubgen/ndkstubgen/linux_glibc_x86_64/python/symbolfile/__init__.pyc: run build/soong/cc/symbolfile/__init__.py
+  cmd = prebuilts/build-tools/linux-x86/bin/py3-cmd -c 'import py_compile, sys; name, source, output = sys.argv[1:]; py_compile.compile(source, output, name, doraise=True, invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)' symbolfile/__init__.py build/soong/cc/symbolfile/__init__.py out/soong/.intermediates/build/soong/cc/ndkstubgen/ndkstubgen/linux_glibc_x86_64/python/symbolfile/__init__.pyc

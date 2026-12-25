@@ -28,6 +28,14 @@ from .rust_deps import BINARY_TYPES as RUST_BINARY_TYPES, RUST_TYPES, SOURCE_TYP
 from .tree import TreeModule
 
 PYTHON = "prebuilts/build-tools/linux-x86/bin/py3-cmd"
+# With the arguments NAME SOURCE OUTPUT, see python/scripts/precompile_python.py in build/soong
+PY_COMPILE = ("import py_compile, sys; name, source, output = sys.argv[1:]; "
+              "py_compile.compile(source, output, name, doraise=True, "
+              "invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)")
+# With the arguments MODULE PROGRAM [ARGUMENT]..., see python/scripts/main.py there. The first item of sys.path is the
+# current directory
+PY_RUN = ("import runpy, sys; del sys.path[0], sys.argv[0]; main = sys.argv.pop(0); "
+          "runpy._run_module_as_main(main, alter_argv=False)")
 API_LEVELS = "out/soong/api_levels.json"
 NDK_SYSROOT = "out/soong/ndk/sysroot"  # an element of its own has the headers in it
 BUILD_NUMBER = "out/soong/build_number.txt"  # goes into some of the programs
@@ -572,7 +580,10 @@ class Elements:
         return re.sub(r"\$\$|\$\(([^)]*)\)|\$\{([^}]*)\}", replacement, properties.string("cmd")), tools
 
     def _python(self, module, properties: Properties, variant: CcVariant) -> Recipe:
-        """Instead of an archive with an interpreter, this makes a script that runs the files."""
+        """Instead of an archive with an interpreter, this makes a script that runs the files.
+
+        They are compiled as in Soong, since many of these programs write their own name into their output.
+        """
         recipe = Recipe()
         root = f"{HOST_OUT}/python/{module.name}"
         out_dir = self.flags.out_dir(module, variant, "python")
@@ -586,11 +597,15 @@ class Elements:
             files = self.flags.expand(library, variant, own.strings("srcs") + own.strings("data"),
                                       own.strings("exclude_srcs"))
             for path in files:
-                target = os.path.normpath(os.path.join(own.string("pkg_path"), path.relative))
-                step = Step(f"cp {path} {out_dir}/{target}", [f"{out_dir}/{target}"], [path])
+                target, source = os.path.normpath(os.path.join(own.string("pkg_path"), path.relative)), path
                 if path.endswith(".proto"):
                     target, step = self._python_proto(library, own, path, target, out_dir)
-                recipe.steps.append(step)
+                    recipe.steps.append(step)
+                    source = step.outs[0]
+                command = f"cp {source}"
+                if target.endswith(".py"):
+                    command, target = f"{PYTHON} -c '{PY_COMPILE}' {target} {source}", f"{target}c"
+                recipe.steps.append(Step(f"{command} {out_dir}/{target}", [f"{out_dir}/{target}"], [source]))
                 recipe.installs[f"{root}/{target}"] = f"{out_dir}/{target}"
             for name in own.strings("libs"):
                 found = self.resolver.find(name, library)
@@ -602,8 +617,9 @@ class Elements:
         main = os.path.normpath(os.path.join(
             properties.string("pkg_path"), properties.string("main") or f"{module.name}.py"))
         script = self.flags.out_dir(module, variant, module.name)
+        main = os.path.splitext(main)[0].replace("/", ".")
         recipe.texts[script] = (f"#!/bin/sh\nPYTHONPATH={root}${{PYTHONPATH:+:$PYTHONPATH}} "
-                                f"exec {PYTHON} -s {root}/{main} \"$@\"\n")
+                                f"exec {PYTHON} -s -c '{PY_RUN}' {main} \"$0\" \"$@\"\n")
         recipe.installs[f"{HOST_OUT}/bin/{module.name}"] = script
         return recipe
 
