@@ -380,16 +380,23 @@ class Generators:
         if language not in ("c++-sources", "c++-headers"):
             raise Unsupported(f"HIDL in {language}")
         options, ins = [], self.flags._paths(module, own.strings("inputs")) + [self._tool("hidl-gen", module)]
-        for name in [own.string("fq_name")] + own.strings("interfaces"):
+        direct = [own.string("fq_name")] + own.strings("interfaces")
+        pending, seen = list(direct), set()
+        while pending:  # hidl-gen also reads what those import
+            name = pending.pop(0)
+            if name in seen:
+                continue
+            seen.add(name)
             found = self.resolver.find(f"{name}_interface", module)
             if found is None:
                 raise Unsupported(f"HIDL interface {name}")
             theirs = self._interface(found)
+            pending += theirs.strings("interfaces")
             root = self.resolver.find(theirs.string("root"), found)
             if root is None:
                 raise Unsupported(f"HIDL root {theirs.string('root')}")
             path = self._interface(root).string("path") or root.path
-            options.append(f"-r{theirs.string('root')}:{path}")
+            options += [f"-r{theirs.string('root')}:{path}"] if name in direct else []
             package, _, version = name.partition("@")
             ins += self._files([f"{path}/{package.removeprefix(theirs.string('root') + '.').replace('.', '/')}/{version}"],
                                ".hal")

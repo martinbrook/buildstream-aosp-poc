@@ -61,6 +61,7 @@ class RustInputs:
     shared_libs: List[str] = field(default_factory=list)
     link_dirs: List[str] = field(default_factory=list)
     exported_dirs: List[str] = field(default_factory=list)
+    own_shared: List[str] = field(default_factory=list)
     own_dirs: List[str] = field(default_factory=list)  # those of what the crate itself names
     crt_begin: List[str] = field(default_factory=list)
     crt_end: List[str] = field(default_factory=list)
@@ -178,7 +179,9 @@ class Actions(CcActions):
         build.link_dirs = unique(inputs.own_dirs)
         if kind in ("rlib", "dylib"):
             build.link_dirs = unique(build.link_dirs + inputs.link_dirs)
-            build.shared_libs, build.whole_static_libs = inputs.shared_libs, inputs.whole_static_libs
+            # What the crate itself names comes before what its dependencies pass on
+            build.shared_libs = unique(inputs.own_shared + inputs.shared_libs)
+            build.whole_static_libs = inputs.whole_static_libs
         if kind == "rlib":
             build.static_libs = inputs.static_libs
             build.rust = inputs.passed_on + inputs.whole_passed_on
@@ -276,6 +279,7 @@ class Actions(CcActions):
             result.link_dirs.append(directory_of(path))
             if dep.kind == "shared":
                 result.shared_libs.append(path)
+                result.own_shared.append(path)
                 result.own_dirs.append(directory_of(path))
                 continue
             if dep.kind == "whole static":

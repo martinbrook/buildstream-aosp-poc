@@ -105,6 +105,8 @@ class Resolver(CcResolver):
         if kind in ("rust_bindgen", "rust_bindgen_host"):
             if device and not self._no_std(module, properties, variant):
                 add_bionic()
+            shared_libs += own.strings("shared_libs")
+            static_libs += own.strings("static_libs")
             if variant.rust != "source":
                 whole_static.append(own.string("static_inline_library"))
             headers += own.strings("header_libs")
