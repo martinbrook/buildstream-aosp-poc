@@ -47,6 +47,7 @@ UNIQUE_APEX_TYPES = {
 NO_APEX_TYPES = {
     "java_api_library", "java_device_for_host", "java_host_for_device", "java_genrule_combiner", "java_system_modules",
     "java_system_modules_import", "droidstubs", "droiddoc", "javadoc", "prebuilt_stubs_sources", "java_genrule",
+    "platform_compat_config", "prebuilt_platform_compat_config",
 }
 # What becomes part of the same APEX as the module that needs it
 SAME_APEX = {"static lib", "implementation", "permissions", "jni", "content"}

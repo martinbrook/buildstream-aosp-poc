@@ -6,7 +6,7 @@ DepsMutator() functions in build/soong.
 """
 
 from dataclasses import replace
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from . import ast
 from .cc_deps import CC_TYPES, SYSTEM_LIBRARIES, VERSION_SUFFIX, CcVariant, Dep, _unique
@@ -14,7 +14,7 @@ from .evaluator import merge
 from .java_deps import JAVA_TYPES, JavaResolver, common
 from .properties import Properties
 from .rust_deps import RUST_TYPES
-from .tree import TreeModule
+from .tree import PRODUCT_DIRECTORY, TreeModule
 from .variants import COMMON, MODULE_TYPES, Target, base_variants, choose_targets
 
 GENRULE_TYPES = {"genrule", "gensrcs", "cc_genrule", "java_genrule", "java_genrule_host"}
@@ -28,6 +28,7 @@ NAMES: Dict[str, Tuple[str, ...]] = {
     "aconfig_declarations": ("group_declarations",),
     "aconfig_declarations_group": (
         "aconfig_declarations_groups", "java_aconfig_libraries", "cc_aconfig_libraries", "rust_aconfig_libraries"),
+    "android_system_other_image": ("system_image", "preinstall_dexpreopt_files_from"),
     "bootimg": ("ramdisk_module", "ramdisk_fragment_modules"),
     "build_flags_json": ("deps",),
     "prebuilt_apex": ("exported_bootclasspath_fragments", "exported_systemserverclasspath_fragments"),
@@ -51,6 +52,8 @@ APEX_NATIVE = {
 DENYLISTS = {"artless_denylist": "static", "all_artless_denylists": "shared"}
 SANITIZER_LIBRARIES = [
     f"libclang_rt.{name}" for name in ("asan", "hwasan", "scudo", "tsan", "ubsan_standalone")]
+SYSTEM_DEPS = [Dep("shared", n, "shared") for n in SYSTEM_LIBRARIES] + [
+    Dep("static", "libclang_rt.builtins", "static")]
 PYTHON_LAUNCHER_LIBRARIES = ["libsqlite"]
 
 
@@ -60,6 +63,7 @@ class OtherResolver(JavaResolver):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._sanitized: Dict[int, bool] = {}
+        self._on_images: Optional[Set[str]] = None
 
     def deps(self, module: TreeModule, variant: CcVariant) -> List[Dep]:
         if module.type in CC_TYPES | RUST_TYPES | JAVA_TYPES | {"ndk_library"}:
@@ -101,6 +105,8 @@ class OtherResolver(JavaResolver):
             "aidl_interfaces_metadata": self._all_interfaces,
             "hidl_interfaces_metadata": self._all_interfaces,
             "artless_denylist": self._denylist,
+            "android_device": self._device,
+            "super_image": self._super_image,
             "all_artless_denylists": self._all_denylists,
             "prebuilt_apex": self._prebuilt_apex,
         }.get(kind, lambda *_: [])
@@ -123,7 +129,9 @@ class OtherResolver(JavaResolver):
     def _sepolicy_test(self, module: TreeModule) -> List[Dep]:
         """These leave their properties to the modules that they create."""
         if module.type == "se_neverallow_test":
-            return [Dep("test", f"{module.name}.{tool}.conf") for tool in ("checkpolicy", "sepolicy_analyze")]
+            own = Properties.of(self.tree.own_properties(module, self.config))
+            return [Dep("test", f"{module.name}.{tool}.conf") for tool in ("checkpolicy", "sepolicy_analyze")] + \
+                self._paths(module, own)
         return [Dep("test", f"{version}_compat_test") for version in self.settings.sepolicy_compat_versions]
 
     def _sepolicy_flags(self, module, properties, variant) -> List[Dep]:
@@ -157,7 +165,7 @@ class OtherResolver(JavaResolver):
     def _all_interfaces(self, module, properties, variant) -> List[Dep]:
         language = module.type[:4]
         return [Dep("interface", f"//{m.namespace}:{self.tree.unique_name(m)}") for m in self.tree.all_modules()
-                if m.type in (f"{language}_interface", f"{language}_gen_rule")]
+                if m.type in (f"{language}_interface", f"{language}_gen_rule", f"prebuilt_{language}_interfaces")]
 
     # ---- Stubs for apps without ART -----------------------------------------------------
 
@@ -165,11 +173,11 @@ class OtherResolver(JavaResolver):
     def _denylist(module, properties, variant) -> List[Dep]:
         """See build/soong/cc/artless_denylist.go."""
         headers = [Dep("header", "liblog_headers")] if properties.string("symbol_file") else []
-        return headers + [Dep("shared", n, "shared") for n in SYSTEM_LIBRARIES[:3]]
+        return headers + SYSTEM_DEPS
 
     def _all_denylists(self, module, properties, variant) -> List[Dep]:
         return ([Dep("whole static", m.name, "static") for m in self.tree.all_modules() if m.type == "artless_denylist"]
-                + [Dep("shared", n, "shared") for n in [*SYSTEM_LIBRARIES[:3], "liblog"]]
+                + [Dep("shared", "liblog", "shared")] + SYSTEM_DEPS
                 + [Dep("crt", n) for n in ("crtbegin_so", "crtend_so", "crt_pad_segment")])
 
     # ---- Python ----------------------------------------------------------------------
@@ -274,6 +282,12 @@ class OtherResolver(JavaResolver):
         result += [Dep("partition", n) for n in properties.strings("include_files_of")
                    + _names(properties, "prebuilt_module_name")]
         result += [Dep("source", n.lstrip(":").partition("{")[0]) for n in properties.group("fsverity").strings("libs")]
+        if self._in_product(module) and properties.string("partition_type") in ("vendor", "product"):
+            result += self._overlays(properties.string("partition_type"))
+        return result + self._filesystem_deps(properties)
+
+    def _filesystem_deps(self, properties: Properties) -> List[Dep]:
+        result: List[Dep] = []
         multilib = properties.group("multilib")
         targets = self._multi_targets(properties, COMMON)
         for index, target in enumerate([common(targets[0])] + targets if targets else []):
@@ -288,6 +302,45 @@ class OtherResolver(JavaResolver):
             result += [Dep("file", n, target=target) for n in names if n not in overridden]
             result += [Dep("overridden file", n, target=target) for n in overridden]
         return result
+
+    def _overlays(self, partition: str) -> List[Dep]:
+        """The overlays made for the apps of all images: see addAutogeneratedRroDeps()."""
+        suffixes = [f"__auto_generated_rro_{partition}"]
+        if partition == "product":
+            suffixes.append("__auto_generated_characteristics_rro")
+        installed = self._installed()
+        target = self.first_target(device=True)
+        return [Dep("overlay", f"//{m.namespace}:{m.name}", target=target) for m in self.tree.all_modules()
+                if m.name.endswith(tuple(suffixes)) and m.name.partition("__")[0] in installed]
+
+    def _installed(self) -> Set[str]:
+        """The names of what is on the images of the product."""
+        if self._on_images is None:
+            self._on_images = set()
+            target = self.common_target(device=True)
+            for module in self.tree.all_modules():
+                if module.type in FILESYSTEM_TYPES and self._in_product(module):
+                    deps = self._filesystem_deps(self._packaging(module, target))
+                    self._on_images.update(d.name.rpartition(":")[2] for d in deps)
+        return self._on_images
+
+    @staticmethod
+    def _in_product(module: TreeModule) -> bool:
+        return module.path == PRODUCT_DIRECTORY or module.name == "aosp_shared_system_image"
+
+    @staticmethod
+    def _super_image(module, properties, variant) -> List[Dep]:
+        return [Dep("partition", properties.string(n)) for n in properties.names() if n.endswith("_partition")]
+
+    def _device(self, module, properties, variant) -> List[Dep]:
+        names = [n for p in properties.names() if p.endswith("_partition_name") for n in _names(properties, p)]
+        names += properties.strings("vbmeta_partitions") + properties.strings("custom_partitions")
+        names += [properties.string("android_info"), properties.group("pvmfw").string("binary_name")]
+        names += ["system-build.prop", "file_contexts_bin_gen", "plat_property_contexts", "passwd_system"]
+        for partition in ("system_ext", "vendor", "odm", "product"):
+            names += [f"passwd_{partition}", f"{partition}_property_contexts"]
+        return [Dep("partition", n) for n in names] + [
+            Dep("tool", "liblz4", "shared", target=self.first_target(device=False))]
 
     # ---- Variants ----------------------------------------------------------------------
 
@@ -314,6 +367,8 @@ class OtherResolver(JavaResolver):
             result = replace(result, image="vendor", cfi=False)
         elif dep.kind == "vndk":
             result = CcVariant(dep.target, f"vendor.{dep.version}", dep.link)
+        if native and dep.kind == "source" and variant.apex:
+            result = replace(result, apex=self.shared_apex_variation(module, variant.apex))
         if dep.kind == "content" and module.type in APEX_TYPES:
             if native:
                 result = replace(result, apex=self.shared_apex_variation(module, module.name))

@@ -118,6 +118,9 @@ INSTALLABLE_TYPES = {
     "java_test_import",
 }
 
+# Where Soong has the modules that it makes for the images of a product
+PRODUCT_DIRECTORY = "build/soong/fsgen"
+
 # The Rust standard library, for C and C++ that links Rust. See ccDefaultsRustStaticStdHook()
 RUST_STATIC_STD = ast.MapExpr([ast.Property("target", ast.MapExpr([
     ast.Property("android", _whole_static("libstd")),
@@ -172,12 +175,18 @@ class Tree:
         self._defaults: Dict[Tuple[int, str, str], ast.MapExpr] = {}
 
     @classmethod
-    def load(cls, root: str, soong_config: Optional[SoongConfig] = None, jobs: Optional[int] = None) -> "Tree":
+    def load(cls, root: str, soong_config: Optional[SoongConfig] = None, jobs: Optional[int] = None,
+             product_file: Optional[str] = None) -> "Tree":
+        """The tree in a directory, with the images of a product from a file like Android.bp."""
         paths = find_files(root)
         with ProcessPoolExecutor(jobs) as executor:
             files = list(executor.map(_parse, ((root, p) for p in paths), chunksize=100))
         tree = cls(soong_config)
-        tree.add_files({os.path.dirname(p): file for p, file in zip(paths, files)})
+        by_directory = {os.path.dirname(p): file for p, file in zip(paths, files)}
+        if product_file:
+            images = _parse(os.path.split(os.path.abspath(product_file)))
+            by_directory.setdefault(PRODUCT_DIRECTORY, ast.File("")).defs += images.defs
+        tree.add_files(by_directory)
         return tree
 
     # ---- Loading -------------------------------------------------------------
@@ -364,11 +373,11 @@ class Tree:
 
     def evaluate(self, module: TreeModule, config: BuildConfig) -> ast.Module:
         """Evaluate a module for a variant, with its defaults applied."""
-        merged = self._own_properties(module, config)
+        merged = self.own_properties(module, config)
         found: List[TreeModule] = []
         self._collect_defaults(module, merged, config, found)
         for defaults in found:
-            merged = merge(_inheritable(self._own_properties(defaults, config)), merged)
+            merged = merge(_inheritable(self.own_properties(defaults, config)), merged)
         properties = [p for p in merged.properties if p.name not in ("name", "defaults")]
         return ast.Module(module.type, [ast.Property("name", ast.StringExpr(module.name))] + properties)
 
@@ -379,9 +388,9 @@ class Tree:
                 raise EvalError(f"{module}: no defaults {name}")
             if not any(defaults is f for f in found):
                 found.append(defaults)
-                self._collect_defaults(defaults, self._own_properties(defaults, config), config, found)
+                self._collect_defaults(defaults, self.own_properties(defaults, config), config, found)
 
-    def _own_properties(self, module: TreeModule, config: BuildConfig) -> ast.MapExpr:
+    def own_properties(self, module: TreeModule, config: BuildConfig) -> ast.MapExpr:
         if not module.type.endswith("defaults"):
             return self._evaluate_own(module, config)
         # Defaults tend to be used by many modules

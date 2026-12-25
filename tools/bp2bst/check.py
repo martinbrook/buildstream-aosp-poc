@@ -4,6 +4,7 @@
 Usage:
     python3 -m tools.bp2bst.check variants AOSP REFERENCE
     python3 -m tools.bp2bst.check deps AOSP REFERENCE
+    python3 -m tools.bp2bst.check walk AOSP REFERENCE --images PRODUCT.bp [MODULE...]
     python3 -m tools.bp2bst.check reachable REFERENCE [MODULE...]
 
 REFERENCE is a directory with data from a Soong build:
@@ -12,7 +13,8 @@ REFERENCE is a directory with data from a Soong build:
     deps.tsv.gz       name, variant, dependency, its variant, tag
 
 "variants" compares operating systems, partitions and architectures, "deps" what each
-variant of a module needs of other modules, and how that is linked. "reachable"
+variant of a module needs of other modules, and how that is linked. "walk" follows
+these from a module, by default the device, without using Soong's list. "reachable"
 counts what a module, by default the device, needs directly or indirectly.
 """
 
@@ -28,6 +30,7 @@ import sys
 
 from .cc_deps import CC_TYPES, SYSTEM_LIBRARIES, CcVariant
 from .evaluator import EvalError
+from .graph import walk
 from .java_deps import JAVA_TYPES, OVERRIDE_TYPES, common
 from .other_deps import OtherResolver
 from .product import load_soong_variables
@@ -114,7 +117,7 @@ def load_product(args):
 
 
 def load_tree(args, product):
-    tree = Tree.load(args.aosp, product.soong_config)
+    tree = Tree.load(args.aosp, product.soong_config, product_file=args.images)
     product.settings.root = args.aosp
     product.settings.product = args.product
     print(f"{tree.generate(product.config, product.settings)} modules that others create")
@@ -359,6 +362,25 @@ def check_reachable(args):
     print("First reached through:", dict(tags.most_common(25)))
 
 
+def check_walk(args):
+    product = load_product(args)
+    tree = load_tree(args, product)
+    resolver = OtherResolver(tree, product.config, product.settings, product.targets)
+    target = resolver.common_target(device=True)
+    start = [tree.find(n) for n in args.modules] or [m for m in tree.all_modules() if m.type == "android_device"]
+    graph = walk(resolver, [(m, CcVariant(target)) for m in start if m is not None])
+    information = sum(bool(INFORMATION.match(m.type)) for m in graph.modules.values())
+    print(f"{len(graph.deps)} variants, {len(graph.deps) - information} of them need building, "
+          f"{sum(map(len, graph.deps.values()))} dependencies")
+    print("Cycle:", graph.cycle() or "none")
+    print(f"{len(graph.missing)} missing:")
+    for name, reason in list(graph.missing.items())[:args.top]:
+        print(f"    {name}: {reason[:200]}")
+    if args.save:
+        with open(args.save, "w", encoding="utf-8") as f:
+            f.writelines(f"{name.rpartition(':')[2]}\t{variant}\n" for name, variant in sorted(graph.deps))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -366,15 +388,26 @@ def main():
     variants.add_argument("aosp")
     variants.add_argument("--product", default="aosp_cf_x86_64_only_phone", help="for the names of overlays")
     variants.add_argument("reference")
+    variants.add_argument("--images", help="the images of the product, see products/")
     variants.add_argument("--only", help="a file from reachable --save: leave out all other modules")
     variants.set_defaults(func=check_variants)
     deps = commands.add_parser("deps")
     deps.add_argument("aosp")
     deps.add_argument("reference")
+    deps.add_argument("--images", help="the images of the product, see products/")
     deps.add_argument("--product", default="aosp_cf_x86_64_only_phone", help="for the names of overlays")
     deps.add_argument("--only", help="a file from reachable --save: leave out all other variants")
     deps.add_argument("--examples", type=int, default=6)
     deps.set_defaults(func=check_deps)
+    walked = commands.add_parser("walk")
+    walked.add_argument("aosp")
+    walked.add_argument("reference")
+    walked.add_argument("modules", nargs="*")
+    walked.add_argument("--images", help="the images of the product, see products/")
+    walked.add_argument("--product", default="aosp_cf_x86_64_only_phone", help="for the names of overlays")
+    walked.add_argument("--save", help="write the names and variants to a file")
+    walked.add_argument("--top", type=int, default=100)
+    walked.set_defaults(func=check_walk)
     reachable = commands.add_parser("reachable")
     reachable.add_argument("reference")
     reachable.add_argument("modules", nargs="*")
