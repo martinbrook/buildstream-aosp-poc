@@ -22,7 +22,7 @@ A small part of Android is kept in this repository as generated elements, for x8
 | `hello`, `greet-app`, `smoke` (calls 9 of Android's libraries) | pass | pass |
 | `api37` (calls `sched_getattr()`, new in API level 37) | passes | passes |
 
-An earlier version of these programs, with simpler compiler options, also passed on Android 17 emulators (x86_64, with 4 KB and 16 KB pages). Nothing was run on a physical device, and the whole native code of the phone was only built and compared, not run.
+The arm64 programs also passed on a booted arm64 Android 17 (API level 37, on an emulated CPU), both with its own C library and with the one built here. For x86_64, an earlier version of these programs, with simpler compiler options, passed on the Android 17 emulator images `system-images;android-37.0;default;x86_64` and `system-images;android-37.0;google_apis_ps16k;x86_64`. Nothing was run on a physical device, and the whole native code of the phone was only built and compared, not run.
 
 ## Quick start
 
@@ -47,7 +47,14 @@ tools/run-on-bionic.sh smoke
 
 ## Running the results
 
-On a device or emulator, push `system.bst`'s binaries and libraries to `/data/local/tmp` and set `LD_LIBRARY_PATH`.
+On a device or emulator, with `system.bst` checked out to `out` as above:
+
+```bash
+adb shell mkdir -p /data/local/tmp/bst
+adb push out/system/bin out/system/lib64 /data/local/tmp/bst/
+adb shell 'chmod 755 /data/local/tmp/bst/bin/*'
+adb shell LD_LIBRARY_PATH=/data/local/tmp/bst/lib64 /data/local/tmp/bst/bin/smoke
+```
 
 `tools/run-on-bionic.sh [x86_64|arm64] COMMAND` runs them without a device, on Android 17's C library and dynamic linker:
 
