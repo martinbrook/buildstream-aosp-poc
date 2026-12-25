@@ -355,16 +355,23 @@ class Generators:
         search = " ".join([f"-I{d}" for d in includes] + [f"-N{d}" for d in directories])
         prefix = "aidl/" if lang == "ndk" else ""
         for path, out in zip(sources, self.flags.outputs(module, NO_VARIANT)):
-            outs, header_option = [str(out)], ""
+            outs = [str(out)]
             if lang not in ("java", "rust"):
-                header_option = f"-h {gen_dir}/include "
                 if lang != "cpp-analyzer":
                     folder = os.path.dirname(f"{gen_dir}/include/{prefix}{out.relative}")
                     base = os.path.splitext(os.path.basename(out))[0]
                     outs += [f"{folder}/{n}.h" for n in (base, f"Bp{aidl_type(path)}", f"Bn{aidl_type(path)}")]
-            recipe.steps.append(Step(
-                f"{HOST_OUT}/bin/aidl --lang={lang} {' '.join(options)} --ninja -d {out}.d {header_option}-o {gen_dir} "
-                f"{search} {path}", outs, [path, *near, self._tool("aidl", module)]))
+            command = f"{HOST_OUT}/bin/aidl --lang={lang} {' '.join(options)} --ninja "
+            if lang in ("java", "rust"):
+                command += f"-d {out}.d -o {gen_dir} {search} {path}"
+            else:
+                # The files are moved, as in Soong, since they quote the command that made them
+                staging, headers = f"{gen_dir}/staging", f"{gen_dir}/include/staging"
+                moves = [(f"{staging}/{out.relative}", out)] + [
+                    (f"{headers}/{os.path.relpath(h, f'{gen_dir}/include')}", h) for h in outs[1:]]
+                command = (f"mkdir -p {staging} {headers} && {command}-d {moves[0][0]}.d -h {headers} -o {staging} "
+                           f"{search} {path}") + "".join(f" && mv {a} {b}" for a, b in moves)
+            recipe.steps.append(Step(command, outs, [path, *near, self._tool("aidl", module)]))
         if lang in ("cpp", "ndk") and version and not unstable:
             name = own.string("base_name")
             macro = "AIDL_VERSION_" + re.sub(r"[.-]", "_", name).upper()
