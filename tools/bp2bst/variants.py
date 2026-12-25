@@ -45,9 +45,13 @@ class ModuleType:
     host_cross: bool = True
     # compile_multilib selects what a single variant contains, as for apps
     multi_targets: bool = False
+    # Has another variant for what the operating systems have in common
+    common_os: bool = False
+    # When it is different for the build machine
+    host_multilib: Optional[str] = None
 
 
-def _types(names: str, hod: str, multilib: str, multi_targets: bool = False) -> Dict[str, ModuleType]:
+def _types(names: str, hod: str, multilib: str, **kwargs) -> Dict[str, ModuleType]:
     device, host, host_default, host_cross = {
         "device": (True, False, False, False),
         "device+host": (True, True, False, True),
@@ -55,7 +59,7 @@ def _types(names: str, hod: str, multilib: str, multi_targets: bool = False) -> 
         "host-nocross": (False, True, True, False),
     }[hod]
     return {
-        name: ModuleType(device, host, host_default, multilib, host_cross, multi_targets) for name in names.split()
+        name: ModuleType(device, host, host_default, multilib, host_cross, **kwargs) for name in names.split()
     }
 
 
@@ -67,17 +71,21 @@ MODULE_TYPES: Dict[str, ModuleType] = {
         "cc_aconfig_library cc_genrule cc_prebuilt_library cc_prebuilt_library_shared "
         "cc_prebuilt_library_static cc_prebuilt_library_headers cc_prebuilt_object "
         "cc_prebuilt_test_library_shared cc_atomslog_library cc_atomslog_library_static "
-        "cc_atomslog_library_shared kernel_headers cc_rustlibs_for_make", "device+host", "both"),
-    **_types("cc_binary cc_prebuilt_binary cc_benchmark cc_fuzz cc_prebuilt_test_binary", "device+host", "first"),
-    **_types("cc_library_host_static cc_library_host_shared cc_test_host cc_device_for_host", "host", "both"),
-    **_types("cc_binary_host cc_benchmark_host cc_cmake_snapshot", "host", "first"),
-    **_types("ndk_library", "device", "both"),
+        "cc_atomslog_library_shared kernel_headers cc_rustlibs_for_make cc_benchmark libclang_rt_prebuilt_library_static "
+        "libclang_rt_prebuilt_library_shared llvm_prebuilt_library_static llvm_prebuilt_library_shared art_cc_library "
+        "art_cc_library_static art_cc_test art_cc_test_library", "device+host", "both"),
+    **_types("cc_binary cc_prebuilt_binary cc_fuzz cc_prebuilt_test_binary art_cc_binary", "device+host", "first"),
+    **_types("cc_library_host_static cc_library_host_shared cc_test_host cc_benchmark_host cc_device_for_host", "host", "both"),
+    **_types("cc_binary_host cc_cmake_snapshot", "host", "first"),
+    **_types("ndk_library vndk_prebuilt_shared", "device", "both"),
+    **_types("fdo_profile", "device", "both"),
     # Rust
     **_types(
-        "rust_library rust_library_rlib rust_library_dylib rust_ffi rust_ffi_static rust_ffi_shared rust_test "
-        "rust_benchmark rust_protobuf rust_bindgen rust_toolchain_library rust_toolchain_library_rlib "
+        "rust_library rust_library_rlib rust_library_dylib rust_ffi rust_ffi_static rust_ffi_shared "
+        "rust_benchmark rust_aconfig_library rust_protobuf rust_bindgen rust_toolchain_library rust_toolchain_library_rlib "
         "rust_toolchain_library_dylib rust_prebuilt_library rust_prebuilt_dylib rust_prebuilt_rlib",
         "device+host", "both"),
+    **_types("rust_test", "device+host", "both", host_multilib="first"),
     **_types("rust_binary rust_fuzz rust_object rust_toolchain_object", "device+host", "first"),
     **_types(
         "rust_library_host rust_library_host_rlib rust_library_host_dylib rust_ffi_host rust_ffi_host_shared "
@@ -89,16 +97,18 @@ MODULE_TYPES: Dict[str, ModuleType] = {
     **_types(
         "java_library java_library_static java_import java_sdk_library java_sdk_library_import java_test "
         "java_test_import java_test_helper_library java_fuzz java_binary java_genrule java_genrule_combiner "
-        "java_aconfig_library java_atomslog_library java_system_modules java_system_modules_import droidstubs "
+        "java_aconfig_library java_atomslog_library java_stats_log_library java_system_modules java_system_modules_import droidstubs "
         "droiddoc javadoc prebuilt_stubs_sources phony prebuilt_bootclasspath_fragment", "device+host", "common"),
     **_types(
         "java_library_host java_binary_host java_test_host java_import_host java_plugin kotlin_plugin "
         "java_genrule_host java_device_for_host tradefed_java_library_host tradefed_binary_host "
-        "droidstubs_host droiddoc_host javadoc_host", "host", "common"),
+        "droidstubs_host droiddoc_host javadoc_host csuite_test", "host", "common"),
     **_types(
         "android_app android_app_import android_test android_test_import android_test_helper_app "
         "override_android_app override_android_test runtime_resource_overlay override_runtime_resource_overlay",
         "device", "common", multi_targets=True),
+    **_types("sdk module_exports", "device+host", "common", multi_targets=True, common_os=True),
+    **_types("android_sdk_repo_host", "host", "common", multi_targets=True),
     **_types(
         "android_library android_library_import java_host_for_device dex_import "
         "java_api_library android_robolectric_test android_ravenwood_test bootclasspath_fragment "
@@ -111,10 +121,15 @@ MODULE_TYPES: Dict[str, ModuleType] = {
         "prebuilt_usr_srec prebuilt_firmware prebuilt_root prebuilt_dsp prebuilt_rfsa prebuilt_overlay prebuilt_gpu "
         "prebuilt_bin prebuilt_lib prebuilt_kernel_modules raw_binary vintf_data adb_keys notice_xml libbpf_prog "
         "avbpubkey bootimg avb_add_hash_footer avb_gen_vbmeta_image logical_partition test_module_config "
-        "llndk_libraries_txt", "device", "first"),
+        "llndk_libraries_txt prebuilt_renderscript_bitcode", "device", "first"),
     **_types(
-        "prebuilt_font prebuilt_media prebuilt_res bpf apex_key vintf_fragment build_prop vbmeta super_image",
+        "prebuilt_font prebuilt_media prebuilt_res bpf apex_key vintf_fragment build_prop vbmeta super_image "
+        "vintf_compatibility_matrix test_package android_ravenwood_libgroup",
         "device", "common"),
+    **_types(
+        "se_policy_cil se_policy_binary se_cil_compat_map se_compat_cil se_versioned_policy file_contexts "
+        "property_contexts service_contexts hwservice_contexts file_contexts_test property_contexts_test "
+        "service_contexts_test hwservice_contexts_test", "device", "common"),
     **_types(
         "apex apex_test override_apex prebuilt_apex apex_set apex_vndk install_symlink android_filesystem "
         "android_system_image", "device", "common", multi_targets=True),
@@ -125,7 +140,7 @@ MODULE_TYPES: Dict[str, ModuleType] = {
              "device+host", "first"),
     **_types("sh_binary_host sh_test_host bootstrap_go_package blueprint_go_binary python_binary_host "
              "python_library_host python_test_host", "host", "first"),
-    **_types("prebuilt_build_tool", "host-nocross", "first"),
+    **_types("prebuilt_build_tool llvm_prebuilt_build_tool", "host-nocross", "first"),
     **_types("python_library python_test", "device+host", "both"),
 }
 
@@ -139,6 +154,7 @@ class Variant:
 
 
 COMMON = "common"
+COMMON_OS = "common_os"
 
 
 def base_variants(tree: Tree, module: TreeModule, targets: List[Target], config: BuildConfig) -> List[Variant]:
@@ -154,11 +170,17 @@ def base_variants(tree: Tree, module: TreeModule, targets: List[Target], config:
         os_targets = [t for t in targets if t.os == os and _is_supported(module_type, properties, t)]
         if not os_targets:
             continue
-        multilib = _multilib(module_type, properties, os_targets[0].is_device)
-        result += [
-            Variant(os, COMMON if multilib == COMMON else t.variation)
-            for t in _choose(multilib, os_targets, prefer_32=os == "windows")
-        ]
+        multilib = _multilib(module_type, properties, os_targets[0])
+        chosen = _choose(multilib, os_targets, prefer_32=os == "windows")
+        if not chosen:
+            # Soong keeps a disabled module
+            result.append(Variant(os))
+            continue
+        if os_targets[0].is_device and _bool(properties, "lfi_supported", False):
+            result.append(Variant(os, "lfi_" + os_targets[0].variation))
+        result += [Variant(os, COMMON if multilib == COMMON else t.variation) for t in chosen]
+    if result and module_type.common_os:
+        result.append(Variant(COMMON_OS))
     return result
 
 
@@ -174,14 +196,23 @@ def _is_supported(module_type: ModuleType, properties: ast.Module, target: Targe
     return True
 
 
-def _multilib(module_type: ModuleType, properties: ast.Module, is_device: bool) -> str:
+def _multilib(module_type: ModuleType, properties: ast.Module, target: Target) -> str:
     if module_type.multi_targets:
         return module_type.multilib
-    return (
-        _in_target(properties, "android" if is_device else "host", "compile_multilib")
-        or extract_string(properties.get("compile_multilib"))
-        or module_type.multilib
-    )
+    if module_type.host_multilib and not target.is_device:
+        return module_type.host_multilib
+    # The last one that Soong merges wins
+    groups = ["android" if target.is_device else "host"]
+    if target.os != "windows":
+        groups.append("not_windows")
+    groups.append(target.os)
+    if target.os not in ("windows", "darwin"):
+        groups.append("linux")
+    for group in groups:
+        multilib = _in_target(properties, group, "compile_multilib")
+        if multilib:
+            return multilib
+    return extract_string(properties.get("compile_multilib")) or module_type.multilib
 
 
 def _choose(multilib: str, targets: List[Target], prefer_32: bool) -> List[Target]:

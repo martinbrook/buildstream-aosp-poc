@@ -27,9 +27,22 @@ import sys
 from .evaluator import EvalError
 from .product import load_soong_variables
 from .tree import Tree
-from .variants import COMMON, MODULE_TYPES, Variant, base_variants
+from .variants import COMMON, COMMON_OS, MODULE_TYPES, Variant, base_variants
 
-OSES = ["linux_glibc", "linux_bionic", "linux_musl", "darwin", "windows", "android", "common_os"]
+OSES = ["linux_glibc", "linux_bionic", "linux_musl", "darwin", "windows", "android", COMMON_OS]
+
+
+# Types that only hold information for other modules, so that they need no build element of their own
+INFORMATION = re.compile(
+    r"license(_kind)?$|package$|team$|filegroup$|dirgroup$|aconfig_values$|aconfig_value_set$|.*_defaults$|"
+    r"(aidl|hidl)_interface$|aidl_library$|hidl_package_root$|java_api_contribution(_import)?$|apex_contributions$|"
+    r"bootstrap_go_package$|blueprint_go_binary$|cc_library_headers$|cc_prebuilt_library_headers$|kernel_headers$"
+)
+
+
+def base_type(module_type):
+    """Without what Soong adds to the types of modules that other modules create."""
+    return re.split(r"\.go_|__", module_type)[0]
 
 
 def read_tsv(path):
@@ -60,6 +73,12 @@ def check_variants(args):
             reference[name, directory].add(base_of(variant, arches))
             types[name, directory] = module_type
 
+    if args.only:
+        with open(args.only, encoding="utf-8") as f:
+            needed = {line.split("\t")[0] for line in f}
+        reference = {key: value for key, value in reference.items() if key[0] in needed}
+        print(f"Only the {len(reference)} modules that are needed")
+
     tree = Tree.load(args.aosp, product.soong_config)
     print(f"{sum(1 for _ in tree.all_modules())} modules here, {len(reference)} in the reference")
     for problem in tree.problems[:20]:
@@ -77,9 +96,13 @@ def check_variants(args):
     for namespace, modules in tree.modules.items():
         for key, module in modules.items():
             names = [(n, module.path or ".") for n in (key, module.name)] + [(key, module.path)]
+            if module.type in ("aidl_interface", "hidl_interface"):
+                # What it generates has the plain name
+                names.insert(0, (module.name + "_interface", module.path))
             found = next((n for n in names if n in reference), None)
             if found is None:
-                record(module.type, "not in reference", str(module))
+                if not args.only:
+                    record(module.type, "not in reference", str(module))
                 continue
             seen.add(found)
             if module.type not in MODULE_TYPES:
@@ -122,7 +145,7 @@ def check_reachable(args):
         edges[name, variant].append(((dep, dep_variant), tag))
 
     names = set(args.modules)
-    start = [n for n, t in types.items() if n[0] in names or (not names and t.split("__")[0] == "android_device")]
+    start = [n for n, t in types.items() if n[0] in names or (not names and base_type(t) == "android_device")]
     print("Starting at:", ", ".join(" ".join(s) for s in start[:20]))
     seen, todo, tags = set(start), list(start), collections.Counter()
     while todo:
@@ -134,13 +157,23 @@ def check_reachable(args):
     print(f"{len(seen)} variants of {len({n for n, _ in seen})} modules, of {len(types)} variants in all")
     systems = collections.Counter(next((o for o in OSES if v.startswith(o)), "none") for _, v in seen)
     print("By OS:", dict(systems.most_common()))
-    kinds = collections.Counter(re.sub(r"__loadHookModule$|\.go_.*", "", types.get(s, "?")) for s in seen)
+    kinds = collections.Counter(base_type(types.get(s, "?")) for s in seen)
+    information = sum(count for kind, count in kinds.items() if INFORMATION.match(kind))
+    print(f"{information} of them only hold information, {len(seen) - information} need building")
+    generated = collections.Counter(types.get(s, "?") for s in seen if base_type(types.get(s, "?")) != types.get(s, "?"))
+    print(f"{sum(generated.values())} are of modules that others create:", dict(generated.most_common(30)))
     print(f"By type, {len(kinds)} types:")
     covered = 0
     for index, (kind, count) in enumerate(kinds.most_common(), 1):
         covered += count
         if index <= args.top:
             print(f"    {count:6} {100 * covered / len(seen):5.1f}% {kind}")
+    arches = r"(native_bridge_)?(lfi_)?(x86_64_silvermont|arm64_armv8-a|x86_64|x86|common)"
+    kinds = collections.Counter(re.sub(arches, "ARCH", v) for n, v in seen if types.get((n, v), "").startswith("cc_"))
+    print(f"C and C++ variants, {len(kinds)} kinds:", dict(kinds.most_common(args.top)))
+    if args.save:
+        with open(args.save, "w", encoding="utf-8") as f:
+            f.writelines(f"{name}\t{variant}\n" for name, variant in sorted(seen))
     print("First reached through:", dict(tags.most_common(25)))
 
 
@@ -150,10 +183,12 @@ def main():
     variants = commands.add_parser("variants")
     variants.add_argument("aosp")
     variants.add_argument("reference")
+    variants.add_argument("--only", help="a file from reachable --save: leave out all other modules")
     variants.set_defaults(func=check_variants)
     reachable = commands.add_parser("reachable")
     reachable.add_argument("reference")
     reachable.add_argument("modules", nargs="*")
+    reachable.add_argument("--save", help="write the names and variants to a file")
     reachable.add_argument("--top", type=int, default=100)
     reachable.set_defaults(func=check_reachable)
     args = parser.parse_args()

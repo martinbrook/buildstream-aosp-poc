@@ -46,6 +46,27 @@ class TestVariants(unittest.TestCase):
                                target: { android: { compile_multilib: "32" }, host: { compile_multilib: "64" } } }"""
         self.assertEqual(self._variants(text, LINUX, LINUX_32, ARM64, ARM), ["linux_glibc x86_64", "android arm"])
 
+    def test_multilib_for_windows_only(self):
+        text = """cc_library { name: "x", host_supported: true, compile_multilib: "both", device_supported: false,
+                               target: { windows: { compile_multilib: "first" } } }"""
+        self.assertEqual(self._variants(text, LINUX, LINUX_32, *WINDOWS),
+                         ["linux_glibc x86_64", "linux_glibc x86", "windows x86"])
+
+    def test_nothing_to_build_for(self):
+        self.assertEqual(self._variants('cc_binary { name: "x", compile_multilib: "32" }', ARM64), ["android"])
+
+    def test_lfi(self):
+        self.assertEqual(self._variants('cc_binary { name: "x", lfi_supported: true }', ARM64),
+                         ["android lfi_arm64_armv8-a", "android arm64_armv8-a"])
+
+    def test_sdk(self):
+        self.assertEqual(self._variants('sdk { name: "x", host_supported: true }', LINUX, ARM64),
+                         ["linux_glibc common", "android common", "common_os"])
+
+    def test_rust_test(self):
+        self.assertEqual(self._variants('rust_test { name: "x", host_supported: true }', LINUX, LINUX_32, ARM64, ARM),
+                         ["linux_glibc x86_64", "android arm64_armv8-a", "android arm"])
+
     def test_cross(self):
         self.assertEqual(self._variants('cc_binary_host { name: "x" }', LINUX, *WINDOWS),
                          ["linux_glibc x86_64", "windows x86"])
