@@ -61,6 +61,18 @@ class CcActionsTest(unittest.TestCase):
         actions = self._actions("""cc_binary { name: "x", host_supported: true, srcs: ["a.c"], PLAIN }""", CcVariant(HOST))
         self.assertEqual(actions["x/linux_glibc_x86_64/x"][0], "ld")
 
+    def test_static_binary(self):
+        """The C library is there on its own and in the group. What is for a system goes first."""
+        libraries = "\n".join(f'cc_library_static {{ name: "{n}", srcs: ["{n}.c"], PLAIN }}'
+                              for n in ("l", "m", "libc", "libm", "libunwind", "libc++_static", "libc++demangle"))
+        actions = self._actions("""cc_binary { name: "x", static_executable: true, srcs: ["a.c"], static_libs: ["l"],
+            target: { android: { static_libs: ["m"] } }, system_shared_libs: ["libc", "libm"], no_libcrt: true, nocrt: true,
+            lto: { never: true } }""" + libraries, CcVariant(DEVICE))
+        flags = actions["x/android_x86_64/unstripped/x"][2]["libFlags"]
+        self.assertEqual([w.split("/")[-1] for w in flags.split()], [
+            "m.a", "l.a", "libc++_static.a", "libc++demangle.a", "libm.a", "libc.a", "libunwind.a",
+            "-Wl,--start-group", "libc.a", "-Wl,--end-group"])
+
     def test_prebuilt(self):
         build = self._build("""cc_prebuilt_library_static { name: "x", srcs: ["x.a"], PLAIN }""",
                             CcVariant(DEVICE, link="static"))

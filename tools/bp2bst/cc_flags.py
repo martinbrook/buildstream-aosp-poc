@@ -470,7 +470,8 @@ class CcFlags:
             elif dep.kind == "static":
                 rank = 3 if (3, dep.name) in order else 5
                 reexport = dep.name in reexported
-                if dep.name == "libunwind" and not self._uses_sdk(properties, variant) \
+                named = properties.strings("static_libs") + properties.group(variant.link).strings("static_libs")
+                if dep.name == "libunwind" and dep.name not in named and not self._uses_sdk(properties, variant) \
                         and not (module.type in BINARY_TYPES and properties.bool("static_executable")) \
                         and int(self._apex_level(variant)) > 29:
                     continue  # it is part of the platform since then
@@ -496,7 +497,10 @@ class CcFlags:
                 continue
             if rank in (4, 6, 11) and not dep.version and not dep.implementation:
                 resolved = self._stubs(module, properties, variant, other, resolved)
-            found.append((rank, order.get((rank, dep.name), index), Edge(dep, other, resolved, reexport, rank in (5, 6))))
+            ranks = [rank]
+            if rank == 3 and (5, dep.name) in order:
+                ranks.append(5)  # a static program has the C library on its own and in the group at the end
+            found += [(r, order.get((r, dep.name), index), Edge(dep, other, resolved, reexport, r in (5, 6))) for r in ranks]
         return [edge for _, _, edge in sorted(found, key=lambda e: e[:2])]
 
     def _stubs(self, module: TreeModule, properties: Properties, variant: CcVariant, other: TreeModule,

@@ -21,6 +21,7 @@ from .variants import Target, linkable_images
 
 SYSTEM_LIBRARIES = ["libc", "libm", "libdl"]
 BUILTINS = "libclang_rt.builtins"
+GROUPED = {"libc", "libc_nomalloc", "libcompiler_rt"}  # that static programs link in a group with BUILTINS
 
 STATIC_TYPES = {
     "cc_library_static", "cc_library_host_static", "cc_prebuilt_library_static", "cc_atomslog_library_static",
@@ -634,6 +635,12 @@ class CcResolver:
                 lists.crt += ["crtbegin_static" if is_static_binary else "crtbegin_dynamic", "crtend_android"]
             if is_static_binary:
                 lists.static += properties.group("static").strings("static_libs") + system
+                if bionic:
+                    if not use_sdk and properties.string("stl") in ("", "system", "libc++_static", "c++_static"):
+                        lists.static += ["libm", "libc"]
+                    grouped = [n for n in lists.static if n in GROUPED]
+                    lists.static = [n for n in lists.static if n not in GROUPED]
+                    lists.late_static = grouped + lists.late_static
             else:
                 lists.late_shared += system
                 shared = properties.group("shared")
@@ -727,7 +734,7 @@ class CcResolver:
             name = "libc++_static" if static else "libc++"
         (lists.shared if name == "libc++" else lists.static).append(name)
         if bionic:
-            lists.static += ["libc++demangle", "libunwind"] + (["libm", "libc"] if is_static_binary else [])
+            lists.static += ["libc++demangle"] + (["libm", "libc"] if is_static_binary else []) + ["libunwind"]
 
 
 def native_api_level(version: str, minimum: int = MIN_SDK_VERSION) -> str:

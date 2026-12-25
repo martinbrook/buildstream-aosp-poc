@@ -4,7 +4,7 @@ Soong lets properties be set for some targets only, for example
 `arch: { arm64: { srcs: [...] } }` and `target: { android: { ... } }`.
 """
 
-from typing import TYPE_CHECKING, List, Optional, Union
+from typing import TYPE_CHECKING, List, Optional, Set, Union
 
 from . import ast
 from .evaluator import extract_bool, extract_string, extract_string_list, merge
@@ -78,15 +78,23 @@ PREPENDED = {
 ARCH_FEATURES = {"silvermont": ["ssse3", "sse4", "sse4_1", "sse4_2", "aes_ni", "popcnt"]}
 
 
-def merge_specific(base: ast.MapExpr, specific: ast.MapExpr) -> ast.MapExpr:
+def _prepended(module_type: str) -> Set[str]:
+    if module_type == "cc_object":
+        return PREPENDED | {"shared_libs"}
+    if module_type.startswith("rust_") and not module_type.startswith("rust_bindgen"):
+        return PREPENDED - {"static_libs", "whole_static_libs"}
+    return PREPENDED
+
+
+def merge_specific(base: ast.MapExpr, specific: ast.MapExpr, prepended: Set[str]) -> ast.MapExpr:
     merged = merge(base, specific)
     properties = []
     for item in merged.properties:
         first, last = base.get(item.name), specific.get(item.name)
         value = item.value
         if isinstance(first, ast.MapExpr) and isinstance(last, ast.MapExpr) and item.name not in ("shared", "static"):
-            value = merge_specific(first, last)
-        elif item.name in PREPENDED and isinstance(first, ast.ListExpr) and isinstance(last, ast.ListExpr):
+            value = merge_specific(first, last, prepended)
+        elif item.name in prepended and isinstance(first, ast.ListExpr) and isinstance(last, ast.ListExpr):
             value = merge(last, first)
         properties.append(ast.Property(item.name, value))
     return ast.MapExpr(properties)
@@ -97,6 +105,7 @@ class Properties:
 
     def __init__(self, module: ast.Module, arch: Union[str, "Target"]):
         self._target: Optional[ast.Expression] = module.get("target")
+        prepended = _prepended(module.type)
         flat = ast.MapExpr(
             properties=[p for p in module.properties if p.name not in ("arch", "multilib", "target")]
         )
@@ -107,10 +116,10 @@ class Properties:
             if isinstance(specific, ast.MapExpr):
                 specific = specific.get(name)
                 if isinstance(specific, ast.MapExpr):
-                    flat = merge_specific(flat, specific)
+                    flat = merge_specific(flat, specific, prepended)
                     for feature in features if group == "arch" else ():
                         if isinstance(specific.get(feature), ast.MapExpr):
-                            flat = merge_specific(flat, specific.get(feature))
+                            flat = merge_specific(flat, specific.get(feature), prepended)
         self.map = flat
 
     @classmethod
