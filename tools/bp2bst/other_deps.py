@@ -8,7 +8,9 @@ DepsMutator() functions in build/soong.
 from dataclasses import replace
 from typing import Callable, Dict, List, Optional, Tuple
 
+from . import ast
 from .cc_deps import CC_TYPES, CcVariant, Dep, _unique
+from .evaluator import merge
 from .java_deps import JAVA_TYPES, NO_APEX_TYPES, JavaResolver, common
 from .properties import Properties
 from .rust_deps import RUST_TYPES
@@ -132,15 +134,21 @@ class OtherResolver(JavaResolver):
 
     # ---- APEXes and images ---------------------------------------------------------------
 
+    def _packaging(self, module: TreeModule, target: Target) -> Properties:
+        """The properties of a module that itself chooses which of arch and multilib apply, for each architecture."""
+        evaluated = self.tree.evaluate(module, replace(self.config, os=target.os, arch=target.arch))
+        android = Properties(evaluated, target).target("android")
+        return Properties.of(merge(ast.MapExpr(evaluated.properties), android.map))
+
     def _multi_targets(self, properties: Properties, default: str) -> List[Target]:
         """The architectures that something for all of them has native code for."""
-        multilib = properties.target("android").string("compile_multilib") \
-            or properties.string("compile_multilib") or default
+        multilib = properties.string("compile_multilib") or default
         targets = [t for t in self.targets if t.is_device
                    and (not t.native_bridge or properties.bool("native_bridge_supported"))]
         return choose_targets("first" if multilib == COMMON else multilib, targets, False)
 
     def _apex_bundle(self, module, properties, variant) -> List[Dep]:
+        properties = self._packaging(module, variant.target)
         result = [Dep("key", properties.string("key"))]
         for index, target in enumerate(self._multi_targets(properties, "both")):
             multilib = properties.group("multilib")
@@ -182,6 +190,7 @@ class OtherResolver(JavaResolver):
         return result
 
     def _filesystem(self, module, properties, variant) -> List[Dep]:
+        properties = self._packaging(module, variant.target)
         partitions = properties.group("android_filesystem_deps")
         result = [Dep("partition", partitions.string(p)) for p in ("system", "system_ext", "product")]
         result += [Dep("partition", n) for n in properties.strings("include_files_of")

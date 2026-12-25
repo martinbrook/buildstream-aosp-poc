@@ -53,7 +53,7 @@ SAME_APEX = {"static lib", "implementation", "permissions", "jni", "content"}
 # These name other modules, but not as files
 NOT_PATHS = {
     "libs", "static_libs", "plugins", "kotlin_plugins", "exported_plugins", "errorprone", "lint", "api_srcs",
-    "droiddoc_option_files",
+    "droiddoc_option_files", "tools",
 }
 
 LEGACY_CORE = ["legacy.core.platform.api.stubs", "core-lambda-stubs"]
