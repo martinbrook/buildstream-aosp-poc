@@ -28,12 +28,12 @@ import os
 import re
 import sys
 
+from . import product as products
 from .cc_deps import CC_TYPES, SYSTEM_LIBRARIES, CcVariant
 from .evaluator import EvalError
 from .graph import walk
 from .java_deps import JAVA_TYPES, OVERRIDE_TYPES, common
 from .other_deps import OtherResolver
-from .product import load_soong_variables
 from .rust_deps import RUST_TYPES
 from .tree import NAME_SUFFIXES, Tree
 from .variants import COMMON, COMMON_OS, MODULE_TYPES, Target, Variant, base_variants
@@ -113,11 +113,14 @@ def parse_java_variant(name, targets, overrides):
 
 
 def load_product(args):
-    return load_soong_variables(sorted(glob.glob(os.path.join(args.reference, "*.variables"))))
+    if args.product_dir:
+        return products.load_product(args.product_dir, args.aosp)
+    return products.load_soong_variables(sorted(glob.glob(os.path.join(args.reference, "*.variables"))))
 
 
 def load_tree(args, product):
-    tree = Tree.load(args.aosp, product.soong_config, product_file=args.images)
+    images = args.images or args.product_dir and os.path.join(args.product_dir, "images.bp")
+    tree = Tree.load(args.aosp, product.soong_config, product_file=images)
     product.settings.root = args.aosp
     product.settings.product = args.product
     print(f"{tree.generate(product.config, product.settings)} modules that others create")
@@ -433,13 +436,15 @@ def main():
     variants.add_argument("aosp")
     variants.add_argument("--product", default="aosp_cf_x86_64_only_phone", help="for the names of overlays")
     variants.add_argument("reference")
-    variants.add_argument("--images", help="the images of the product, see products/")
+    variants.add_argument("--images", help="only the images of the product, with the settings of the reference")
+    variants.add_argument("--product-dir", help="use our product, such as products/aosp_cf_x86_64_only_phone")
     variants.add_argument("--only", help="a file from reachable --save: leave out all other modules")
     variants.set_defaults(func=check_variants)
     deps = commands.add_parser("deps")
     deps.add_argument("aosp")
     deps.add_argument("reference")
-    deps.add_argument("--images", help="the images of the product, see products/")
+    deps.add_argument("--images", help="only the images of the product, with the settings of the reference")
+    deps.add_argument("--product-dir", help="use our product, such as products/aosp_cf_x86_64_only_phone")
     deps.add_argument("--product", default="aosp_cf_x86_64_only_phone", help="for the names of overlays")
     deps.add_argument("--only", help="a file from reachable --save: leave out all other variants")
     deps.add_argument("--examples", type=int, default=6)
@@ -448,7 +453,8 @@ def main():
     walked.add_argument("aosp")
     walked.add_argument("reference")
     walked.add_argument("modules", nargs="*")
-    walked.add_argument("--images", help="the images of the product, see products/")
+    walked.add_argument("--images", help="only the images of the product, with the settings of the reference")
+    walked.add_argument("--product-dir", help="use our product, such as products/aosp_cf_x86_64_only_phone")
     walked.add_argument("--product", default="aosp_cf_x86_64_only_phone", help="for the names of overlays")
     walked.add_argument("--needed", help="a file from reachable --save, to compare with")
     walked.add_argument("--examples", type=int, default=3)

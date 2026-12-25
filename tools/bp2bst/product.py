@@ -1,17 +1,38 @@
 """The settings of a product, as Soong gets them from the product makefiles.
 
-These are read from the soong.variables files of a Soong build, to check the
-converter against it. Builds are meant to use a file of our own instead.
+A product of ours is a directory under products/ with two files:
+    settings.yaml  what we need of these settings, by the names they have in Soong, and "release_config"
+    images.bp      the images of the product: see import_product.py
+
+To check the converter against Soong, the settings can also come from the soong.variables files
+of a Soong build. "python3 -m tools.bp2bst.product RELEASE_CONFIG VARIABLES..." prints the settings.yaml for these.
 """
 
 import json
+import os
+import sys
 from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Optional
 
+import yaml
+
+from . import release_config
 from .evaluator import BuildConfig
 from .generate import Settings
 from .tree import SoongConfig
 from .variants import Target
+
+# The variables that from_soong_variables() uses, without the build flags, which come from the release configuration
+VARIABLES = [
+    "AAPTCharacteristics", "AfdoProfiles", "Always_use_prebuilt_sdks", "ApexBootJars", "BoardSepolicyVers", "BootJars",
+    "BuildFromSourceStub", "CFIExcludePaths", "CFIIncludePaths", "CrossHost", "CrossHostArch", "CrossHostSecondaryArch",
+    "Debuggable", "DeviceArch", "DeviceArchVariant", "DeviceCpuVariant", "DeviceSecondaryArch",
+    "DeviceSecondaryArchVariant", "DeviceSecondaryCpuVariant", "EnableCFI", "Eng", "HostArch", "HostSecondaryArch",
+    "NativeBridgeArch", "NativeBridgeArchVariant", "NativeBridgeCpuVariant", "NativeBridgeSecondaryArch",
+    "NativeBridgeSecondaryArchVariant", "NativeBridgeSecondaryCpuVariant", "PlatformSepolicyCompatVersions",
+    "Platform_sdk_extension_version", "Platform_sdk_version_full", "ReleaseAconfigValueSets", "SanitizeDevice",
+    "SelinuxIgnoreNeverallows", "Unbundled_build", "VendorVars", "VendorVarTypes",
+]
 
 ARCHES_64_BIT = {"arm64", "riscv64", "x86_64"}
 
@@ -24,15 +45,30 @@ class Product:
     settings: Settings = field(default_factory=Settings)
 
 
+def load_product(directory: str, aosp: str) -> Product:
+    """A product of ours, for a checkout of AOSP."""
+    with open(os.path.join(directory, "settings.yaml"), encoding="utf-8") as f:
+        settings = yaml.safe_load(f)
+    flags = release_config.load(os.path.join(aosp, "build", "release"), settings.pop("release_config"))
+    unknown = settings.keys() - set(VARIABLES)
+    if unknown:
+        raise ValueError(f"settings that nothing uses: {', '.join(sorted(unknown))}")
+    return from_soong_variables(settings, flags)
+
+
 def load_soong_variables(paths: List[str]) -> Product:
+    return from_soong_variables(_read_variables(paths))
+
+
+def _read_variables(paths: List[str]) -> Dict[str, Any]:
     variables: Dict[str, Any] = {}
     for path in paths:
         with open(path, encoding="utf-8") as f:
             variables.update(json.load(f))
-    return from_soong_variables(variables)
+    return variables
 
 
-def from_soong_variables(variables: Dict[str, Any]) -> Product:
+def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, Any]] = None) -> Product:
     soong_config = {
         namespace: {
             name: _typed(value, variables.get("VendorVarTypes", {}).get(namespace, {}).get(name))
@@ -40,12 +76,13 @@ def from_soong_variables(variables: Dict[str, Any]) -> Product:
         }
         for namespace, values in variables.get("VendorVars", {}).items()
     }
-    types = variables.get("BuildFlagTypes", {})
-    flags = {
-        name: value == "true" if types.get(name) == "bool" else value
-        for name, value in variables.get("BuildFlags", {}).items()
-        if types.get(name) in ("bool", "string")
-    }
+    if flags is None:
+        types = variables.get("BuildFlagTypes", {})
+        flags = {
+            name: value == "true" if types.get(name) == "bool" else value
+            for name, value in variables.get("BuildFlags", {}).items()
+            if types.get(name) in ("bool", "string")
+        }
     config = BuildConfig(
         arch=variables.get("DeviceArch", "x86_64"), release_flags=flags, soong_config=soong_config
     )
@@ -119,3 +156,17 @@ def _targets(variables: Dict[str, Any]) -> List[Target]:
 
 def arch_variation(arch: str, arch_variant: Optional[str], cpu_variant: Optional[str]) -> str:
     return "_".join([arch] + [v for v in (arch_variant, cpu_variant) if v and v not in (arch, "generic")])
+
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    variables = _read_variables(sys.argv[2:])
+    settings: Dict[str, Any] = {"release_config": sys.argv[1]}
+    settings.update((n, variables[n]) for n in VARIABLES if variables.get(n) not in (None, "", [], {}))
+    print("# The settings of a product: see tools/bp2bst/product.py")
+    print(yaml.safe_dump(settings, sort_keys=False, width=1000), end="")
+
+
+if __name__ == "__main__":
+    main()

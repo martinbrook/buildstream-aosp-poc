@@ -2,12 +2,13 @@
 
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 from bp2bst.check import base_of
-from bp2bst.product import from_soong_variables
+from bp2bst.product import from_soong_variables, load_product
 from bp2bst.variants import Variant
 
 VARIABLES = {
@@ -34,6 +35,24 @@ class TestProduct(unittest.TestCase):
         self.assertEqual(product.config.release_flags, {"RELEASE_A": True, "RELEASE_B": "text"})
         self.assertTrue(product.config.product_variables["debuggable"])
         self.assertFalse(product.config.product_variables["eng"])
+
+    def test_own_product(self):
+        with tempfile.TemporaryDirectory() as directory:
+            def write(path, text):
+                os.makedirs(os.path.dirname(os.path.join(directory, path)), exist_ok=True)
+                with open(os.path.join(directory, path), "w", encoding="utf-8") as f:
+                    f.write(text)
+
+            write("build/release/release_config_map.textproto", "")
+            write("build/release/release_configs/r1.textproto", 'name: "r1"\n')
+            write("build/release/flag_values/r1/RELEASE_A.textproto", 'name: "RELEASE_A"\nvalue: {\n  bool_value: true\n}\n')
+            write("p/settings.yaml", "release_config: r1\nDeviceArch: x86_64\nDebuggable: true\n")
+            product = load_product(os.path.join(directory, "p"), directory)
+            self.assertEqual([t.variation for t in product.targets], ["x86_64"])
+            self.assertEqual(product.config.release_flags, {"RELEASE_A": True})
+            write("p/settings.yaml", "release_config: r1\nDebugable: true\n")
+            with self.assertRaisesRegex(ValueError, "Debugable"):
+                load_product(os.path.join(directory, "p"), directory)
 
     def test_variant_names(self):
         arches = ["native_bridge_arm64_armv8-a", "x86_64_silvermont", "common", "x86_64", "x86"]
