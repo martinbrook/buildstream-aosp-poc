@@ -1,6 +1,6 @@
 {
   "external/pcre/include": ["external/pcre/src/pcre2.h.generic"],
-  "frameworks/native/libs/binder/ndk": ["frameworks/native/libs/binder/BuildFlags.h"],
+  "frameworks/native/libs/binder/ndk": ["frameworks/native/libs/binder/BuildFlags.h", "frameworks/native/libs/binder/Utils.h"],
   "system/core/libprocessgroup/setup": ["system/core/libprocessgroup/internal.h"],
   "system/core/libprocessgroup/util": ["system/core/libprocessgroup/internal.h"]
 }

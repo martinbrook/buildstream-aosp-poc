@@ -700,8 +700,10 @@ class Elements:
                 need(path, depends)
         for path in recipe.uses:
             need(path, depends)
-        for directory_ in unique(self._source_dirs(recipe)):
+        for directory_ in unique(self._source_dirs(recipe) + recipe.include_dirs):
             # Sources can include others as well
+            if directory_.startswith("out/") or self._provider(directory_):
+                continue
             for path in self.files.find(f"{directory_}/*"):
                 if INCLUDED.search(path):
                     need(path, depends)
