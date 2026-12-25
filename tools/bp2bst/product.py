@@ -53,7 +53,7 @@ def from_soong_variables(variables: Dict[str, Any]) -> Product:
         device_primary_arch=config.arch,
         debuggable=bool(variables.get("Debuggable")),
         eng=bool(variables.get("Eng")),
-        build_from_text_stub=bool(variables.get("Build_from_text_stub")),
+        build_from_text_stub=not variables.get("BuildFromSourceStub"),
         selinux_ignore_neverallows=bool(variables.get("SelinuxIgnoreNeverallows")),
         unbundled_build=bool(variables.get("Unbundled_build")),
         always_use_prebuilt_sdks=bool(variables.get("Always_use_prebuilt_sdks")),

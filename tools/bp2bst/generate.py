@@ -54,6 +54,9 @@ class Settings:
     # The boot class path, as in "platform:framework" or "com.android.art:core-oj"
     boot_jars: List[str] = field(default_factory=list)
     apex_boot_jars: List[str] = field(default_factory=list)
+    # What the boot image to test ART with has besides the boot class path: see art/build/boot
+    art_test_jars: List[str] = field(
+        default_factory=lambda: ["platform:core-icu4j-host", "platform:conscrypt-host"])
     # Glob patterns relative to root, can be replaced for tests
     find: Optional[Callable[[str], List[str]]] = None
 
@@ -493,7 +496,11 @@ def _java_sdk_library(parent: Parent):
             args=" ".join(_droidstubs_args(parent, scope)), output_javadoc_comments=scope.name == "public" or None,
             previous_api=f":{_latest_api(parent, scope)}",
             check_api={"current": {"api_file": f"{api_dir}/{scope.file_prefix}current.txt",
-                                   "removed_api_file": f"{api_dir}/{scope.file_prefix}removed.txt"}}, **common)
+                                   "removed_api_file": f"{api_dir}/{scope.file_prefix}removed.txt"},
+                       "last_released": {
+                           "api_file": f":{_latest_api(parent, scope)}",
+                           "removed_api_file": f":{_latest_api(parent, scope, removed=True)}",
+                           "baseline_file": f":{_latest_incompatibilities(parent, scope)}"}}, **common)
 
         annotations = parent.flag("annotations_enabled") and extract_string(system_modules) != "none"
         no_system_modules = extract_string(system_modules) == "none"
@@ -521,10 +528,10 @@ def _java_sdk_library(parent: Parent):
                 enable_validation=True, stubs_type="everything", sdk_version=parent.raw("sdk_version"),
                 previous_api=f":{_latest_api(parent, scope)}", **common)
 
+        shared = parent.flag("shared_library", default=True) and not parent.flag("api_only")
         top_level = dict(
             sdk_version=_stubs_sdk_version(parent, scope), is_stubs_module=True, stub_contributing_api=scope.name,
-            compile_dex=True if not parent.flag("shared_library", default=True) else parent.raw("compile_dex"),
-            **common)
+            compile_dex=parent.raw("compile_dex") if shared else True, **common)
         parent.create("java_library", stubs,
                       static_libs=[f"{stubs}.from-{'text' if from_text else 'source'}"], **top_level)
         parent.create("java_library", exportable, static_libs=[f"{exportable}.from-source"], **top_level)
@@ -554,6 +561,7 @@ def _sdk_library_implementation(parent: Parent, libs: List[str], static_libs: Li
     own = {
         p.name: p.value for p in parent.module.properties if p.name not in SDK_LIBRARY_ONLY and p.name not in INHERITED
     }
+    own.setdefault("installable", True)
     own.update(libs=libs + parent.list("impl_only_libs"), stem=parent.name, sdk_library=parent.name,
                static_libs=static_libs + parent.list("impl_only_static_libs"))
     parent.create("java_library", f"{parent.name}.impl", **own)
@@ -561,7 +569,7 @@ def _sdk_library_implementation(parent: Parent, libs: List[str], static_libs: Li
         parent.create(
             "sdk_library_xml", f"{parent.name}.xml", lib_name=parent.name,
             sdk_library_min_api_level=parent.text("min_sdk_version") or "current",
-            impl_only_libs=parent.raw("impl_only_libs"), libs=libs,
+            impl_only_libs=parent.raw("impl_only_libs"), libs=[n for n in libs if n not in ("ext", "framework")],
             **{p: parent.raw(p) for p in ("apex_available", "on_bootclasspath_since", "on_bootclasspath_before",
                                           "min_device_sdk", "max_device_sdk", "uses_libs")})
 
@@ -584,13 +592,22 @@ def latest_api(name: str, stem: str, scope: str, removed: bool = False, may_be_m
     return f"{stem or name}{'-removed' if removed else ''}.api.combined.{scope}.latest"
 
 
-def _latest_api(parent: Parent, scope: ApiScope) -> str:
-    return latest_api(parent.name, parent.text("dist_stem") or "", scope.name,
-                      may_be_missing=bool(parent.flag("unsafe_ignore_missing_latest_api")))
+def _latest_api(parent: Parent, scope: ApiScope, removed: bool = False) -> str:
+    return latest_api(parent.name, parent.text("dist_stem") or "", scope.name, removed,
+                      bool(parent.flag("unsafe_ignore_missing_latest_api")))
+
+
+def _latest_incompatibilities(parent: Parent, scope: ApiScope) -> str:
+    if parent.flag("unsafe_ignore_missing_latest_api"):
+        return _latest_api(parent, scope)
+    return f"{parent.text('dist_stem') or parent.name}-incompatibilities.api.{scope.name}.latest"
 
 
 def _stubs_sdk_version(parent: Parent, scope: ApiScope) -> str:
-    own = parent.text(scope.property, "sdk_version") or parent.text("sdk_version") or ""
+    explicit = parent.text(scope.property, "sdk_version")
+    if explicit:
+        return explicit
+    own = parent.text("sdk_version") or ""
     if own == "none" or own.startswith("core_"):
         return own
     return {"public": "current", "module-lib": "module_current"}.get(

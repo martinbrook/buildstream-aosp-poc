@@ -8,7 +8,7 @@ covered, unless a module names them itself.
 
 import re
 from dataclasses import dataclass, field, replace
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from . import ast
 from .cc_deps import CC_TYPES, CcVariant, Dep, _sources, _unique
@@ -41,20 +41,32 @@ JAVA_TYPES = LIBRARY_TYPES | BINARY_TYPES | APP_TYPES | OVERRIDE_TYPES | IMPORT_
 
 # These are installed, and so compiled to dex files, unless they say otherwise
 INSTALLABLE_TYPES = BINARY_TYPES | APP_TYPES | {
-    "java_library", "java_library_host", "java_test", "java_test_host", "java_fuzz", "java_sdk_library"}
+    "java_library_host", "java_test", "java_test_host", "java_fuzz"}
 
 # A module for an APEX always gets a variant of its own here, not one that several APEXes share
 UNIQUE_APEX_TYPES = {
-    "bootclasspath_fragment", "systemserverclasspath_fragment", "platform_systemserverclasspath", "java_sdk_library",
-    "java_sdk_library_import", "sdk_library_xml",
+    "bootclasspath_fragment", "systemserverclasspath_fragment", "platform_systemserverclasspath", "sdk_library_xml",
+}
+# These have no variants for APEXes
+NO_APEX_TYPES = {
+    "java_api_library", "java_device_for_host", "java_host_for_device", "java_genrule_combiner", "java_system_modules",
+    "java_system_modules_import", "droidstubs", "droiddoc", "javadoc", "prebuilt_stubs_sources", "java_genrule",
 }
 # What becomes part of the same APEX as the module that needs it
 SAME_APEX = {"static lib", "implementation", "permissions", "jni", "content"}
+# These name other modules, but not as files
+NOT_PATHS = {
+    "libs", "static_libs", "plugins", "kotlin_plugins", "exported_plugins", "errorprone", "lint", "api_srcs",
+    "droiddoc_option_files",
+}
 
 LEGACY_CORE = ["legacy.core.platform.api.stubs", "core-lambda-stubs"]
 STABLE_CORE = ["stable.core.platform.api.stubs", "core-lambda-stubs"]
 FRAMEWORK = ["ext", "framework"]
 KOTLIN = ["kotlin-stdlib", "kotlin-stdlib-jdk7", "kotlin-stdlib-jdk8", "kotlin-annotations"]
+
+ANNOTATIONS = "framework-annotations-lib"
+GENERATING_EXTENSIONS = (".aidl", ".proto", ".logtags")
 
 # The libraries that were part of the framework before some API level
 COMPAT_LIBRARIES = ["android.hidl.manager-V1.0-java", "android.hidl.base-V1.0-java"]
@@ -107,6 +119,10 @@ def parse_sdk_version(text: str) -> Tuple[str, str]:
 
 class JavaResolver(NativeResolver):
     """The dependencies between the modules of a tree, with those of Java."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._source_extensions: Dict[Tuple[int, int], Set[str]] = {}
 
     def deps(self, module: TreeModule, variant: CcVariant) -> List[Dep]:
         if module.type not in JAVA_TYPES:
@@ -258,6 +274,7 @@ class JavaResolver(NativeResolver):
         result += self._uses_library_of(module, properties, libs)
         result += [Dep("lib", n) for n in libs]
         result += [Dep("static lib", n) for n in static_libs]
+        result += self._annotations(module, properties, libs + static_libs)
         result += [Dep("lib", n) for n in properties.strings("exported_static_libs")
                    + properties.strings("hiddenapi_additional_annotations")]
         plugins = [n for p in ("plugins", "kotlin_plugins", "exported_plugins") for n in properties.strings(p)]
@@ -273,7 +290,9 @@ class JavaResolver(NativeResolver):
         result += [Dep("plugin", n, target=host) for n in plugins]
 
         srcs, proto = properties.strings("srcs"), properties.group("proto")
-        if any(s.endswith(".proto") for s in srcs) and not proto.string("plugin"):
+        if proto.string("plugin"):
+            result.append(Dep("proto plugin", f"protoc-gen-{proto.string('plugin')}", target=self.first_target(False)))
+        elif any(s.endswith(".proto") for s in srcs):
             kind = proto.string("type", "lite")
             kind = kind if kind.startswith("kotlin-") else f"java-{kind}"
             result += [Dep("static lib", f"libprotobuf-{kind}")] if kind != "java-stream" else []
@@ -289,7 +308,7 @@ class JavaResolver(NativeResolver):
                 names + (COMPAT_LIBRARIES + OPTIONAL_COMPAT_LIBRARIES if compat else [])]
 
     def _uses_library_of(self, module: TreeModule, properties: Properties, libs: List[str]) -> List[Dep]:
-        """The implementations of the libraries that a module only has the stubs of."""
+        """The implementations of the shared libraries that a module only has the stubs of."""
         result = []
         for name in libs:
             found = self.find(name, module)
@@ -298,18 +317,36 @@ class JavaResolver(NativeResolver):
             theirs = self.properties(found, self.common_target(device=True))
             library = found.name if found.type.startswith("java_sdk_library") else theirs.string("sdk_library")
             owner = self.find(library, found) if library else None
-            if owner is not None and self.properties(owner, self.common_target(device=True)).bool("shared_library", True):
+            if owner is not None and is_shared_library(self.properties(owner, self.common_target(device=True))):
                 result.append(Dep("uses library", library))
         return result
+
+    def _annotations(self, module: TreeModule, properties: Properties, libs: List[str]) -> List[Dep]:
+        """The annotations that generated code uses: see shouldAddFrameworkAnnotationsLib()."""
+        if ANNOTATIONS in [module.name, *libs] or self.find(ANNOTATIONS, module) is None:
+            return []
+        extensions = self._extensions(module, properties)
+        if not extensions or extensions == {".proto"} and properties.group("proto").string("type") != "stream":
+            return []
+        return [Dep("lib", ANNOTATIONS)]
+
+    def _extensions(self, module: TreeModule, properties: Properties) -> Set[str]:
+        """Which kinds of sources that code is generated from a module has, also through filegroups."""
+        key = (id(module), id(properties))
+        if key not in self._source_extensions:
+            self._source_extensions[key] = set()  # for those that contain themselves
+            result = {ext for s in properties.strings("srcs") if ":" not in s
+                      for ext in GENERATING_EXTENSIONS if s.endswith(ext)}
+            for name in _sources(properties):
+                found = self.find(name, module)
+                if found is not None and found.type == "filegroup":
+                    result |= self._extensions(found, self.properties(found, self.common_target(device=True)))
+            self._source_extensions[key] = result
+        return self._source_extensions[key]
 
     def _library(self, module, properties, variant) -> List[Dep]:
         result = self._uses_library(module, properties, False) + self._module(module, properties, variant)
         result.append(Dep("header jar", properties.string("header_jar_override").lstrip(":")))
-        library = properties.string("sdk_library")
-        if library and module.name.endswith(".impl"):
-            prebuilt = self.find(f"prebuilt_{library}", module)
-            if prebuilt is not None and prebuilt.is_prebuilt:
-                result.append(Dep("apex contributions", "all_apex_contributions"))
         if module.type == "java_test_host":
             for target in self._app_targets(module, properties, variant):
                 result += [Dep("data", n, target=target) for n in properties.strings("data_native_bins")]
@@ -446,10 +483,11 @@ class JavaResolver(NativeResolver):
             result += [Dep("latest api", name) for name in names if self.find(name, module) is not None]
         if not properties.bool("api_only"):
             result.append(Dep("implementation", f"{module.name}.impl"))
-            if properties.bool("shared_library", True):
+            if is_shared_library(properties):
                 result.append(Dep("permissions", f"{module.name}.xml"))
         libs = properties.strings("libs") + properties.strings("impl_only_libs")
-        return result + [Dep("lib", n) for n in libs] + self._uses_library_of(module, properties, libs)
+        result += [Dep("lib", n) for n in libs] + self._uses_library_of(module, properties, libs)
+        return result + self._annotations(module, properties, libs + properties.strings("static_libs"))
 
     def _sdk_library_import(self, module, properties, variant) -> List[Dep]:
         result = []
@@ -459,9 +497,9 @@ class JavaResolver(NativeResolver):
                 result.append(Dep("stubs", f"{module.name}.stubs{scope.suffix}"))
                 if group.strings("stub_srcs"):
                     result.append(Dep("stubs", f"{module.name}.stubs.source{scope.suffix}"))
-        names = [f"{module.name}.impl"] + [f"{module.name}.xml"] * properties.bool("shared_library", True)
+        names = [f"{module.name}.impl"] + [f"{module.name}.xml"] * is_shared_library(properties)
         if self.find(names[0], module) is not None:
-            result += [Dep(kind, n) for kind, n in zip(("implementation", "permissions"), names)
+            result += [Dep(kind, n) for kind, n in zip(("source implementation", "permissions"), names)
                        if self.find(n, module) is not None]
         return result
 
@@ -489,7 +527,7 @@ class JavaResolver(NativeResolver):
         return result
 
     def _bootclasspath_fragment(self, module, properties, variant) -> List[Dep]:
-        stubs = properties.group("api").strings("stub_libs") + properties.group("core_platform_api").strings("stub_libs")
+        stubs = [n for group in ("api", "core_platform_api") for n in properties.group(group).strings("stub_libs")]
         for name in properties.strings("additional_stubs"):
             if name == "android-non-updatable":
                 stubs += [f"{name}.stubs", f"{name}.stubs.system", f"{name}.stubs.test",
@@ -498,7 +536,6 @@ class JavaResolver(NativeResolver):
             else:
                 stubs.append(name)
         return (self._fragments(properties) + [Dep("hidden api stubs", n) for n in stubs]
-                + [Dep("apex contributions", "all_apex_contributions")]
                 + [Dep("content", n) for n in properties.strings("contents")])
 
     @staticmethod
@@ -514,13 +551,12 @@ class JavaResolver(NativeResolver):
         stubs.append(core)
         jars = settings.boot_jars + settings.apex_boot_jars
         implementations = [f"{j.partition(':')[2]}.impl" for j in jars]
-        return ([Dep("apex contributions", "all_apex_contributions")] + [Dep("hidden api stubs", n) for n in stubs]
+        return ([Dep("hidden api stubs", n) for n in stubs]
                 + self._jars(jars) + self._fragments(properties)
                 + [Dep("implementation of", n) for n in implementations if self.find(n, module) is not None])
 
     def _dex_bootjars(self, module, properties, variant) -> List[Dep]:
-        return ([Dep("apex contributions", "all_apex_contributions")]
-                + self._jars(self.settings.boot_jars + self.settings.apex_boot_jars)
+        return (self._jars(self.settings.boot_jars + self.settings.apex_boot_jars + self.settings.art_test_jars)
                 + [Dep("fragment", "platform-bootclasspath")])
 
     # ---- Files and variants --------------------------------------------------------
@@ -530,8 +566,8 @@ class JavaResolver(NativeResolver):
         result: List[Dep] = []
         others: List[Dep] = []
         for item in properties.map.properties:
-            if module.type == "java_sdk_library" and item.name in ("api_srcs", "droiddoc_option_files"):
-                continue  # only for the modules that it creates
+            if item.name in NOT_PATHS:
+                continue
             own = Properties.of(ast.MapExpr([item]))
             names = _sources(own, True)
             target: Optional[Target] = None
@@ -568,14 +604,16 @@ class JavaResolver(NativeResolver):
         result = CcVariant(target)
         if dep.kind == "overridden":
             result = replace(result, override=module.name)
-        if variant.apex and dep.kind in SAME_APEX:
-            unique = found.type in UNIQUE_APEX_TYPES
+        same_apex = dep.kind in SAME_APEX or module.type == "sdk_library_xml" and dep.kind == "lib"
+        if variant.apex and same_apex and found.type not in NO_APEX_TYPES:
+            unique = found.type in UNIQUE_APEX_TYPES or found.type.startswith("java_sdk_library") \
+                and is_shared_library(self.properties(found, target))
             result = replace(result, apex=variant.apex if unique else self.shared_apex_variation(module, variant.apex))
         return found, result
 
     def shared_apex_variation(self, module: TreeModule, name: str) -> str:
         """What the variant of a module for an APEX is called, when others that are alike can use it as well."""
-        if not name or re.match(r"apex\d+(_p)?$", name):
+        if not name or re.match(r"apex\d+(_p)?$|prebuilt_", name):
             return name
         found = self.find(name, module)
         if found is None:
@@ -585,6 +623,11 @@ class JavaResolver(NativeResolver):
         level = str(SDK_CODENAMES.get(level, level))
         suffix = "_p" if properties.bool("platform_apis") else ""
         return f"apex{level if level.isdigit() else 10000}{suffix}"
+
+
+def is_shared_library(properties: Properties) -> bool:
+    """Whether apps can name a java_sdk_library in <uses-library>, for which it has to have an implementation."""
+    return properties.bool("shared_library", True) and not properties.bool("api_only")
 
 
 def common(target: Target) -> Target:

@@ -36,7 +36,7 @@ class JavaDepsTest(unittest.TestCase):
         self.assertEqual(list(deps["bootclasspath"]), ["android_module_lib_stubs_current", "core-lambda-stubs"])
         self.assertEqual(list(deps["system modules"]), ["core-module-lib-stubs-system-modules"])
         self.assertNotIn("proguard", deps)
-        deps = self._deps('java_library { name: "x" }')
+        deps = self._deps('java_library { name: "x", installable: true }')
         self.assertEqual(list(deps["sdk lib"]), ["ext", "framework"])
         self.assertIn("legacy.core.platform.api.stubs", deps["proguard"])
         deps = self._deps('java_library { name: "x", vendor: true, sdk_version: "current" }')
@@ -53,6 +53,13 @@ class JavaDepsTest(unittest.TestCase):
         self.assertEqual(deps["lib"], {"b": "android_common"})
         self.assertEqual(deps["plugin"], {"p": "linux_glibc_common"})
         self.assertEqual(deps["source"], {"g": "", "g2": None})
+
+    def test_annotations(self):
+        text = """java_library { name: "x", srcs: [":g"], libs: [%s] } filegroup { name: "g", srcs: [":h"] }
+            filegroup { name: "h", srcs: ["**/*.%s"] } java_library { name: "framework-annotations-lib" }"""
+        self.assertIn("lib", self._deps(text % ("", "aidl")))
+        self.assertNotIn("lib", self._deps(text % ("", "proto")))
+        self.assertEqual(list(self._deps(text % ('"b"', "java"))["lib"]), ["b"])
 
     def test_app(self):
         text = """android_app { name: "x", sdk_version: "current", jni_libs: ["j"], use_embedded_native_libs: true,

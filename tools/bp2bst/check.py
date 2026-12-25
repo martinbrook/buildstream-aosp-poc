@@ -160,7 +160,7 @@ def check_deps(args):
             variants[name, variant].append(module)
     edges = collections.defaultdict(list)
     for name, variant, dep, dep_variant, tag in read_tsv(os.path.join(args.reference, "deps.tsv.gz")):
-        if (name, variant) in variants and tag not in OTHER_TAGS:
+        if (name, variant) in variants and tag not in OTHER_TAGS and dep != "all_apex_contributions":
             edges[name, variant].append((plain(dep), dep_variant, tag))
 
     results = {"C, C++ and Rust": collections.Counter(), "Java": collections.Counter()}
@@ -178,7 +178,9 @@ def check_deps(args):
         if others:
             continue
         java = module.type in JAVA_TYPES
-        parsed = parse_java_variant(variant, targets, overrides) if java else parse_variant(variant, targets, arches)
+        common_code = java and (not variant or f"_{COMMON}" in variant)
+        parsed = (parse_java_variant(variant, targets, overrides) if common_code
+                  else parse_variant(variant, targets, arches))
         if parsed is None or parsed.name != variant:
             record("not understood", f"{module.type} {name} {variant}")
             continue
