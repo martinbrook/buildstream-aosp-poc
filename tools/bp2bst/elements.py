@@ -9,11 +9,11 @@ are sources.
 import json
 import os
 import re
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 from .cc_actions import Action, unique
 from .cc_deps import BINARY_TYPES, CC_TYPES, CcVariant, _is_llndk, _is_public_stub, native_api_level
-from .cc_flags import INTERMEDIATES, CcFlags, Source, shell_escape
+from .cc_flags import INTERMEDIATES, NO_VARIANT, CcFlags, Source, shell_escape
 from .generators import BUILD_TOOLS, HOST_OUT, JDK, RUST_TOOLCHAIN, Generators, Recipe, Step, Unsupported
 from .git_tree import GitTree
 from .other_deps import GENRULE_TYPES
@@ -24,6 +24,7 @@ from .tree import TreeModule
 
 PYTHON = "prebuilts/build-tools/linux-x86/bin/py3-cmd"
 API_LEVELS = "out/soong/api_levels.json"
+NDK_SYSROOT = "out/soong/ndk/sysroot"  # an element of its own has the headers in it
 BUILD_NUMBER = "out/soong/build_number.txt"  # goes into some of the programs
 
 # What the elements written by hand contain
@@ -76,9 +77,10 @@ class Elements:
         self.files = files
         self.generators = Generators(self.flags, self._tool)
         self.clang = f"{clang_dir}/bin"
-        self._owners: Dict[str, Tuple[TreeModule, CcVariant]] = {}
+        self._owners: Dict[str, Tuple[Optional[TreeModule], CcVariant]] = {}
         self._ndk_files: Dict[str, str] = {}
         self._watch_directories()
+        self._owners[NDK_SYSROOT] = None, NO_VARIANT
         self.recipes: Dict[str, Recipe] = {}
         self._headers: Dict[str, List[str]] = {}
         self.unsupported: Dict[str, str] = {}
@@ -131,7 +133,9 @@ class Elements:
         owners = [self._owner(p) for p in unique(paths) if p.startswith("out/")]
         return [o for o in unique(owners) if o and o != directory]
 
-    def _recipe(self, module: TreeModule, variant: CcVariant) -> Recipe:
+    def _recipe(self, module: Optional[TreeModule], variant: CcVariant) -> Recipe:
+        if module is None:
+            return self.generators.ndk_headers()
         properties = self.resolver.properties(module, variant.target)
         if module.type in CC_TYPES | {"ndk_library"}:
             return self._native(module, properties, variant)
@@ -561,6 +565,11 @@ class Elements:
         self._headers = {d: self._reached(d, links, nested) for d in links}
         for directory, recipe in self.recipes.items():
             self._write_recipe(root, directory, recipe)
+
+    def write_group(self, root: str, name: str, directories: Iterable[str]):
+        """An element to build many others at once."""
+        names = sorted({self.element_name(d) for d in directories if d in self.recipes})
+        self._write(root, name, "\n".join(["kind: stack", "", "depends:"] + [f"- {_quote(n)}" for n in names]) + "\n")
 
     @staticmethod
     def _reached(directory: str, links: Dict[str, List[str]], nested: Dict[str, List[str]]) -> List[str]:

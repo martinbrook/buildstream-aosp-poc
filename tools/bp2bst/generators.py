@@ -422,6 +422,20 @@ class Generators:
                  [*sources, *self.flags.expand(module, NO_VARIANT, own.strings("include_files"), []), tool]),
             Step(f"cp {sources[0]} {copy}", [copy], sources[:1])])
 
+    def ndk_headers(self) -> Recipe:
+        """All those that the NDK consists of: see ndk_headers.go."""
+        recipe = Recipe()
+        for module in self.resolver.tree.all_modules():
+            if module.type != "ndk_headers":
+                continue
+            properties = self._interface(module)
+            start = os.path.normpath(os.path.join(module.path, properties.string("from")))
+            directory = os.path.join("out/soong/ndk/sysroot/usr/include", properties.string("to"))
+            for path in self.flags.expand(module, NO_VARIANT, properties.strings("srcs"), properties.strings("exclude_srcs")):
+                out = os.path.normpath(os.path.join(directory, os.path.relpath(path, start)))
+                recipe.steps.append(Step(f"cp {path} {out}", [out], [path]))
+        return recipe
+
     def tblgen(self, module: TreeModule) -> Recipe:
         """Those that external/llvm and external/clang bring along for Soong."""
         name = module.type.replace("_", "-")

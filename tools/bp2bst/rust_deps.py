@@ -129,6 +129,10 @@ class Resolver(CcResolver):
         elif device and not variant.image and not target.native_bridge:
             result += [Dep("llndk headers", name) for name in llndk]
 
+        # As in deps() in rust.go: of a name that is there twice, the last one counts
+        rlibs, rustlibs, macros, headers, shared_libs, static_libs, std_libraries, whole_static = (
+            list(dict.fromkeys(reversed(names)))[::-1] for names in (
+                rlibs, rustlibs, macros, headers, shared_libs, static_libs, std_libraries, whole_static))
         if variant.rust in ("rlib", "dylib") and kind in SOURCE_TYPES:
             result.append(Dep("rust source", module.name, rust="source"))
         if variant.link == "shared" and not variant.version and not _is_llndk(properties, variant):
@@ -142,28 +146,30 @@ class Resolver(CcResolver):
             result += [Dep("rust source", name, rust="source") for name in rustlibs if self._has_source(module, name)]
         result += [self._rust_dep(module, variant, name, ["rlib"], "rlib-core") for name in own.strings("no_std_rlibs")]
         result += [Dep("std", name, rust="dylib" if std == "dylib-std" else "rlib") for name in std_libraries]
-        result += [Dep("proc macro", name) for name in macros]
-        result += [Dep("whole static", name, "static") for name in whole_static]
-        result += [Dep("static", name, "static") for name in static_libs]
-        result += [Dep("header", name) for name in headers]
         use_sdk = self._uses_sdk(properties, variant)
+        from_ndk = []
         for name in shared_libs:
             library, _, version = name.partition("#")
             if use_sdk and library in self.ndk_libraries:
                 level = native_api_level(properties.string("sdk_version"))
-                result.append(Dep("shared", f"{library}.ndk", "shared", level))
+                from_ndk.append(Dep("shared", f"{library}.ndk", "shared", level))
             elif version == "impl":
                 result.append(Dep("shared", library, "shared", "", True))
             else:
                 version = native_api_level(version, 0) if variant.has_versions and version else ""
                 result.append(Dep("shared", library, "shared", version))
+        result += [Dep("whole static", name, "static") for name in whole_static]
+        result += [Dep("static", name, "static") for name in static_libs]
+        result += [Dep("header", name) for name in headers]
         level = ""
         if use_sdk:
             minimum = properties.string("min_sdk_version")
             level = native_api_level(properties.string("sdk_version") if minimum in ("", "apex_inherit") else minimum)
         result += [Dep("crt", name, "", level) for name in crt]
         result += [Dep("data", name, "shared") for name in own.strings("data_libs")]
+        result += from_ndk
         result += [Dep("data", name) for name in own.strings("data_bins")]
+        result += [Dep("proc macro", name) for name in macros]
         result += [Dep("source", name) for name in _sources(own, kind in TEST_TYPES)]
         result += [Dep("required", name) for name in
                    properties.strings("required") + properties.strings("vintf_fragment_modules")]

@@ -12,7 +12,7 @@ from typing import Dict, List, Tuple
 
 from .cc_actions import Action, Build, CcActions, unique
 from .cc_deps import CcVariant, _is_llndk
-from .cc_flags import CcFlags, Defaults
+from .cc_flags import CcFlags, Defaults, is_third_party
 from .properties import Properties
 from .rust_deps import BINARY_TYPES, LIBRARY_TYPES, SOURCE_TYPES, SYSROOT_TYPES
 from .soong_flags import go_string_list
@@ -335,8 +335,9 @@ class Actions(CcActions):
         linker += own.strings("ld_flags")
         is_library = kind in ("rlib", "dylib", "cdylib")
         if is_library:
-            rust += [f"-C metadata={module.name}",
-                     f"-C metadata={self.resolver.std_linkage(module, properties, variant)}"]
+            rust.append(f"-C metadata={module.name}")
+            if not module.type.startswith("rust_toolchain_"):
+                rust.append(f"-C metadata={self.resolver.std_linkage(module, properties, variant)}")
             if kind == "cdylib":
                 linker.append(f"-Wl,-soname={self._rust_name(module, own, kind)}")
         elif kind == "proc-macro":
@@ -435,7 +436,7 @@ class Actions(CcActions):
         flags += [f"--crate-type={kind}"] if kind else []
         flags += [f"--crate-name={crate}"] if crate else []
         flags += [f"--target={triple}", "--sysroot=/dev/null", "-C codegen-units=1"]
-        if not (module.path + "/").startswith(("external/", "vendor/", "hardware/", "prebuilts")):
+        if not is_third_party(module.path) and not module.path.startswith("prebuilts"):
             flags.append('-Zallow-features=""')
         return Action("rustc", [output], [root], {
             "rustcFlags": " ".join(flags), "linkerScriptFlags": script, "earlyLinkFlags": "-Wl,--as-needed",
