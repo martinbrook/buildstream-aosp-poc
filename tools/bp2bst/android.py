@@ -14,13 +14,13 @@ import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-from .cc_actions import CcActions
 from .cc_flags import CcFlags, Defaults
 from .check import load_tree, parse_variant
 from .elements import API_LEVELS, Elements, load_api_levels
 from .git_tree import GitTree
 from .other_deps import OtherResolver
 from .product import load_product
+from .rust_actions import Actions
 
 
 def check_out(files: GitTree, directory: str):
@@ -57,9 +57,10 @@ def main():
     product.settings.find = files.find
     tree = load_tree(args, product)
     resolver = OtherResolver(tree, product.config, product.settings, product.targets)
-    defaults = Defaults(os.path.join(args.aosp, "build", "soong"), product.config.release_flags,
+    soong = os.path.join(args.aosp, "build", "soong")
+    defaults = Defaults(soong, product.config.release_flags,
                         product.settings.page_size, product.settings.page_size_macro)
-    elements = Elements(CcActions(CcFlags(resolver, defaults)), files, defaults.clang_dir)
+    elements = Elements(Actions(CcFlags(resolver, defaults), soong), files, defaults.clang_dir)
 
     targets = {(t.os, t.variation): t for t in product.targets}
     arches = sorted({t.variation for t in product.targets}, key=len, reverse=True)
@@ -73,7 +74,7 @@ def main():
     output = os.path.join(args.output_dir, "elements")
     shutil.rmtree(os.path.join(output, "android"), ignore_errors=True)
     elements.write(output)
-    levels = load_api_levels(os.path.join(args.aosp, "build", "soong", "android"))
+    levels = load_api_levels(os.path.join(soong, "android"))
     with open(os.path.join(args.output_dir, "sources/android-tools/files", API_LEVELS), "w", encoding="utf-8") as f:
         json.dump(levels, f, sort_keys=True, separators=(",", ":"))
     print(f"{len(elements.recipes)} elements")

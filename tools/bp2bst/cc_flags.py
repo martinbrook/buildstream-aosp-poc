@@ -20,6 +20,8 @@ from .tree import TreeModule
 from .variants import Target
 
 # Libraries that generate their only source file and a header
+# Of what is the same for all architectures
+NO_VARIANT = CcVariant(Target("", ""))
 GENERATED_TYPES = {
     "cc_aconfig_library", "cc_atomslog_library", "cc_atomslog_library_shared", "cc_atomslog_library_static"}
 
@@ -197,14 +199,16 @@ class Defaults:
         return {
             "cflags": self._list(file, f"{arch}Cflags") + [macro], "ldflags": ldflags, "late": late, "late ld": late_ld}
 
+    @property
+    def glibc_root(self) -> str:
+        return "prebuilts/gcc/linux-x86/host/" + re.search(
+            r"host/(x86_64-linux-glibc[^\"]*)", self._source("x86_linux_host.go"))[1]
+
+    def host_options(self, name: str) -> List[str]:
+        return [f.replace("${LinuxGlibcRoot}", self.glibc_root) for f in self._list("x86_linux_host.go", name)]
+
     def _host(self, target: Target) -> Dict[str, List[str]]:
-        file = "x86_linux_host.go"
-        source = self._source(file)
-        root = "prebuilts/gcc/linux-x86/host/" + re.search(r"host/(x86_64-linux-glibc[^\"]*)", source)[1]
-
-        def values(name):
-            return [f.replace("${LinuxGlibcRoot}", root) for f in self._list(file, name)]
-
+        values = self.host_options
         bits = "-m64" if target.is_64_bit else "-m32"
         return {
             "cflags": ["-Wa,--noexecstack", "-fPIC", "-fno-omit-frame-pointer", "-U_FORTIFY_SOURCE",
@@ -261,6 +265,12 @@ class CcFlags:
         name = self.resolver.tree.unique_name(module)
         return os.path.normpath(os.path.join(INTERMEDIATES, module.path, name, variant.name, *parts))
 
+    def ndk_file(self, module: TreeModule, variant: CcVariant, name: str) -> str:
+        """Where the NDK has a file for the API level of a variant."""
+        triple = {"arm64": "aarch64-linux-android", "arm": "arm-linux-androideabi", "x86": "i686-linux-android"}.get(
+            variant.target.arch, f"{variant.target.arch}-linux-android")
+        return f"out/soong/ndk/sysroot/usr/lib/{triple}/{variant.version}/{name}"
+
     def gen_dir(self, module: TreeModule, variant: CcVariant, *parts: str) -> str:
         """Where a module puts what it generates."""
         return self.out_dir(module, variant, "gen", *parts)
@@ -295,33 +305,76 @@ class CcFlags:
         key = (id(found), resolved)
         if key not in self._sources:
             self._sources[key] = []  # for those that name themselves
-            self._sources[key] = self._outputs(found, resolved)
+            self._sources[key] = self.outputs(found, resolved)
         return self._sources[key]
 
-    def _outputs(self, module: TreeModule, variant: CcVariant) -> List[str]:
+    def outputs(self, module: TreeModule, variant: CcVariant) -> List[str]:
         properties = self.resolver.properties(module, variant.target)
         if module.type == "filegroup":
             root = os.path.join(module.path, properties.string("path"))
             return [Source(p, os.path.relpath(p, root) if properties.string("path") else p.relative) for p in
                     self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))]
         if module.type == "gensrcs":
-            extension = properties.string("output_extension")
-            names = [os.path.splitext(p)[0] + "." + extension for p in
+            names = [self._output_name(properties, p) for p in
                      self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))]
             return [Source(self.gen_dir(module, variant, "gensrcs", name), name) for name in names]
         if module.type in GENRULE_TYPES:
             return [Source(self.gen_dir(module, variant, name), name) for name in properties.strings("out")]
+        if module.type in OBJECT_TYPES:
+            name = module.name.removesuffix(".o") + ".o"
+            return [Source(self.out_dir(module, variant, name), name)]
+        if module.type == "aidl_gen_rule":
+            extension = {"java": ".java", "rust": ".rs"}.get(properties.string("lang"), ".cpp")
+            names = [os.path.splitext(p.relative)[0] + extension for p in
+                     self.aidl_sources(module, properties.strings("srcs"), properties.string("aidl_root"))[0]]
+            return [Source(self.gen_dir(module, NO_VARIANT, n), n) for n in names]
+        if module.type == "hidl_gen_rule":
+            return [Source(self.gen_dir(module, NO_VARIANT, n), n) for n in properties.strings("outputs")]
+        if module.type == "xsd_config":
+            return self.xsd_outputs(module, properties)
         return []
+
+    @staticmethod
+    def _output_name(properties: Properties, path: Source) -> str:
+        """Of a gensrcs module, for a source file."""
+        extension = properties.string("output_extension")
+        template = properties.string("output") or (f"$(in:fullpath/base).{extension}" if extension else "$(in)")
+        base = os.path.splitext(path)[0]
+        for name, value in (("in", path), ("in:base", os.path.basename(base)), ("in:fullpath/base", base),
+                            ("in:relpath/base", os.path.splitext(path.relative)[0])):
+            template = template.replace(f"$({name})", value)
+        return template
+
+    def aidl_sources(self, module: TreeModule, names: List[str], root: str) -> Tuple[List[Source], List[str]]:
+        """The files with their names in packages, and the directories that these start in. See getPaths()."""
+        top = os.path.normpath(os.path.join(module.path, root))
+        sources: List[Source] = []
+        for name in names:
+            for path in self.expand(module, NO_VARIANT, [name], []):
+                sources.append(path if name.startswith(":") else Source(path, os.path.relpath(path, top)))
+        directories = dict.fromkeys(p.removesuffix(p.relative).rstrip("/") for p in sources if p.endswith(".aidl"))
+        return sources, [d for d in directories if d]
+
+    def xsd_outputs(self, module: TreeModule, properties: Properties, directory: str = "",
+                    extension: str = ".cpp") -> List[Source]:
+        stem = properties.string("package_name").replace(".", "_")
+        names = [f"{stem}_enums"] if properties.bool("enums_only") else [stem] if properties.bool("parser_only") else [
+            stem, f"{stem}_enums"]
+        names = [directory + n + extension for n in names]
+        return [Source(self.gen_dir(module, NO_VARIANT, "cpp", n), n) for n in names]
 
     def sources(self, module: TreeModule, variant: CcVariant) -> List[str]:
         """The files to compile, or to generate those from, without the ones of only static or shared libraries."""
         properties = self.resolver.properties(module, variant.target)
         if self._reuses(module, variant):
             return []
-        result = self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))
+        image = properties.target(variant.image) if variant.image else Properties.empty()
+        result = self.expand(module, variant, properties.strings("srcs") + image.strings("srcs"),
+                             properties.strings("exclude_srcs") + image.strings("exclude_srcs"))
         for edge in self.edges(module, variant):
-            if edge.dep.kind == "generated" and edge.dep.name in properties.strings("generated_sources"):
-                result += self._outputs(edge.module, edge.variant)
+            if edge.dep.kind == "generated" and edge.dep.name in properties.strings("generated_sources") \
+                    and edge.dep.name not in image.strings("exclude_generated_sources"):
+                result += self.outputs(edge.module, edge.variant)
         return result
 
     def _reuses(self, module: TreeModule, variant: CcVariant) -> bool:
@@ -383,6 +436,7 @@ class CcFlags:
                 rank = 3 if (3, dep.name) in order else 5
                 reexport = dep.name in reexported
                 if dep.name == "libunwind" and not self._uses_sdk(properties, variant) \
+                        and not (module.type in BINARY_TYPES and properties.bool("static_executable")) \
                         and int(self._apex_level(variant)) > 29:
                     continue  # it is part of the platform since then
             elif dep.kind == "shared":

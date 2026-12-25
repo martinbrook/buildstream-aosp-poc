@@ -7,14 +7,16 @@ import os
 import re
 import shlex
 
-from .cc_actions import CcActions
 from .cc_deps import CC_TYPES
 from .cc_flags import CcFlags, Defaults, language
 from .evaluator import EvalError
 from .ninja import expand
+from .rust_actions import Actions
+from .rust_deps import RUST_TYPES
 
 # Options that belong together with the next word
-PAIRS = {"-isystem", "-include", "-target", "-mllvm", "-Xclang", "--sysroot", "-idirafter", "-iquote"}
+PAIRS = {"-isystem", "-include", "-target", "-mllvm", "-Xclang", "--sysroot", "-idirafter", "-iquote", "--extern", "-L", "--cfg",
+         "-C", "-Z"}
 
 
 def words(options):
@@ -96,7 +98,10 @@ class Report:
 
 # What an action has besides its files
 FILE_VARIABLES = {"ld": ["crtBegin", "crtEnd", "libFlags"], "arWithLibs": ["arLibs"], "prefixSymbols": ["prefix"],
-                  "strip": ["args"]}
+                  "strip": ["args"], "rustc": ["rustcFlags", "linkFlags", "libFlags", "crtBegin", "crtEnd", "envVars",
+                                               "linkerScriptFlags", "earlyLinkFlags", "emitType"]}
+# Names of the same rule
+RULES = {"CpRule": "Cp"}
 
 
 def compare_actions(report, label, build, module, words_of):
@@ -104,13 +109,12 @@ def compare_actions(report, label, build, module, words_of):
     ours = {action.outs[0]: action for action in build.actions}
     for edge in module["edges"]:
         rule = edge["rule"].rpartition(".")[2]
+        rule = RULES.get(rule, rule)
         outs, ins = ([" ".join(words_of(p)) for p in edge[key]] for key in ("outs", "ins"))
         action = ours.pop(outs[0], None) if outs else None
         if action is None:
             report.results[f"only Soong's: {rule}"]["count"] += 1
             report.options["only Soong's", "rule"][rule].append(f"{label} {outs[:1]}")
-            continue
-        if action.rule == "rust":
             continue
         report.compare(f"{rule} inputs", label, [action.rule] + action.ins, [rule] + ins)
         for name in FILE_VARIABLES.get(rule, []):
@@ -122,15 +126,16 @@ def compare_actions(report, label, build, module, words_of):
 
 
 def check(args, product, tree, resolver, targets, arches, parse_variant):
-    defaults = Defaults(os.path.join(args.aosp, "build", "soong"), product.config.release_flags,
+    soong = os.path.join(args.aosp, "build", "soong")
+    defaults = Defaults(soong, product.config.release_flags,
                         product.settings.page_size, product.settings.page_size_macro)
     flags = CcFlags(resolver, defaults)
-    actions = CcActions(flags)
+    actions = Actions(flags, soong)
     # By name and file, as a name can be in several namespaces
     modules = collections.defaultdict(list)
     for names in tree.modules.values():
         for key, module in names.items():
-            if module.type in CC_TYPES | {"ndk_library"}:
+            if module.type in CC_TYPES | RUST_TYPES | {"ndk_library"}:
                 modules[key].append(module)
     report = Report(args.examples, args.top, bool(args.modules))
     problems = collections.defaultdict(list)

@@ -25,6 +25,7 @@ class Action:
     outs: List[str]
     ins: List[str]
     vars: Dict[str, str] = field(default_factory=dict)
+    implicits: List[str] = field(default_factory=list)  # other files that it reads, where Soong knows them
 
 
 @dataclass
@@ -55,13 +56,14 @@ class Build:
     """How a variant is built, and what others use of it."""
 
     actions: List[Action] = field(default_factory=list)
-    output: str = ""
+    output: str = ""  # what others link with
+    final: str = ""  # what is installed, if that is another file
     toc: str = ""
     objects: List[str] = field(default_factory=list)  # in the archive
     reused: List[str] = field(default_factory=list)  # by the shared variant of the library
     archives: List[str] = field(default_factory=list)  # prebuilt ones, for those that contain this library
     order: Order = field(default_factory=lambda: Order([], []))
-    rust: List[Tuple[str, str]] = field(default_factory=list)  # libraries in Rust that come with this static one
+    rust: List["Build"] = field(default_factory=list)  # libraries in Rust that come with this static one
 
 
 @dataclass
@@ -79,8 +81,8 @@ class Inputs:
     early_shared: List[str] = field(default_factory=list)
     shared: List[str] = field(default_factory=list)
     late_shared: List[str] = field(default_factory=list)
-    rust: List[Tuple[str, str]] = field(default_factory=list)
-    exported_rust: List[Tuple[str, str]] = field(default_factory=list)
+    rust: List[Build] = field(default_factory=list)
+    exported_rust: List[Build] = field(default_factory=list)
     order: Order = field(default_factory=lambda: Order([], []))
     hashed: bool = False  # contains the part of BoringSSL that checks itself
 
@@ -106,11 +108,8 @@ class CcActions:
 
     def _find_build(self, module: TreeModule, variant: CcVariant) -> Build:
         kind = module.type
-        if kind.startswith("rust_"):
-            name = self.resolver.properties(module, variant.target).string("stem") or module.name
-            extension = {"shared": ".so", "static": ".a"}.get(variant.link, "")
-            output = self.flags.out_dir(module, variant, name + extension)
-            return Build(output=output, toc=f"{output}.toc" if extension == ".so" else "")
+        if kind.startswith("rust_") or kind in ("aidl_rust_library", "sysprop_rust_library"):
+            return self._rust_build(module, variant)
         if kind not in CC_TYPES | {"ndk_library"}:
             return Build()
         properties = self.resolver.properties(module, variant.target)
@@ -133,6 +132,9 @@ class CcActions:
     def _is_stub(module: TreeModule, properties: Properties, variant: CcVariant) -> bool:
         if module.type == "ndk_library":
             return True
+        if (module.is_prebuilt or module.type in CLANG_TYPES) and not (
+                properties.group("stubs").string("symbol_file") or properties.group("llndk").string("symbol_file")):
+            return False  # then there is only the library itself
         return module.type not in OBJECT_TYPES | BINARY_TYPES and variant.link == "shared" and (
             bool(variant.version) or _is_llndk(properties, variant) or _is_public_stub(properties, variant))
 
@@ -161,10 +163,9 @@ class CcActions:
                     result.shared.append(build.output)
                     shared.append(edge)
             elif edge.module.type.startswith("rust_"):
-                library = (edge.module.name, edge.variant.name)
-                result.rust.append(library)
+                result.rust.append(build)
                 if kind == "whole static":
-                    result.exported_rust.append(library)
+                    result.exported_rust.append(build)
             else:
                 result.rust += build.rust
                 result.exported_rust += build.rust
@@ -195,8 +196,10 @@ class CcActions:
         result.order = Order([], orders)
         wanted = {self.build(e.module, e.variant).output for e in static}
         result.static = [path for path in result.order.flatten() if path in wanted]
-        for name in ("whole_objects", "archives", "objects", "rust", "exported_rust"):
+        for name in ("whole_objects", "archives", "objects"):
             setattr(result, name, unique(getattr(result, name)))
+        for name in ("rust", "exported_rust"):
+            setattr(result, name, list({b.output: b for b in getattr(result, name)}.values()))
         return result
 
     # ---- Compiling -----------------------------------------------------------
@@ -255,7 +258,8 @@ class CcActions:
                 return []
             package = self.resolver.properties(declarations, variant.target).string("package")
             return [self.flags.gen_dir(module, variant, package.replace(".", "_") + ".cc")]
-        return [self.flags.gen_dir(module, variant, module.name + ".cpp")]
+        name = properties.string("basename") or f"statslog_{properties.string('atoms_module')}"
+        return [self.flags.gen_dir(module, variant, name + ".cpp")]
 
     def _aidl_library(self, module: TreeModule, variant: CcVariant, name: str) -> List[str]:
         library = self.resolver.find(name, module)
@@ -290,7 +294,10 @@ class CcActions:
 
     def _link_object(self, module, properties, variant, build: Build, objects: List[str]):
         name = module.name.removesuffix(".o") + ".o"
-        build.output = output = self.flags.out_dir(module, variant, name)
+        output = self.flags.out_dir(module, variant, name)
+        if properties.bool("crt") and variant.sdk and not variant.apex and not properties.bool("exclude_from_ndk_sysroot"):
+            output = self.flags.ndk_file(module, variant, name)
+        build.output = output
         prefix = properties.string("prefix_symbols")
         if len(objects) == 1 and not properties.string("linker_script"):
             if prefix:
@@ -375,10 +382,17 @@ class CcActions:
             "libFlags": " ".join(libraries)}))
 
     def _rust_library(self, module, variant, build: Build, inputs: Inputs) -> str:
+        """Libraries in Rust are linked as one. See GenerateRustStaticlib()."""
         output = self.flags.out_dir(module, variant, "generated_rust_staticlib", "librustlibs.a")
-        build.actions.append(Action("rust", [output], [os.path.splitext(output)[0] + ".rs"], {
-            "crates": " ".join(name for name, _ in inputs.rust)}))
+        build.actions += self._rust_archive(module, variant, inputs.rust, output)
         return output
+
+    def _rust_build(self, module: TreeModule, variant: CcVariant) -> Build:
+        """See rust_actions.py."""
+        return Build()
+
+    def _rust_archive(self, module: TreeModule, variant: CcVariant, libraries: List[Build], output: str) -> List[Action]:
+        return []
 
     def _strip(self, module, properties, variant, build: Build, output: str, name: str,
                source: Optional[str] = None) -> str:
@@ -425,10 +439,10 @@ class CcActions:
         names = [n for g in groups for n in g.strings("srcs") + g.group("sanitized").group("none").strings("srcs")]
         source = next(iter(flags.expand(module, variant, names, [])), "")
         if module.type in PREBUILT_OBJECT_TYPES:
-            build.output = flags.out_dir(module, variant, module.name.removeprefix("prebuilt_") + ".o")
+            build.output = flags.out_dir(module, variant, self.resolver.tree.unique_name(module) + ".o")
             build.actions.append(Action("CpExecutable", [build.output], [source]))
         elif module.type in HEADER_TYPES:
-            build.output = flags.out_dir(module, variant, module.name + ".a")
+            build.output = flags.out_dir(module, variant, self.resolver.tree.unique_name(module) + ".a")
             build.actions.append(Action("ar", [build.output], []))
         elif not source:
             return build

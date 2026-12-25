@@ -6,7 +6,6 @@ import unittest
 
 import yaml
 
-from tools.bp2bst.cc_actions import CcActions
 from tools.bp2bst.cc_deps import CcVariant
 from tools.bp2bst.cc_flags import CcFlags
 from tools.bp2bst.elements import Elements
@@ -17,6 +16,7 @@ from tools.bp2bst.other_deps import OtherResolver
 from tools.bp2bst.parser import parse_string
 from tools.bp2bst.tests.test_cc_actions import PLAIN
 from tools.bp2bst.tests.test_cc_flags import DEVICE, HOST, NoDefaults
+from tools.bp2bst.rust_actions import Actions
 from tools.bp2bst.tree import Tree
 
 
@@ -89,7 +89,7 @@ class ElementsTest(ProjectsTest):
         tree.add_files({"d": parse_string(text.replace("PLAIN", PLAIN))})
         settings = Settings(find=self.files.find)
         resolver = OtherResolver(tree, BuildConfig(), settings, [HOST, DEVICE])
-        elements = Elements(CcActions(CcFlags(resolver, NoDefaults())), self.files, "clang")
+        elements = Elements(Actions(CcFlags(resolver, NoDefaults()), ""), self.files, "clang")
         elements.add(tree.find("x"), variant)
         elements.write(self.root)
         self.assertEqual((elements.missing, elements.unsupported), ({}, {}))

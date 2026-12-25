@@ -9,21 +9,23 @@ are sources.
 import json
 import os
 import re
-from dataclasses import dataclass, field
-from typing import Dict, Iterable, List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
-from .cc_actions import Action, CcActions, unique
+from .cc_actions import Action, unique
 from .cc_deps import BINARY_TYPES, CC_TYPES, CcVariant, _is_llndk, _is_public_stub, native_api_level
 from .cc_flags import INTERMEDIATES, CcFlags, Source, shell_escape
+from .generators import BUILD_TOOLS, HOST_OUT, JDK, Generators, Recipe, Step, Unsupported
 from .git_tree import GitTree
 from .other_deps import GENRULE_TYPES
 from .properties import Properties
+from .rust_actions import Actions
+from .rust_deps import RUST_TYPES, SOURCE_TYPES
 from .tree import TreeModule
 
-HOST_OUT = "out/host/linux-x86"
-BUILD_TOOLS = "prebuilts/build-tools/linux-x86/bin"
 PYTHON = "prebuilts/build-tools/linux-x86/bin/py3-cmd"
 API_LEVELS = "out/soong/api_levels.json"
+
+RUST_TOOLCHAIN = "prebuilts/rust-toolchain/linux-x86/1.96.0"
 
 # What the elements written by hand contain
 PROVIDED = {
@@ -32,8 +34,15 @@ PROVIDED = {
     "prebuilts/build-tools/": "android-tools/base.bst",
     "build/soong/scripts/": "android-tools/base.bst",
     "build/soong/cc/config/": "android-tools/base.bst",
-    f"{HOST_OUT}/bin/soong_strip": "android-tools/go-tools.bst",
+    **{f"{HOST_OUT}/bin/{name}": "android-tools/go-tools.bst" for name in (
+        "bindgen_postprocess", "bssl_inject_hash", "rustc_linker", "rustc_wrapper", "soong_env", "soong_strip",
+        "symbol_inject")},
     API_LEVELS: "android-tools/base.bst",
+    f"{JDK}/": "android-tools/jdk.bst",
+    f"{HOST_OUT}/bin/xsdc": "android-tools/xsdc.bst",
+    # The rest of this project is sources and prebuilts for other versions
+    **{f"{RUST_TOOLCHAIN}/{name}/": "android-tools/rust.bst" for name in (
+        "bin", "lib64", "lib/rustlib/x86_64-unknown-linux-gnu", "lib/rustlib/i686-unknown-linux-gnu")},
 }
 BASE = "android-tools/base.bst"
 CLANG = "android-tools/clang.bst"
@@ -42,31 +51,11 @@ GO_TOOLS = "android-tools/go-tools.bst"
 # What the aosp_tree source takes for headers
 HEADER = re.compile(r"(^|/)[^/.]+$|\.(h|hh|hpp|hxx|h\+\+|H|inc|inl|def|ipp|tcc|td|in|x|macros|modulemap)$")
 
+INCLUDED = re.compile(r"\.(c|cc|cpp|cxx|C|S|s|asm)$")
 
-class Unsupported(Exception):
-    """There is no way to build this kind of module yet."""
-
-
-@dataclass
-class Step:
-    """Something to run, for the ninja file."""
-
-    command: str
-    outs: List[str]
-    ins: List[str]
-    language: str = ""  # of a source file to compile, instead of a command
-    response: str = ""  # the content of $out.rsp
-
-
-@dataclass
-class Recipe:
-    steps: List[Step] = field(default_factory=list)
-    flags: Dict[str, str] = field(default_factory=dict)  # by language
-    uses: List[str] = field(default_factory=list)  # paths other than the inputs of the steps
-    include_dirs: List[str] = field(default_factory=list)
-    installs: Dict[str, str] = field(default_factory=dict)  # below out/host
-    runtime: List[str] = field(default_factory=list)  # paths of what a program needs when it runs
-    texts: Dict[str, str] = field(default_factory=dict)  # files with a fixed content
+# What files in a directory include by way of "../"
+with open(os.path.join(os.path.dirname(__file__), "extra_includes.json"), encoding="utf-8") as extra_includes:
+    EXTRA_INCLUDES = json.load(extra_includes)
 
 
 def ninja_escape(text: str) -> str:
@@ -78,13 +67,15 @@ def ninja_path(path: str) -> str:
 
 
 class Elements:
-    def __init__(self, actions: CcActions, files: GitTree, clang_dir: str):
+    def __init__(self, actions: Actions, files: GitTree, clang_dir: str):
         self.actions = actions
         self.flags: CcFlags = actions.flags
         self.resolver = actions.resolver
         self.files = files
+        self.generators = Generators(self.flags, self._tool)
         self.clang = f"{clang_dir}/bin"
         self._owners: Dict[str, Tuple[TreeModule, CcVariant]] = {}
+        self._ndk_files: Dict[str, str] = {}
         self._watch_directories()
         self.recipes: Dict[str, Recipe] = {}
         self._headers: Dict[str, List[str]] = {}
@@ -100,8 +91,18 @@ class Elements:
             return original(module, variant, *parts)
 
         self.flags.out_dir = out_dir
+        ndk_file = self.flags.ndk_file
+
+        def owned_ndk_file(module: TreeModule, variant: CcVariant, name: str) -> str:
+            path = ndk_file(module, variant, name)
+            self._owners.setdefault(original(module, variant), (module, variant))
+            self._ndk_files[path] = original(module, variant)
+            return path
+
+        self.flags.ndk_file = owned_ndk_file
 
     def _owner(self, path: str) -> Optional[str]:
+        path = self._ndk_files.get(path, path)
         while path and path not in self._owners:
             path = os.path.dirname(path)
         return path or None
@@ -132,10 +133,19 @@ class Elements:
         properties = self.resolver.properties(module, variant.target)
         if module.type in CC_TYPES | {"ndk_library"}:
             return self._native(module, properties, variant)
+        if module.type in RUST_TYPES:
+            return self._rust(module, properties, variant)
         if module.type in GENRULE_TYPES - {"gensrcs"}:
             return self._genrule(module, properties, variant)
         if module.type == "gensrcs":
-            return self._gensrcs(module, properties, variant)
+            return self.generators.gensrcs(module, properties, variant, lambda srcs, outs: self._command(
+                module, properties, variant, srcs, outs))
+        if module.type == "aconfig_declarations":
+            return self.generators.aconfig_declarations(module, properties, variant)
+        simple = {"aidl_interface": self.generators.aidl_interface, "aidl_gen_rule": self.generators.aidl_gen_rule,
+                  "hidl_gen_rule": self.generators.hidl_gen_rule, "xsd_config": self.generators.xsd_config}
+        if module.type in simple:
+            return simple[module.type](module)
         if module.type == "python_binary_host":
             return self._python(module, properties, variant)
         raise Unsupported(module.type)
@@ -154,12 +164,17 @@ class Elements:
                     self._add_options(recipe, flags.compile(language))
                 recipe.steps.append(Step("", action.outs, action.ins, language))
                 continue
+            if action.rule == "writeFile":
+                recipe.texts[action.outs[0]] = action.vars["content"] + "\n"
+                continue
             step = self._step(action)
             if action.rule in ("ld", "partialLd"):
                 step.command += " " + " ".join(flags.link() + flags.extra_libs)
                 self._add_options(recipe, flags.link())
             recipe.steps.append(step)
         self._generated_sources(module, properties, variant, recipe)
+        if build.output in self._ndk_files:
+            recipe.installs[build.output] = build.output
         if not variant.target.is_device and build.output and not variant.target.runs_arm:
             self._install(module, properties, variant, build.output, recipe)
         return recipe
@@ -186,6 +201,11 @@ class Elements:
         out, ins, values = action.outs[0], action.ins, action.vars
         clang, quoted = self.clang, " ".join(map(shell_escape, action.ins))
         rule = action.rule
+        if rule == "rustc":
+            return self._rustc(action)
+        if rule == "cp":
+            directory = os.path.dirname(out)
+            return Step(f"cp {quoted} {directory}", action.outs, ins)
         if rule == "ld":
             words = values["libFlags"].split()
             crt = values["crtBegin"].split() + values["crtEnd"].split()
@@ -200,7 +220,7 @@ class Elements:
             "toc": f"CLANG_BIN={clang} build/soong/scripts/toc.sh --elf -i {quoted} -o {out}",
             "Cp": f"rm -f {out} && cp {quoted} {out}",
             "CpExecutable": f"rm -f {out} && cp -L {quoted} {out} && chmod +x {out}",
-            "yasm": None, "rust": None, "injectCryptoHash": None, "injectVersionSymbol": None,
+            "yasm": None, "rustStub": None, "injectCryptoHash": None, "injectVersionSymbol": None,
         }
         if rule == "ar":
             return Step(f"rm -f {out} && {clang}/llvm-ar crsPD --format=gnu {out} @{out}.rsp", [out], ins, response=quoted)
@@ -216,6 +236,34 @@ class Elements:
         if command is None:
             raise Unsupported(f"rule {rule}")
         return Step(command, [out], ins)
+
+    def _rustc(self, action: Action) -> Step:
+        out, values, tools = action.outs[0], action.vars, f"{HOST_OUT}/bin"
+        link = f"{values['crtBegin']} {values['earlyLinkFlags']} {values['linkFlags']} {values['crtEnd']}"
+        programs = [f"{tools}/{n}" for n in ("soong_env", "rustc_wrapper", "rustc_linker")] + [f"{self.actions.rust.toolchain}/bin/rustc"]
+        return Step(
+            f"PWD=/proc/self/cwd {programs[0]} -i --allow PWD --allow TMPDIR {values['envVars']} {programs[1]} {programs[3]} "
+            f"-C linker={programs[2]} -C link-args=\"--android-clang-bin={self.clang}/clang++ {values['linkerScriptFlags']}\" "
+            f"-C link-args=@{out}.clang.rsp --emit {values['emitType']} -o {out} --emit dep-info={out}.d.raw {action.ins[0]} "
+            f"{values['libFlags']} {values['rustcFlags']}",
+            [out], action.ins + action.implicits + programs, response=link, suffix=".clang.rsp")
+
+    def _rust(self, module: TreeModule, properties: Properties, variant: CcVariant) -> Recipe:
+        recipe = Recipe()
+        if variant.rust == "source":
+            raise Unsupported(module.type)
+        build = self.actions.build(module, variant)
+        for action in build.actions:
+            if action.rule == "writeFile":
+                recipe.texts[action.outs[0]] = action.vars["content"] + "\n"
+            else:
+                recipe.steps.append(self._step(action))
+                self._add_options(recipe, action.vars.get("linkFlags", "").split())
+        if module.type not in SOURCE_TYPES:
+            names = ["**/*.md", "**/*.rs", "**/*.h"] if properties.bool("use_expansive_default_srcs", True) else []
+            names += [f"{self.actions.rust.version}/{n}" for n in properties.strings("toolchain_srcs")]
+            recipe.uses += self.flags.expand(module, variant, names + properties.strings("srcs"), [])
+        return recipe
 
     def _add_options(self, recipe: Recipe, options: List[str]):
         """Find what options refer to."""
@@ -235,12 +283,15 @@ class Elements:
         if actions._is_stub(module, properties, variant):
             recipe.steps.insert(0, self._stub_source(module, properties, variant, recipe))
             return
-        if module.type in ("cc_aconfig_library",) or module.type.startswith("cc_atomslog"):
-            raise Unsupported(module.type)
-        for name in properties.group("aidl").strings("libs"):
-            raise Unsupported(f"aidl_library {name}")
         if self.flags._reuses(module, variant):
             return
+        if module.type == "cc_aconfig_library":
+            recipe.steps.append(self.generators.aconfig_library(module, properties, variant))
+        elif module.type.startswith("cc_atomslog"):
+            recipe.steps.append(self.generators.atoms_library(module, properties, variant))
+        aidl = [p for p in unique(self.flags.sources(module, variant)) if p.endswith(".aidl")]
+        if aidl or properties.group("aidl").strings("libs"):
+            recipe.steps += self.generators.aidl(module, properties, variant, aidl)
         for path in unique(self.flags.sources(module, variant)):
             extension = os.path.splitext(path)[1]
             generated = actions._generated(module, properties, variant, path)
@@ -248,6 +299,10 @@ class Elements:
                 continue
             if extension == ".proto":
                 recipe.steps.append(self._proto(module, properties, variant, path, generated, recipe))
+            elif extension == ".sysprop":
+                recipe.steps.append(self.generators.sysprop(module, variant, path, generated))
+            elif extension == ".aidl":
+                continue
             elif extension in (".l", ".ll"):
                 options = " ".join(properties.group("lex").strings("flags"))
                 recipe.steps.append(Step(
@@ -334,7 +389,17 @@ class Elements:
         return self.flags.out_dir(found, CcVariant(target), name)
 
     def _genrule(self, module, properties: Properties, variant: CcVariant) -> Recipe:
-        recipe = Recipe()
+        for name in ("device_first_srcs", "device_common_srcs", "common_os_srcs"):
+            if properties.strings(name):
+                raise Unsupported(f"genrule with {name}")
+        srcs = self.flags.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))
+        outs = self.flags.outputs(module, variant)
+        command, tools = self._command(module, properties, variant, srcs, outs)
+        return Recipe([Step(command, list(outs), unique(srcs + tools))])
+
+    def _command(self, module: TreeModule, properties: Properties, variant: CcVariant, srcs: List[str],
+                 outs: List[Source]) -> Tuple[str, List[str]]:
+        """That of a genrule, and the tools that it needs."""
         labels: Dict[str, List[str]] = {}
         first = ""
         tools = []
@@ -342,20 +407,14 @@ class Elements:
             label = name.removeprefix(":")
             path = self._tool(label.partition("{")[0].rpartition(":")[2], module)
             tools.append(path)
-            labels[label] = [f"{HOST_OUT}/bin/{os.path.basename(path)}"]
+            labels[label] = labels[f":{label}"] = [f"{HOST_OUT}/bin/{os.path.basename(path)}"]
             first = first or label
         for name in properties.strings("tool_files"):
             labels[name] = self.flags._expand_name(module, variant, name)
             tools += labels[name]
             first = first or name
-        srcs = []
         for name in properties.strings("srcs"):
             labels[name] = self.flags.expand(module, variant, [name], properties.strings("exclude_srcs"))
-            srcs += labels[name]
-        for name in ("device_first_srcs", "device_common_srcs", "common_os_srcs"):
-            if properties.strings(name):
-                raise Unsupported(f"genrule with {name}")
-        outs = self.flags._outputs(module, variant)
         for path in outs:
             labels[path.relative] = [path]
         gen_dir = self.flags.gen_dir(module, variant)
@@ -375,12 +434,7 @@ class Elements:
                 raise Unsupported(f"genrule with $({name})")
             return " ".join(map(shell_escape, values[kind]))
 
-        command = re.sub(r"\$\$|\$\(([^)]*)\)|\$\{([^}]*)\}", replacement, properties.string("cmd"))
-        recipe.steps.append(Step(command, list(outs), unique(srcs + tools)))
-        return recipe
-
-    def _gensrcs(self, module, properties: Properties, variant: CcVariant) -> Recipe:
-        raise Unsupported("gensrcs")
+        return re.sub(r"\$\$|\$\(([^)]*)\)|\$\{([^}]*)\}", replacement, properties.string("cmd")), tools
 
     def _python(self, module, properties: Properties, variant: CcVariant) -> Recipe:
         """Instead of an archive with an interpreter, this makes a script that runs the files."""
@@ -560,6 +614,11 @@ class Elements:
                 need(path, depends)
         for path in recipe.uses:
             need(path, depends)
+        for directory_ in unique(self._source_dirs(recipe)):
+            # Sources can include others as well
+            for path in self.files.find(f"{directory_}/*"):
+                if INCLUDED.search(path):
+                    need(path, depends)
         for path in unique(recipe.include_dirs + self._source_dirs(recipe)):
             if path.startswith("out/") or self._provider(path):
                 need(path, depends)
@@ -568,6 +627,8 @@ class Elements:
                 files[self.files.link_in(path)] = None
             for other in self._headers.get(self.files.real_path(path), []):
                 depends[self.headers_name(other)] = None
+                for extra in EXTRA_INCLUDES.get(other, []):
+                    need(extra, depends)
         for path in recipe.runtime:
             need(path, runtime)
 
@@ -585,7 +646,7 @@ class Elements:
 
     def _ninja(self, recipe: Recipe) -> str:
         lines = ["builddir = /tmp/ninja", "", "rule run", "  command = $cmd", "  description = $out", "",
-                 "rule run_rsp", "  command = $cmd", "  description = $out", "  rspfile = $out.rsp",
+                 "rule run_rsp", "  command = $cmd", "  description = $out", "  rspfile = $out$suffix",
                  "  rspfile_content = $response", "",
                  # The options can be too many for a command line
                  "rule cc", f"  command = PWD=/proc/self/cwd {self.clang}/$compiler -c @$out.flags -o $out $in",
@@ -607,10 +668,10 @@ class Elements:
                 lines += ["", f"build {outs}: cc {ins}{order}", f"  compiler = {compiler}",
                           f"  flags = $flags_{step.language.replace('+', 'x')}"]
                 continue
-            lines += ["", f"build {outs}: {'run_rsp' if step.response else 'run'} {ins}",
+            lines += ["", f"build {outs}: {'run' if step.response is None else 'run_rsp'} {ins}",
                       f"  cmd = {ninja_escape(step.command)}"]
-            if step.response:
-                lines.append(f"  response = {ninja_escape(step.response)}")
+            if step.response is not None:
+                lines += [f"  response = {ninja_escape(step.response)}", f"  suffix = {step.suffix}"]
         return "\n".join(lines) + "\n"
 
 

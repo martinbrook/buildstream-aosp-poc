@@ -11,7 +11,7 @@ import glob
 import os
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import ast
 from .evaluator import extract_bool, extract_string, extract_string_list, merge
@@ -69,9 +69,13 @@ class Settings:
     def files(self, pattern: str) -> List[str]:
         if self.find:
             return self.find(pattern)
-        return sorted(
-            os.path.relpath(p, self.root) for p in glob.glob(os.path.join(self.root, pattern), recursive=True)
-        )
+        return sorted((os.path.relpath(p, self.root) for p in glob.glob(os.path.join(self.root, pattern), recursive=True)),
+                      key=glob_order)
+
+
+def glob_order(path: str) -> Tuple[List[str], str]:
+    directory, _, name = path.rpartition("/")
+    return directory.split("/"), name
 
 
 class Parent:

@@ -74,7 +74,7 @@ class AospNinjaElement(Element):
                 self.get_variable("max-jobs"), shlex.quote(self.ninja_file)),
             "mkdir -p {}".format(target),
             "cp -a {}/. {}/".format(output, target),
-            "find {} -name '*.rsp' -o -name '*.flags' -o -name '.ninja_*' | xargs -r rm -f".format(target),
+            "find {} -name '*.rsp' -o -name '*.flags' -o -name '*.d.raw' -o -name '*.rs.d' -o -name '.ninja_*' | xargs -r rm -f".format(target),
         ]
         for name, source in sorted(self.installs.items()):
             path = shlex.quote(os.path.join(prefix, name))

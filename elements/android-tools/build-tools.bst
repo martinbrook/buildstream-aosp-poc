@@ -17,3 +17,6 @@ sources:
   directory: aosp
 - kind: local
   path: sources/sandbox-root
+# Scripts refer to /usr/bin/env
+- kind: local
+  path: sources/android-tools/root

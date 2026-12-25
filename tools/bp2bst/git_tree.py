@@ -11,6 +11,8 @@ import re
 import subprocess
 from typing import Dict, List, Optional
 
+from .generate import glob_order
+
 
 def _pattern(glob: str) -> "re.Pattern":
     """What Soong takes a pattern for: ** is any number of directories."""
@@ -161,7 +163,7 @@ class GitTree:
         return position < len(files) and files[position] == path
 
     def find(self, pattern: str) -> List[str]:
-        """The files that match a pattern, sorted."""
+        """The files that match a pattern, in the order of Soong: those in a directory before those below it."""
         directory = re.split(r"[*?\[]", pattern)[0].rpartition("/")[0]
         expression = _pattern(pattern)
-        return sorted(p for p in self.below(directory) if expression.fullmatch(p))
+        return sorted((p for p in self.below(directory) if expression.fullmatch(p)), key=glob_order)
