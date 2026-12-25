@@ -52,8 +52,9 @@ PROVIDED = {
     **{f"{RUST_TOOLCHAIN}/{name}/": "android-tools/rust.bst" for name in (
         "bin", "lib64", "lib/rustlib/x86_64-unknown-linux-gnu", "lib/rustlib/i686-unknown-linux-gnu")},
 }
-# The genrules that write into the current directory, or the name of whose output is in it. All could run this way.
-IN_SBOX = {"scanner.h", "perfetto_src_base_version_gen_h", "stable_cronet_base_tracing_buildflags",
+# The genrules that write into the current directory, make files that they don't list and that are in the way of others,
+# or have the name of the output in it. All could run this way.
+IN_SBOX = {"scanner.h", "vk_cmd_queue_impl", "perfetto_src_base_version_gen_h", "stable_cronet_base_tracing_buildflags",
            "stable_cronet_build_chromeos_buildflags", "stable_cronet_third_party_perfetto_gn_gen_buildflags__toolchain_clang"}
 MAX_NAME = 220
 BASE = "android-tools/base.bst"
