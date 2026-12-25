@@ -9,6 +9,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 from .cc_actions import unique
 from .cc_deps import CcVariant
 from .cc_flags import NO_VARIANT, CcFlags, Exports, Source, shell_escape
+from .generate import SDK_CODENAMES
 from .properties import Properties
 from .tree import TreeModule
 
@@ -47,6 +48,7 @@ class Recipe:
     uses: List[str] = field(default_factory=list)  # other files that commands read
     installs: Dict[str, str] = field(default_factory=dict)  # other places for its files
     runtime: List[str] = field(default_factory=list)  # what is needed along with it
+    crate: List[str] = field(default_factory=list)  # the sources of a Rust crate
 
 
 def aidl_type(path: str) -> str:
@@ -358,7 +360,8 @@ class Generators:
         options += [option for name, option in (("gen_rpc", "--rpc"), ("gen_trace", "-t"), ("gen_mockall", "--mockall"))
                     if own.bool(name)]
         options += [f"--stability {own.string('stability')}"] if own.string("stability") else []
-        level = "platform_apis" if own.bool("platform_apis") else own.string("min_sdk_version") or "current"
+        level = own.string("min_sdk_version") or "current"
+        level = "platform_apis" if own.bool("platform_apis") else SDK_CODENAMES.get(level, level)
         options.append(f"--min_sdk_version {level}")
         options += [f"-p{p}" for p in imports]
         if version.isdigit() and int(version) > 1 and not unstable and not frozen \

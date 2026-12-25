@@ -11,6 +11,7 @@ from tools.bp2bst.cc_flags import CcFlags
 from tools.bp2bst.elements import Elements
 from tools.bp2bst.evaluator import BuildConfig
 from tools.bp2bst.generate import Settings
+from tools.bp2bst.generators import Recipe
 from tools.bp2bst.git_tree import GitTree
 from tools.bp2bst.other_deps import OtherResolver
 from tools.bp2bst.parser import parse_string
@@ -121,6 +122,15 @@ class ElementsTest(ProjectsTest):
         headers = self._element("android/headers/d/inc.bst")
         self.assertEqual(headers["runtime-depends"], ["android/headers/d/inc/more.bst"])
         self.assertEqual(headers["sources"][0]["except"], ["d/inc/more"])
+
+    def test_crate_sources(self):
+        elements = self._write('cc_library { name: "x", srcs: ["a.c"], PLAIN }', CcVariant(DEVICE, link="static"))
+        directory, other = "out/soong/.intermediates/d/y", "out/soong/.intermediates/d/z"
+        elements._owners.update({directory: None, other: None})
+        crate = ["android/crates/d/y.bst", "d/a.c", f"{directory}/gen/own.rs", f"{other}/gen/made.rs"]
+        elements.recipes.update({directory: Recipe(crate=crate), other: Recipe()})
+        self.assertEqual(elements._crate_sources(directory), ["android/crates/d/y.bst", "android/modules/d/z.bst"])
+        self.assertEqual(list(elements._crates["android/crates/d/y.bst"]), ["d/a.c"])
 
     def test_genrule(self):
         elements = self._write("""genrule { name: "x", srcs: ["inc/a.h"], tool_files: ["gen.sh"], out: ["o.h"],

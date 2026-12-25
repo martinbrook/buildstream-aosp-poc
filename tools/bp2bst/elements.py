@@ -92,6 +92,7 @@ class Elements:
         self._owners[NDK_SYSROOT] = None, NO_VARIANT
         self.recipes: Dict[str, Recipe] = {}
         self._headers: Dict[str, List[str]] = {}
+        self._crates: Dict[str, Dict[str, None]] = {}  # the sources that each element for a crate has
         self.unsupported: Dict[str, str] = {}
         self.missing: Dict[str, Set[str]] = {}
 
@@ -309,6 +310,10 @@ class Elements:
             recipe.uses += self.flags.expand(module, variant, names + properties.strings("srcs"), [])
         if not variant.target.is_device and module.type in RUST_BINARY_TYPES:
             self._install(module, properties, variant, build.output, recipe)
+        compiled = [a.ins[0] for a in build.actions if a.rule == "rustc"]
+        if compiled:
+            name = f"android/crates/{module.path}/{module.name}.bst"
+            recipe.crate = [name, *unique(compiled + recipe.uses)]
         return recipe
 
     def _rust_stub(self, module, properties: Properties, variant: CcVariant, action: Action, recipe: Recipe):
@@ -599,6 +604,23 @@ class Elements:
         self._headers = {d: self._reached(d, links, nested) for d in links}
         for directory, recipe in self.recipes.items():
             self._write_recipe(root, directory, recipe)
+        for name, files in self._crates.items():
+            lines = ["kind: import", "", "sources:", "- kind: aosp_tree", "  directory: aosp", "  files:"]
+            self._write(root, name, "\n".join(lines + [f"  - {_quote(p)}" for p in files]) + "\n")
+
+    @functools.lru_cache(maxsize=None)
+    def _crate_sources(self, directory: str) -> List[str]:
+        """The elements with the sources of a crate: one for its files, and those that make others."""
+        crate = self.recipes[directory].crate
+        if not crate:
+            return []
+        name, *paths = crate
+        # rust.bst has those of the standard library
+        own = [p for p in paths if not p.startswith(("out/", "prebuilts/rust-toolchain/")) and self.files.is_file(p)]
+        if own:
+            self._crates.setdefault(name, {}).update(dict.fromkeys(own))
+        owners = unique(self._owner(p) for p in paths if p.startswith("out/"))
+        return [name] * bool(own) + [self.element_name(o) for o in owners if o in self.recipes and o != directory]
 
     def write_group(self, root: str, name: str, directories: Iterable[str]):
         """An element to build many others at once."""
@@ -712,6 +734,11 @@ class Elements:
                 need(path, depends)
         for path in recipe.uses:
             need(path, depends)
+        if recipe.crate:
+            # The compiler reads the sources of other crates, if it finds them, when their macros are used
+            for owner in unique(self._owner(p) for s in recipe.steps for p in s.ins if p.startswith("out/")):
+                if owner in self.recipes and owner != directory:
+                    depends.update(dict.fromkeys(self._crate_sources(owner)))
         for directory_ in unique(self._source_dirs(recipe) + recipe.include_dirs):
             # Sources can include others as well
             if directory_.startswith("out/") or self._provider(directory_):
