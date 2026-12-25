@@ -193,7 +193,7 @@ def base_variants(tree: Tree, module: TreeModule, targets: List[Target], config:
             continue
         multilib = _multilib(module_type, properties, os_targets[0])
         images = _images(module.type, properties) if os_targets[0].is_device else [""]
-        chosen = _choose(multilib, os_targets, prefer_32=os == "windows")
+        chosen = choose_targets(multilib, os_targets, prefer_32=os == "windows")
         if not chosen:
             # Soong keeps a disabled module
             result += [Variant(os, image=image) for image in images]
@@ -389,7 +389,7 @@ def _multilib(module_type: ModuleType, properties: ast.Module, target: Target) -
     return extract_string(properties.get("compile_multilib")) or module_type.multilib
 
 
-def _choose(multilib: str, targets: List[Target], prefer_32: bool) -> List[Target]:
+def choose_targets(multilib: str, targets: List[Target], prefer_32: bool) -> List[Target]:
     """See decodeMultilibTargets()."""
     lib32 = [t for t in targets if not t.is_64_bit]
     lib64 = [t for t in targets if t.is_64_bit]

@@ -12,8 +12,8 @@ REFERENCE is a directory with data from a Soong build:
     deps.tsv.gz       name, variant, dependency, its variant, tag
 
 "variants" compares operating systems, partitions and architectures, "deps" what each
-variant of a C, C++ or Rust module needs of other modules, and how that is linked. "reachable" counts
-what a module, by default the device, needs directly or indirectly.
+variant of a C, C++, Rust or Java module needs of other modules, and how that is linked. "reachable"
+counts what a module, by default the device, needs directly or indirectly.
 """
 
 import argparse
@@ -28,10 +28,11 @@ import sys
 
 from .cc_deps import CC_TYPES, SYSTEM_LIBRARIES, CcVariant
 from .evaluator import EvalError
+from .java_deps import JAVA_TYPES, OVERRIDE_TYPES, JavaResolver, common
 from .product import load_soong_variables
-from .rust_deps import RUST_TYPES, Resolver
+from .rust_deps import RUST_TYPES
 from .tree import NAME_SUFFIXES, Tree
-from .variants import COMMON, COMMON_OS, MODULE_TYPES, Variant, base_variants
+from .variants import COMMON, COMMON_OS, MODULE_TYPES, Target, Variant, base_variants
 
 IMAGE = re.compile(
     r"_((?:vendor_|debug_|ota_recovery_)?ramdisk|recovery|(?:vendor|product)(?:\.\w+?)?)_"
@@ -91,6 +92,19 @@ def parse_variant(name, targets, arches):
                      parts["lto"] or "", parts["apex"] or "", bool(parts["sabi"]))
 
 
+def parse_java_variant(name, targets, overrides):
+    """The variant of a Java module or an app, None if it is something else."""
+    if not name:
+        return CcVariant(Target("", ""))
+    os_name, found, rest = name.partition(f"_{COMMON}")
+    target = targets.get((os_name, COMMON))
+    if not found or target is None:
+        return None
+    rest = rest[1:]
+    override = next((o for o in overrides if rest == o or rest.startswith(o + "_")), "")
+    return CcVariant(target, override=override, apex=rest[len(override):].lstrip("_"))
+
+
 def load_product(args):
     return load_soong_variables(sorted(glob.glob(os.path.join(args.reference, "*.variables"))))
 
@@ -108,7 +122,7 @@ OTHER_TAGS = {
     "android/soong/android.licensesDependencyTag", "android/soong/android.defaultsDependencyTag",
     "android/soong/android.HostToolDepTagType", "android/soong/android.apexContributionsDepTag",
     "android/soong/android.prebuiltDependencyTag", "android/soong/aidl.interfaceDepTag",
-    "android/soong/aidl.importInterfaceDepTag",
+    "android/soong/aidl.importInterfaceDepTag", "android/soong/dexpreopt.dex2oatDependencyTag",
 }
 
 
@@ -121,8 +135,10 @@ def check_deps(args):
     targets = {(t.os, t.variation): t for t in product.targets}
     arches = sorted({t.variation for t in product.targets}, key=len, reverse=True)
     tree = load_tree(args, product)
-    resolver = Resolver(tree, product.config, product.settings, product.targets)
-    linkable = CC_TYPES | RUST_TYPES
+    resolver = JavaResolver(tree, product.config, product.settings, product.targets)
+    linkable = CC_TYPES | RUST_TYPES | JAVA_TYPES
+    targets.update({(t.os, COMMON): common(t) for t in product.targets if not t.native_bridge})
+    overrides = sorted((m.name for m in tree.all_modules() if m.type in OVERRIDE_TYPES), key=len, reverse=True)
     modules = {}
     for names in tree.modules.values():
         for key, module in names.items():
@@ -147,7 +163,7 @@ def check_deps(args):
         if (name, variant) in variants and tag not in OTHER_TAGS:
             edges[name, variant].append((plain(dep), dep_variant, tag))
 
-    results = collections.Counter()
+    results = {"C, C++ and Rust": collections.Counter(), "Java": collections.Counter()}
     problems = collections.defaultdict(list)
     counts = collections.Counter()
 
@@ -161,7 +177,8 @@ def check_deps(args):
     for (name, variant), (module, *others) in sorted(variants.items(), key=lambda i: (i[1][0].path, i[0])):
         if others:
             continue
-        parsed = parse_variant(variant, targets, arches)
+        java = module.type in JAVA_TYPES
+        parsed = parse_java_variant(variant, targets, overrides) if java else parse_variant(variant, targets, arches)
         if parsed is None or parsed.name != variant:
             record("not understood", f"{module.type} {name} {variant}")
             continue
@@ -172,7 +189,7 @@ def check_deps(args):
             record("error", f"{label}: {error}")
             continue
         theirs = collections.defaultdict(set)
-        if resolver.properties(module, parsed.target).bool("static_executable"):
+        if not java and resolver.properties(module, parsed.target).bool("static_executable"):
             # Soong also names the shared libraries, without using them
             edges[name, variant] = [e for e in edges[name, variant]
                                     if e[0] not in SYSTEM_LIBRARIES or "_shared" not in e[1]]
@@ -203,8 +220,9 @@ def check_deps(args):
             elif (dep, dep_variant) not in exact:
                 bad = True
                 record(f"variant only in reference: {tag}", f"{label}: {dep} {dep_variant}")
-        results["different" if bad else "same"] += 1
-    print("Variants:", dict(results))
+        results["Java" if java else "C, C++ and Rust"]["different" if bad else "same"] += 1
+    for language, result in results.items():
+        print(f"Variants of {language}:", dict(result))
     for result, count in counts.most_common():
         print(f"\n{count} {result}")
         step = max(1, len(problems[result]) // args.examples)

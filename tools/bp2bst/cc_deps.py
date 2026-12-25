@@ -83,6 +83,7 @@ class CcVariant:
     lto: str = ""  # "lto-thin" or "lto-none" where it is not the default
     apex: str = ""  # what kind of APEX this is for, such as apex31
     sabi: bool = False  # also describes the ABI
+    override: str = ""  # for an app, the module that replaces it by one with other properties
 
     @property
     def name(self) -> str:
@@ -90,7 +91,7 @@ class CcVariant:
         return "_".join(part for part in (
             self.target.os, self.image, self.target.variation, "sdk" if self.sdk else "", self.link, self.version,
             self.rust, self.std, "cfi" if self.cfi else "", f"afdo-{self.afdo}" if self.afdo else "", self.lto,
-            self.apex, "sabi" if self.sabi else "") if part)
+            self.override, self.apex, "sabi" if self.sabi else "") if part)
 
     @property
     def has_versions(self) -> bool:
@@ -113,6 +114,9 @@ class Dep:
     # As in CcVariant, for Rust
     rust: str = ""
     std: str = ""
+    # Where it is not what the module itself is built for
+    target: Optional[Target] = None
+    sdk: bool = False
 
 
 @dataclass
@@ -670,7 +674,7 @@ class CcResolver:
             lists.shared.append(f"android.frameworks.stats-V{properties.integer('aidl_version', 2)}-ndk")
         elif properties.string("include_default_libs") in ("", "full"):
             lists.shared += ["libstatssocket", "libstatspull"]
-        elif properties.string("include_default_libs") == "header":
+        elif properties.string("include_default_libs") == "headers_only":
             lists.headers += ["libstatssocket_headers", "libstatspull_headers"]
 
     @staticmethod
@@ -768,7 +772,7 @@ def _sources(properties: Properties, is_test: bool = False) -> List[str]:
                 visit(item)
         elif isinstance(value, ast.MapExpr):
             for item in value.properties:
-                if item.name not in ("visibility", "defaults_visibility", "apex_available") \
+                if "visibility" not in item.name and item.name not in ("apex_available", "libs") \
                         and not item.name.endswith("_libs") and (is_test or not item.name.startswith("test_config")):
                     visit(item.value)
 

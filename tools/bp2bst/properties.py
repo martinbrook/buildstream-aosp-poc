@@ -59,7 +59,7 @@ def _target_selectors(target: "Target") -> List[tuple]:
     ]
     return [("target", n) for n in names if n] + [
         ("arch", target.arch),
-        ("multilib", "lib64" if target.is_64_bit else "lib32"),
+        ("multilib", "common" if target.arch == "common" else "lib64" if target.is_64_bit else "lib32"),
     ] + [("target", f"{n}_{target.arch}") for n in names_for_arch if n] + (
         [("target", f"arm_on_{target.arch}")] if target.runs_arm else []) + (
         [("target", "native_bridge")] if target.native_bridge else [])
@@ -121,6 +121,11 @@ class Properties:
     def names(self) -> List[str]:
         """The properties that have a value which is not empty."""
         return [p.name for p in self.map.properties if not _is_empty(p.value)]
+
+    def maps(self, name: str) -> List["Properties"]:
+        """The items of a list of maps."""
+        value = self.map.get(name)
+        return [self.of(v) for v in value.values] if isinstance(value, ast.ListExpr) else []
 
     def map_names(self, name: str) -> List[str]:
         value = self.map.get(name)

@@ -48,6 +48,12 @@ class Settings:
     sanitize_device: List[str] = field(default_factory=list)
     # The modules with a profile for optimization, and the label of its fdo_profile
     afdo_profiles: Dict[str, str] = field(default_factory=dict)
+    # Whether the stubs of the APIs are made from the sources for droidstubs
+    droidstubs_from_source: bool = False
+    incremental_kotlin: bool = False
+    # The boot class path, as in "platform:framework" or "com.android.art:core-oj"
+    boot_jars: List[str] = field(default_factory=list)
+    apex_boot_jars: List[str] = field(default_factory=list)
     # Glob patterns relative to root, can be replaced for tests
     find: Optional[Callable[[str], List[str]]] = None
 
@@ -571,8 +577,16 @@ def _droidstubs_args(parent: Parent, scope: ApiScope) -> List[str]:
     return args + list(scope.droidstubs_args)
 
 
+def latest_api(name: str, stem: str, scope: str, removed: bool = False, may_be_missing: bool = False) -> str:
+    """The module with the last API of a java_sdk_library that was released."""
+    if may_be_missing:
+        return "default-unsafe-ignore-missing-latest-api"
+    return f"{stem or name}{'-removed' if removed else ''}.api.combined.{scope}.latest"
+
+
 def _latest_api(parent: Parent, scope: ApiScope) -> str:
-    return f"{parent.text('dist_stem') or parent.name}.api.combined.{scope.name}.latest"
+    return latest_api(parent.name, parent.text("dist_stem") or "", scope.name,
+                      may_be_missing=bool(parent.flag("unsafe_ignore_missing_latest_api")))
 
 
 def _stubs_sdk_version(parent: Parent, scope: ApiScope) -> str:
