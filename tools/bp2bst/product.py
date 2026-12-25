@@ -60,6 +60,10 @@ def from_soong_variables(variables: Dict[str, Any]) -> Product:
     settings = Settings(
         aapt_characteristics=variables.get("AAPTCharacteristics") or "",
         build_from_text_stub=not variables.get("BuildFromSourceStub"),
+        release_flags=flags,
+        nonpublic_framework_api=bool(soong_config.get("ANDROID", {}).get("include_nonpublic_framework_api")),
+        sepolicy_compat_versions=variables.get("PlatformSepolicyCompatVersions") or [],
+        board_sepolicy_version=variables.get("BoardSepolicyVers") or "",
         platform_sdk_version_full=str(variables.get("Platform_sdk_version_full") or ""),
         platform_sdk_extension_version=int(variables.get("Platform_sdk_extension_version") or 0),
     )

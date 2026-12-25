@@ -98,16 +98,18 @@ MODULE_TYPES: Dict[str, ModuleType] = {
     **_types(
         "java_library java_library_static java_import java_sdk_library java_sdk_library_import java_test "
         "java_test_import java_test_helper_library java_fuzz java_binary java_genrule java_genrule_combiner "
-        "java_aconfig_library java_atomslog_library java_stats_log_library java_system_modules java_system_modules_import droidstubs "
+        "java_aconfig_library java_atomslog_library java_system_modules java_system_modules_import droidstubs "
         "droiddoc javadoc prebuilt_stubs_sources phony prebuilt_bootclasspath_fragment", "device+host", "common"),
     **_types(
-        "java_library_host java_binary_host java_test_host java_import_host java_plugin kotlin_plugin "
+        "java_library_host java_binary_host java_import_host java_plugin kotlin_plugin "
         "java_genrule_host java_device_for_host tradefed_java_library_host tradefed_binary_host "
         "droidstubs_host droiddoc_host javadoc_host csuite_test", "host", "common"),
     **_types(
         "android_app android_app_import android_test android_test_import android_test_helper_app "
         "override_android_app override_android_test runtime_resource_overlay override_runtime_resource_overlay",
         "device", "common", multi_targets=True),
+    **_types("java_test_host", "host", "common", multi_targets=True),
+    **_types("ndk_translation_package", "device", "common", multi_targets=True),
     **_types("sdk module_exports", "device+host", "common", multi_targets=True, common_os=True),
     **_types("android_sdk_repo_host", "host", "common", multi_targets=True),
     **_types(
@@ -133,10 +135,10 @@ MODULE_TYPES: Dict[str, ModuleType] = {
         "service_contexts_test hwservice_contexts_test seapp_contexts mac_permissions keystore2_key_contexts "
         "tee_service_contexts se_bug_map sepolicy_vers se_neverallow_test se_freeze_test se_compat_test "
         "vndservice_contexts vndservice_contexts_test fuzzer_bindings_test se_policy_conf build_flags_json "
-        "aconfig_declarations_group otacerts_zip gen_notice global_compat_config ndk_translation_package "
+        "aconfig_declarations_group otacerts_zip gen_notice global_compat_config "
         "bootclasspath_fragment_test dexpreopt_systemserver_check all_apex_certs all_aconfig_declarations "
         "release_config soong_filesystem_creator combined_apis sanitizer_libraries_txt sdk_library_xml "
-        "autogen_runtime_resource_overlay sysprop_java_gen_rule",
+        "autogen_runtime_resource_overlay",
         "device", "common"),
     **_types("prebuilt_avb prebuilt_esp_file all_artless_blocked_symbol_files", "device", "first"),
     **_types("ndk_prebuilt_static_stl ndk_prebuilt_shared_stl cc_library_bundle artless_denylist all_artless_denylists",
@@ -231,7 +233,7 @@ def _linkable_images(properties: ast.Module) -> List[str]:
 
     needed = set()
     stubs = (extract_string(group("llndk", "symbol_file")) or extract_bool(group("llndk", "llndk_headers"))
-             or extract_string(group("vendor_public_library", "symbol_file")))
+             or extract_string(group("vendor_public_library", "symbol_file")) or is_true("is_llndk"))
     for_vendor = is_true("vendor_available") or is_true("odm_available")
     if stubs:
         needed |= {"", "vendor", "product"}

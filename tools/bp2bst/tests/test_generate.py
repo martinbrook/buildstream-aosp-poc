@@ -88,6 +88,23 @@ class TestGenerate(unittest.TestCase):
         self.assertEqual(set(self._names(tree)), {
             "P_sysprop_library", "P", "libP", "P_java_gen", "P_public", "P_java_gen_public", "libp_rust"})
 
+    def test_combined_apis(self):
+        tree = self._tree("""combined_apis { name: "c", bootclasspath: ["i18n.module.public.api", "a", "framework-location"],
+                                             system_server_classpath: ["s"] }""",
+                          release_flags={"RELEASE_TELECOM_MAINLINE_MODULE": True})
+        self.assertEqual(self._list(tree, "all-updatable-modules-system-stubs.from-source", "static_libs"),
+                         ["i18n.module.public.api.stubs.system.from-source", "a.stubs.system.from-source"])
+        self.assertEqual(self._list(tree, "framework-updatable-stubs-system_server_api-exportable", "static_libs"),
+                         ["a.stubs.exportable.module_lib", "s.stubs.exportable.system_server"])
+        self.assertEqual(self._list(tree, "c-system-server-checked-in-removed.txt", "srcs"),
+                         [":non-updatable-system-server-removed.txt", ":s{.system-server.checked-in-removed-api.txt}"])
+
+    def test_sepolicy(self):
+        tree = self._tree("""se_compat_test { name: "x" }""", sepolicy_compat_versions=["33.0", "34.0"],
+                          board_sepolicy_version="34.0")
+        self.assertIn(":vendor_sepolicy.cil", self._list(tree, "34.0_compat_test", "srcs"))
+        self.assertIn(":33.0_plat_pub_versioned.cil", self._list(tree, "33.0_compat_test", "srcs"))
+
     def test_app(self):
         tree = self._tree('android_app { name: "A", vendor: true, generate_product_characteristics_rro: true }',
                           product="phone", aapt_characteristics="nosdcard")
@@ -99,11 +116,11 @@ class TestGenerate(unittest.TestCase):
 
     def test_prebuilt_apis(self):
         tree = self._tree(
-            """prebuilt_apis { name: "sdk", api_dirs: ["9", "10", "11"], extensions_dir: "extensions" }""",
-            ["a/9/public/api/x.txt", "a/10/public/api/x.txt", "a/11/public/api/x.txt", "a/10/system/api/x.txt",
-             "a/10/public/x.jar", "a/extensions/3/system/api/x.txt", "a/dev/public/api/x-incompatibilities.txt"],
+            """prebuilt_apis { name: "sdk", api_dirs: ["9", "10.0", "11", "37.0"], extensions_dir: "extensions" }""",
+            ["a/9/public/api/x.txt", "a/10.0/public/api/x.txt", "a/37.0/public/api/x.txt", "a/11/public/api/x.txt", "a/10.0/system/api/x.txt",
+             "a/10.0/public/x.jar", "a/extensions/3/system/api/x.txt", "a/dev/public/api/x-incompatibilities.txt"],
             platform_sdk_version_full="10.0", platform_sdk_extension_version=3)
-        self.assertEqual(self._list(tree, "x.api.public.latest", "srcs"), ["10/public/api/x.txt"])
+        self.assertEqual(self._list(tree, "x.api.public.latest", "srcs"), ["10.0/public/api/x.txt"])
         self.assertEqual(self._list(tree, "x.api.system.latest", "srcs"), ["extensions/3/system/api/x.txt"])
         self.assertEqual(self._list(tree, "x.api.combined.system.latest", "srcs"),
                          [":x.api.public.latest", ":x.api.system.latest"])
@@ -111,6 +128,8 @@ class TestGenerate(unittest.TestCase):
                          ["dev/public/api/x-incompatibilities.txt"])
         self.assertEqual(self._list(tree, "x-incompatibilities.api.system.latest", "srcs"), [])
         self.assertEqual(self._names(tree)["prebuilt_sdk_public_10_x"], "java_import")
+        self.assertIn("x.api.public.10", self._names(tree))
+        self.assertIn("x.api.public.37.0", self._names(tree))
 
 
 if __name__ == "__main__":

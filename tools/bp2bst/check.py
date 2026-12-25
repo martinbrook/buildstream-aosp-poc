@@ -104,7 +104,7 @@ def check_variants(args):
     for namespace, modules in tree.modules.items():
         for key, module in modules.items():
             names = [(n, module.path or ".") for n in (key, module.name)] + [(key, module.path)]
-            if module.type in NAME_SUFFIXES or module.created_by:
+            if module.type in NAME_SUFFIXES or module.type == "ndk_library":
                 names = names[:1]
             found = next((n for n in names if n in reference), None)
             if found is None:

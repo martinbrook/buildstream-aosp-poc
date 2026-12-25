@@ -130,11 +130,14 @@ def _parse(arguments: Tuple[str, str]) -> ast.File:
     root, path = arguments
     file = parse_file(os.path.join(root, path))
     evaluator = Evaluator()
-    for assignment in file.assignments:
-        if assignment.name == "build":
-            for name in extract_string_list(evaluator.evaluate(assignment.value)):
-                extra = parse_file(os.path.join(root, os.path.dirname(path), name))
-                file.defs.extend(extra.defs)
+    todo = [file]
+    while todo:
+        for assignment in todo.pop().assignments:
+            if assignment.name == "build":
+                for name in extract_string_list(evaluator.evaluate(assignment.value)):
+                    extra = parse_file(os.path.join(root, os.path.dirname(path), name))
+                    file.defs.extend(extra.defs)
+                    todo.append(extra)
     return file
 
 

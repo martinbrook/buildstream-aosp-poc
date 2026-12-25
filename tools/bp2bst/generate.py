@@ -35,6 +35,12 @@ class Settings:
     build_from_text_stub: bool = True
     platform_sdk_version_full: str = ""
     platform_sdk_extension_version: int = 0
+    # Build flags, and the Soong config variable ANDROID:include_nonpublic_framework_api
+    release_flags: Dict[str, Any] = field(default_factory=dict)
+    nonpublic_framework_api: bool = False
+    # Earlier versions of the policy that a vendor image may have, and that of ours
+    sepolicy_compat_versions: List[str] = field(default_factory=list)
+    board_sepolicy_version: str = ""
     # Glob patterns relative to root, can be replaced for tests
     find: Optional[Callable[[str], List[str]]] = None
 
@@ -583,10 +589,8 @@ def _java_sdk_library_import(parent: Parent):
 
 
 def _droidstubs(parent: Parent):
-    api_file = parent.text("check_api", "current", "api_file")
-    if api_file:
-        parent.create("java_api_contribution", f"{parent.name}.api.contribution", api_file=api_file,
-                      api_surface=parent.raw("api_surface"))
+    parent.create("java_api_contribution", f"{parent.name}.api.contribution", api_surface=parent.raw("api_surface"),
+                  api_file=parent.raw("check_api", "current", "api_file"))
 
 
 def _app(parent: Parent):
@@ -607,6 +611,111 @@ def _app(parent: Parent):
             base=parent.name, vendor=partition == "vendor", product_specific=partition == "product",
             system_ext_specific=False, manifest=f":{parent.name}{{.manifest.xml}}", sdk_version="current",
             compile_multilib="first")
+
+
+def _xsd_config(parent: Parent):
+    """See system/tools/xsdc/build."""
+    directory = parent.text("api_dir") or "api"
+    hidden = ["MissingPermission", "BroadcastBehavior", "HiddenSuperclass", "DeprecationMismatch",
+              "UnavailableSymbol", "SdkConstant", "HiddenTypeParameter", "Todo"]
+    parent.create(
+        "droidstubs", f"{parent.name}.docs", srcs=[f":{parent.name}"], installable=False, sdk_version="core_platform",
+        args=" ".join([f"--stub-packages {parent.text('package_name')}"] + [f"--hide {h}" for h in hidden]),
+        api_filename=f"{directory}/current.txt", removed_api_filename=f"{directory}/removed.txt",
+        check_api={
+            "current": {"api_file": f"{directory}/current.txt", "removed_api_file": f"{directory}/removed.txt"},
+            "last_released": {"api_file": f"{directory}/last_current.txt",
+                              "removed_api_file": f"{directory}/last_removed.txt"}})
+
+
+CORE_API_MODULES = ["art.module.public.api", "conscrypt.module.public.api", "i18n.module.public.api"]
+
+
+def _combined_apis(parent: Parent):
+    """The APIs of all modules together: see frameworks/base/api/api.go."""
+    modules = parent.list("bootclasspath")
+    if parent.settings.nonpublic_framework_api:
+        modules += parent.list("conditional_bootclasspath")
+    server = parent.list("system_server_classpath")
+    fixed = ["framework-virtualization", "framework-location", "framework-ondeviceintelligence-platform"]
+    if not parent.settings.release_flags.get("RELEASE_TELECOM_MAINLINE_MODULE"):
+        fixed.append("framework-telecom")
+    updatable = [m for m in modules if m not in fixed]
+    framework = [m for m in updatable if m not in CORE_API_MODULES]
+
+    def library(name, libs, sdk_version="module_current", stubs=True):
+        parent.create("java_library", name, static_libs=libs, sdk_version=sdk_version, is_stubs_module=stubs or None)
+
+    def with_suffix(names, suffix):
+        return [n + suffix for n in names]
+
+    for base, tag, checked_in in (("non-updatable-", "", ""), ("non-updatable-", "", "checked-in-"),
+                                  ("non-updatable-exportable-", ".exportable", "")):
+        for file, api in (("current.txt", "api"), ("removed.txt", "removed-api")):
+            for scope in ("public", "system", "module-lib", "system-server"):
+                prefix = "" if scope == "public" else f"{scope}-"
+                output = f"{prefix}{checked_in}{file}"
+                name = f"{parent.name}-{'exportable-' if tag else ''}{output}"
+                sources = server if scope == "system-server" else modules
+                parent.create(
+                    "java_genrule", name, tools=["metalava"], out=[output],
+                    cmd="$(location metalava) -J--add-opens=java.base/java.util=ALL-UNNAMED  --quiet merge-signatures "
+                        "--format=2.0 $(in) --out $(out)",
+                    srcs=[f":{base}{prefix}{file}"]
+                    + [f":{m}{{{tag}.{scope}.{checked_in}{api}.txt}}" for m in sources])
+
+    # The suffix of the name of the library, and what comes before and after the scope in those of the stubs
+    for suffix, before, after in (("", "", ""), (".from-source", "", ".from-source"),
+                                  ("-exportable", ".exportable", "")):
+        library(f"all-modules-public-stubs{suffix}", with_suffix(modules, f".stubs{before}{after}"))
+        library(f"all-updatable-modules-system-stubs{suffix}",
+                with_suffix(updatable, f".stubs{before}.system{after}"))
+        library(f"all-modules-system-stubs{suffix}", with_suffix(fixed, f".stubs{before}.system{after}")
+                + [f"all-updatable-modules-system-stubs{suffix}"])
+        library(f"all-non-updatable-modules-test-stubs{suffix}", with_suffix(fixed, f".stubs{before}.test{after}"))
+        library(f"framework-updatable-stubs-module_libs_api{suffix}",
+                with_suffix(framework, f".stubs{before}.module_lib{after}"))
+    library("framework-updatable-stubs-system_server_api-exportable",
+            with_suffix(framework, ".stubs.exportable.module_lib")
+            + with_suffix(server, ".stubs.exportable.system_server"), "system_server_current")
+    library("updatable-framework-module-impl", with_suffix(framework, ".impl"), stubs=False)
+    library("all-framework-module-impl", with_suffix(fixed, ".impl") + ["updatable-framework-module-impl"],
+            "core_platform", stubs=False)
+
+    for scope, names in (("public", modules), ("system", modules), ("module-lib", modules), ("system-server", server)):
+        parent.create("filegroup", f"all-modules-{scope}-annotations",
+                      device_common_srcs=[f":{m}{{.{scope}.annotations.zip}}" for m in names])
+    parent.create("filegroup", "all-modules-public-stubs-source-exportable",
+                  device_common_srcs=[f":{m}.stubs.source{{.exportable}}" for m in modules])
+
+
+# ---- SELinux policy: system/sepolicy/build/soong --------------------------------
+
+
+def _se_compat_test(parent: Parent):
+    settings = parent.settings
+    for version in settings.sepolicy_compat_versions:
+        srcs = [":plat_sepolicy.cil", ":system_ext_sepolicy.cil.bundled", ":product_sepolicy.cil.bundled",
+                f":plat_{version}.cil", f":{version}.compat.cil", f":system_ext_{version}.cil",
+                f":system_ext_{version}.compat.cil", f":product_{version}.cil"]
+        if version == settings.board_sepolicy_version:
+            srcs += [":plat_pub_versioned.cil", ":vendor_sepolicy.cil", ":odm_sepolicy.cil"]
+        else:
+            srcs.append(f":{version}_plat_pub_versioned.cil")
+        parent.create("se_policy_binary", f"{version}_compat_test", srcs=srcs, ignore_neverallow=True,
+                      installable=False)
+
+
+def _se_neverallow_test(parent: Parent):
+    for suffix, exclude in (("checkpolicy", None), ("sepolicy_analyze", True)):
+        parent.create("se_policy_conf", f"{parent.name}.{suffix}.conf", srcs=parent.raw("srcs"), build_variant="user",
+                      installable=False, exclude_build_test=exclude)
+
+
+def _sdk_version(version: str) -> str:
+    """How Soong writes an API level: minor versions are in use since 37."""
+    major, _, minor = version.partition(".")
+    return major if minor == "0" and int(major) < 37 else version
 
 
 def _api_level(version: str) -> tuple:
@@ -645,7 +754,7 @@ def _prebuilt_apis(parent: Parent):
     limit = parent.settings.platform_sdk_version_full
     for path in api_files:
         module, version, scope = split(path)
-        copy(f"{module}.api.{scope}.{version}", path)
+        copy(f"{module}.api.{scope}.{_sdk_version(version)}", path)
         if module.endswith("incompatibilities"):
             continue
         known = latest.setdefault((module, scope), None)
@@ -690,6 +799,7 @@ def _prebuilt_apis(parent: Parent):
 
     for path in (p for d in directories for p in find(d, "*.jar")):
         module, version, scope = split(path)
+        version = _sdk_version(version)
         parent.create("java_import", f"{parent.name}_{scope}_{version}_{module}", jars=[path], installable=False,
                       sdk_version=parent.text("imports_sdk_version") or "current",
                       compile_dex=parent.flag("imports_compile_dex"))
@@ -708,7 +818,10 @@ GENERATORS: Dict[str, Callable[[Parent], None]] = {
     "java_sdk_library": _java_sdk_library,
     "java_sdk_library_import": _java_sdk_library_import,
     "droidstubs": _droidstubs,
-    "droidstubs_host": _droidstubs,
+    "xsd_config": _xsd_config,
+    "combined_apis": _combined_apis,
+    "se_compat_test": _se_compat_test,
+    "se_neverallow_test": _se_neverallow_test,
     "android_app": _app,
     "override_android_app": _app,
     "ndk_library": _ndk_library,
