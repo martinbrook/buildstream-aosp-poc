@@ -12,10 +12,11 @@ from dataclasses import dataclass, field, replace
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 from . import ast
+from .clang_prebuilts import load_hook
 from .evaluator import BuildConfig, extract_string_list, merge
 from .generate import SDK_CODENAMES, Parent, Settings, aidl_versions, sdk_version, to_ast
 from .properties import Properties
-from .tree import Tree, TreeModule
+from .tree import Tree, TreeModule, clang_version
 from .variants import Target, linkable_images
 
 SYSTEM_LIBRARIES = ["libc", "libm", "libdl"]
@@ -49,17 +50,11 @@ MIN_SDK_VERSION = 23
 
 BIONIC = {"libc", "libm", "libdl", "libdl_android", "linker"}
 
-# What the load hooks in prebuilts/clang/host/linux-x86/soong add
-PREBUILT_PROPERTIES = {
-    "llvm_prebuilt_library_shared": {"stl": "none"},
-    "ndk_prebuilt_shared_stl": {"stl": "none"},
-    "libclang_rt_prebuilt_library_shared": {
-        "system_shared_libs": [], "no_libcrt": True, "stl": "none", "sanitize": {"never": True}},
-    "libclang_rt_prebuilt_library_static": {"system_shared_libs": [], "no_libcrt": True, "stl": "none"},
-    "libclang_rt_prebuilt_object": {"system_shared_libs": [], "stl": "none"},
+# Those that clang_prebuilts.py adds properties to
+CLANG_TYPES = {
+    "llvm_prebuilt_library_shared", "llvm_prebuilt_library_static", "ndk_prebuilt_shared_stl", "ndk_prebuilt_static_stl",
+    "libclang_rt_prebuilt_library_shared", "libclang_rt_prebuilt_library_static", "libclang_rt_prebuilt_object",
 }
-LLNDK_RUNTIME_PROPERTIES = {
-    "stubs": {"versions": ["29", "10000"], "symbol_file": "exported"}, "llndk": {"symbol_file": "exported"}}
 
 # The architectures that the compiler of ART can produce code for, by that of the device. On the host it is all of them
 
@@ -178,11 +173,11 @@ class CcResolver:
                 config = replace(self.config, os=target.os, arch=target.arch)
                 self._configs[target.os, target.arch] = config
             evaluated = self.tree.evaluate(module, config)
-            extra = [PREBUILT_PROPERTIES[module.type]] if module.type in PREBUILT_PROPERTIES else []
-            if extra and evaluated.get("is_llndk") == ast.BoolExpr(True):
-                extra.append(LLNDK_RUNTIME_PROPERTIES)
-            for properties in extra:
-                merged = merge(ast.MapExpr(evaluated.properties), to_ast(properties))
+            if module.type in CLANG_TYPES:
+                own = Properties(evaluated, target)
+                hook = load_hook(module.type, module.name, {n: own.string(n) for n in ("lib_name", "suffix")},
+                                 own.bool("is_llndk"), target, clang_version(config))
+                merged = merge(ast.MapExpr(evaluated.properties), to_ast(hook))
                 evaluated = ast.Module(evaluated.type, merged.properties)
             result = Properties(evaluated, target)
             conditional = [
@@ -453,7 +448,8 @@ class CcResolver:
     def ubsan_runtimes(self, module: TreeModule, variant: CcVariant, static: List[Dep]) -> Tuple[bool, bool]:
         """Whether the minimal and the full runtime are needed, also by static libraries."""
         properties = self.properties(module, variant.target)
-        if bool(variant.version) or _is_public_stub(properties, variant) or module.type in PREBUILT_PROPERTIES:
+        if bool(variant.version) or _is_public_stub(properties, variant) or module.type in CLANG_TYPES - {
+                "llvm_prebuilt_library_static", "ndk_prebuilt_static_stl"}:
             return False, False
         key = (id(module), variant)
         if key in self._runtimes:

@@ -45,6 +45,17 @@ TRIPLES = {"arm64": "aarch64-linux-android", "x86_64": "x86_64-linux-android", "
 HOST_TRIPLES = {"x86_64": "x86_64-linux-gnu", "x86": "i686-linux-gnu"}
 
 
+class Source(str):
+    """A path that knows how the module that lists it calls it: Rel() in Soong. Some generated files are named so."""
+
+    relative: str
+
+    def __new__(cls, path: str, relative: str):
+        result = super().__new__(cls, path)
+        result.relative = relative
+        return result
+
+
 class Dir(NamedTuple):
     """An include directory. Soong takes two for different ones if they are not named alike, relative to their modules."""
 
@@ -212,6 +223,7 @@ class Edge:
     module: TreeModule
     variant: CcVariant
     reexport: bool = False
+    late: bool = False  # after the others when linking
 
 
 def shell_escape(flag: str) -> str:
@@ -244,10 +256,14 @@ class CcFlags:
 
     # ---- Files ---------------------------------------------------------------
 
+    def out_dir(self, module: TreeModule, variant: CcVariant, *parts: str) -> str:
+        """Where a module puts its files."""
+        name = self.resolver.tree.unique_name(module)
+        return os.path.normpath(os.path.join(INTERMEDIATES, module.path, name, variant.name, *parts))
+
     def gen_dir(self, module: TreeModule, variant: CcVariant, *parts: str) -> str:
         """Where a module puts what it generates."""
-        name = self.resolver.tree.unique_name(module)
-        return os.path.normpath(os.path.join(INTERMEDIATES, module.path, name, variant.name, "gen", *parts))
+        return self.out_dir(module, variant, "gen", *parts)
 
     def _paths(self, module: TreeModule, names: Iterable[str]) -> List[str]:
         return [os.path.normpath(os.path.join(module.path, name)) for name in names if not name.startswith(":")]
@@ -270,7 +286,8 @@ class CcFlags:
     def _expand_name(self, module: TreeModule, variant: CcVariant, name: str) -> List[str]:
         match = re.match(r"((?://[^:]*)?):([^:{}]+)(?:\{(.*)\})?$", name)
         if match is None:
-            return self._files(os.path.normpath(os.path.join(module.path, name)))
+            return [Source(p, os.path.relpath(p, module.path))
+                    for p in self._files(os.path.normpath(os.path.join(module.path, name)))]
         found, resolved = self.resolver.resolve(
             module, variant, Dep("source", f"{match[1]}:{match[2]}" if match[1] else match[2]))
         if found is None:
@@ -284,13 +301,16 @@ class CcFlags:
     def _outputs(self, module: TreeModule, variant: CcVariant) -> List[str]:
         properties = self.resolver.properties(module, variant.target)
         if module.type == "filegroup":
-            return self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))
+            root = os.path.join(module.path, properties.string("path"))
+            return [Source(p, os.path.relpath(p, root) if properties.string("path") else p.relative) for p in
+                    self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))]
         if module.type == "gensrcs":
             extension = properties.string("output_extension")
-            return [self.gen_dir(module, variant, "gensrcs", os.path.splitext(p)[0] + "." + extension) for p in
-                    self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))]
+            names = [os.path.splitext(p)[0] + "." + extension for p in
+                     self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))]
+            return [Source(self.gen_dir(module, variant, "gensrcs", name), name) for name in names]
         if module.type in GENRULE_TYPES:
-            return [self.gen_dir(module, variant, name) for name in properties.strings("out")]
+            return [Source(self.gen_dir(module, variant, name), name) for name in properties.strings("out")]
         return []
 
     def sources(self, module: TreeModule, variant: CcVariant) -> List[str]:
@@ -387,7 +407,7 @@ class CcFlags:
                 continue
             if rank in (4, 6, 11) and not dep.version and not dep.implementation:
                 resolved = self._stubs(module, properties, variant, other, resolved)
-            found.append((rank, order.get((rank, dep.name), index), Edge(dep, other, resolved, reexport)))
+            found.append((rank, order.get((rank, dep.name), index), Edge(dep, other, resolved, reexport, rank in (5, 6))))
         return [edge for _, _, edge in sorted(found, key=lambda e: e[:2])]
 
     def _stubs(self, module: TreeModule, properties: Properties, variant: CcVariant, other: TreeModule,
@@ -576,7 +596,8 @@ class CcFlags:
                 continue
             inherited.add(self.exports(edge.module, edge.variant))
             if not stubs and (edge.dep.kind == "runtime static" or edge.dep.name == BUILTINS):
-                ld_flags.append("-Wl,--exclude-libs=" + self._runtime_name(edge.module, variant.target))
+                ld_flags.append("-Wl,--exclude-libs=" + os.path.basename(
+                    self.resolver.properties(edge.module, variant.target).strings("srcs")[0]))
         inherited = inherited.unique()
         if module.type in GENERATED_TYPES:
             inherited.dirs.append(Dir(self.gen_dir(module, variant, "include")))
@@ -619,11 +640,6 @@ class CcFlags:
             if not unversioned:
                 flags.local.ld.append(f"-Wl,--version-script,{self.gen_dir(module, variant, 'stub.map')}")
         return flags
-
-    @staticmethod
-    def _runtime_name(module: TreeModule, target: Target) -> str:
-        suffix = f"-{CLANG_ARCHES.get(target.arch, target.arch)}-android" if target.is_device else ""
-        return f"{module.name.removesuffix('.static')}{suffix}.a"
 
     def _compiler_flags(self, module: TreeModule, properties: Properties, variant: CcVariant, flags: Flags):
         target, path, defaults = variant.target, module.path, self.defaults.flags

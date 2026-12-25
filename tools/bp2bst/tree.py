@@ -154,6 +154,10 @@ ART_GLOBAL = to_ast({
 })
 
 
+def clang_version(config: BuildConfig) -> str:
+    return str(config.release_flags.get("RELEASE_BUILD_CLANG_VERSION") or CLANG)
+
+
 def is_prebuilt_type(name: str) -> bool:
     return name in PREBUILT_TYPES or name.startswith(("cc_prebuilt_", "rust_prebuilt_"))
 
@@ -454,7 +458,7 @@ class Tree:
             properties = merge(properties, ART_TARGET)
         if module.type == "art_global_defaults":
             properties = merge(properties, ART_GLOBAL)
-            clang = f"prebuilts/clang/host/linux-x86/{config.release_flags.get('RELEASE_BUILD_CLANG_VERSION') or CLANG}"
+            clang = f"prebuilts/clang/host/linux-x86/{clang_version(config)}"
             properties = merge(properties, to_ast({"target": {"host": {"cflags": [f'-DART_CLANG_PATH="{clang}"']}}}))
         if module.type in INSTALLABLE_TYPES and properties.get("installable") is None:
             properties = merge(properties, ast.MapExpr([ast.Property("installable", ast.BoolExpr(True))]))
