@@ -1,27 +1,28 @@
 # BuildStream AOSP Proof of Concept
 
-Building C and C++ modules of **Android 17** with [BuildStream](https://docs.buildstream.build/) instead of Soong.
+Building **Android 17** with [BuildStream](https://docs.buildstream.build/) instead of Soong.
 
-The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`), for x86_64 and arm64. The previous version of this proof of concept targeted Android 15.
+The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`). The goal is a whole x86_64 Cuttlefish phone. So far, all of its native code (C, C++, Rust and what these need) is built. Java, apps and images are not.
 
 ## What it demonstrates
 
-1. **Android's own toolchain in the BuildStream sandbox**: clang-r596125 (Clang 22), linking against bionic. Nothing in the sandbox comes from the host or from another distribution.
-2. **Pinned sources**: everything is fetched from [android.googlesource.com](https://android.googlesource.com/) at fixed commits. A `repo` checkout is not needed, but [can be used](#using-a-local-aosp-tree).
-3. **`bp2bst`, an Android.bp to BuildStream converter**: 16 modules of 9 AOSP projects (bzip2, expat, fmtlib, libffi, libpng, lz4, pcre, zlib and zstd) are generated, and build without manual changes.
-4. **Soong's compiler flags**: they are extracted from `build/soong` at the same tag.
-5. **Device binaries**: they use `/system/bin/linker64`, are laid out as on a device, and are aligned for 16 KB pages.
+1. **A generator that takes over Soong's planning**: `tools/bp2bst` reads the `Android.bp` files, works out the variants, options and dependencies of each module, and writes a BuildStream element with a small ninja file for each. Soong does not run.
+2. **The same result as Soong's**: the files are compared byte for byte with a Soong build of the same phone. See [Native code of a phone](#native-code-of-a-phone).
+3. **Android's own toolchain in the BuildStream sandbox**: Clang 22, Rust, Go and the JDK of Android's prebuilts. Nothing in the sandbox comes from the host or from another distribution.
+4. **Pinned sources**: everything is fetched from [android.googlesource.com](https://android.googlesource.com/) at fixed commits. A `repo` checkout is not needed, but [can be used](#using-a-local-aosp-tree).
 
 ### What was run
+
+A small part of Android is kept in this repository as generated elements, for x86_64 and arm64: seven libraries, a benchmark, and the programs in `examples/`.
 
 | | x86_64 | arm64 (on an x86_64 machine) |
 |---|---|---|
 | `bst build all.bst` | builds | builds |
-| C library used to run the tests | Android 17's, in its workstation build | API level 34, under QEMU |
-| `hello`, `smoke` (calls 9 of the converted libraries) | pass | pass |
+| C library used to run the examples | Android 17's, in its workstation build | API level 34, under QEMU |
+| `hello`, `greet-app`, `smoke` (calls 9 of Android's libraries) | pass | pass |
 | `api37` (calls `sched_getattr()`, new in API level 37) | passes | fails to link, as expected with that C library |
 
-**None of this has been run on an Android 17 device or emulator.** See [Running the results](#running-the-results).
+An earlier version of these programs, with simpler compiler options, also passed on Android 17 emulators (x86_64, with 4 KB and 16 KB pages). Nothing was run on a physical device, and the whole native code of the phone was only built and compared, not run.
 
 ## Quick start
 
@@ -46,7 +47,7 @@ tools/run-on-bionic.sh smoke
 
 ## Running the results
 
-On a device or emulator, push `system.bst`'s binaries and libraries to `/data/local/tmp` and set `LD_LIBRARY_PATH`. This is the obvious next test and has not been done.
+On a device or emulator, push `system.bst`'s binaries and libraries to `/data/local/tmp` and set `LD_LIBRARY_PATH`.
 
 `tools/run-on-bionic.sh [x86_64|arm64] COMMAND` runs them without a device, using a bionic from Android's prebuilts:
 
@@ -56,49 +57,55 @@ On a device or emulator, push `system.bst`'s binaries and libraries to `/data/lo
 ## How it fits together
 
 ```
-toolchains/clang.bst         prebuilts/clang/host/linux-x86 (only what C and C++ need)
-toolchains/bionic.bst        prebuilts/runtime: headers, crt objects and stub libraries
-toolchains/build-tools.bst   prebuilts/build-tools: shell and utilities
-toolchains/host-glibc.bst    the C library that the prebuilt tools themselves run on
-    └── base/aosp-sdk.bst    all of the above
-            ├── external/**  generated from Android.bp
-            ├── hello.bst, libgreet.bst, greet-app.bst
-            └── tests/smoke.bst, tests/api37.bst
-                    └── system.bst   the files for a device
+android-tools/**             the compilers and tools of Android's prebuilts, and a few tools built from source
+    ├── x86_64/**, arm64/**  generated: the small part of Android that is kept in this repository
+    │       └── system.bst   its files as on a device
+    └── android/**           generated, not in git: all native code of the phone, as android/native.bst
 ```
 
 | Path | Contents |
 |---|---|
-| `aosp-modules.yaml` | The Android tag, release configuration and projects to convert |
-| `elements/external/`, `include/` | Generated by `bp2bst`, do not edit |
-| `plugins/elements/aosp_cc.*` | Builds a C or C++ module (static, shared, both, binary or headers) |
-| `plugins/sources/aosp_git.py` | Fetches selected files of a git project at a pinned commit |
-| `tools/bp2bst/` | The converter and its tests |
-| `tools/compare/` | Compares the results with those of a Soong build |
+| `android-modules.yaml` | Which modules are kept in this repository |
+| `elements/x86_64/`, `elements/arm64/` | Generated from these, do not edit |
+| `elements/android-tools/` | Written by hand, as no `Android.bp` describes these tools |
+| `examples/` | Our own programs, with an `Android.bp` like that of any module |
+| `products/` | The settings of the phones, and the images of the x86_64 one |
+| `manifests/` | The git projects of the Android release with their commits |
+| `plugins/elements/aosp_ninja.py` | Runs a ninja file in an Android tree with only the declared files |
+| `plugins/sources/` | `aosp_tree` stages files by their path in the Android tree, `aosp_git` files of one git project |
+| `tools/bp2bst/` | The generator and its tests |
+| `tools/compare/` | Compares libraries and programs with those of a Soong build |
 
-The `aosp_git` source exists because AOSP's prebuilts repositories are too large to mirror. It downloads only the files that an element names. It replaces `local_external`, which used absolute paths on one machine and did not notice changed files.
+## The generator
 
-## The converter
+It needs the `Android.bp` files, `build/soong` and `build/release` of the release, which it can fetch itself (`--checkout`, once). The options of the compilers are read from Soong's source code as text.
 
 ```bash
-python3 -m tools.bp2bst.cli regenerate             # update elements/external and include
-python3 -m tools.bp2bst.cli info path/Android.bp   # summary of the modules
-python3 -m tools.bp2bst.cli parse path/Android.bp  # the syntax tree
+python3 -m tools.bp2bst.android AOSP --checkout     # get these files into the directory AOSP
+python3 -m tools.bp2bst.android AOSP --selection    # update elements/x86_64 and elements/arm64
+python3 -m tools.bp2bst.android AOSP --native       # write elements/android, for the phone
+python3 -m tools.bp2bst.android AOSP libz@android_x86_64_silvermont_shared    # or only some modules
 pytest tools
 ```
 
-It handles `cc_library*`, `cc_binary` and `cc_defaults`, including properties per architecture and target. `select()` is resolved with the flags of the release configuration. Dependencies between converted projects are found by module name.
+To keep another module in this repository, add it to `android-modules.yaml` and run it with `--selection`. A program of our own goes into `examples/Android.bp` first.
 
-The parser reads all of the 3,438 Android.bp files that it was tried on, from 19 Android 17 repositories. That is parsing only: far fewer could be converted and built.
+There is an element for each variant of a module, one for each directory with headers that others include, and one for the sources of each Rust crate. The first kind has a ninja file next to it with the commands for its files. Outputs are at the same paths as Soong's (`out/soong/.intermediates/...`), since some of these paths end up in the files.
 
-To add a project, add it to `aosp-modules.yaml` and run `regenerate`, which reports what it skips or ignores.
+## Native code of a phone
 
-### Known limits
+`elements/android/native.bst` is all native code that the image of `aosp_cf_x86_64_only_phone` needs, with the tools that generate some of it: about 21,900 elements.
 
-- Only C and C++ device modules for 64-bit. Rust, Java, AIDL, generated sources, tests, fuzzers and host tools are skipped.
-- Android 17 uses a Rust implementation of `libbz`. This builds the C one, which AOSP keeps as `libbz_cc`.
-- `sanitize` (libexpat) and `afdo` profiles (libz) are ignored, so these two are not built exactly as Android does.
-- The output has not been compared to that of Soong.
+```bash
+bst --max-jobs 4 --builders 8 build android/native.bst
+python3 -m tools.bp2bst.check_files AOSP --cache CACHE    # compare with the out/ of a Soong build in AOSP
+```
+
+All of it builds, except for seven stub libraries without any symbols, for which the linker refuses Soong's commands, too. In the comparison of 2026-12-25, 117,107 files were identical to Soong's and 2,273 different, about 2,020 of them in Cronet. Most of these had the path of a generated file in them, which has been fixed since.
+
+Known differences that are left: Python programs are scripts here and archives in Soong, some files contain the build number or the time of the build, and one object file of `libvixl` depends on the C library that clang runs on.
+
+The planning can be checked without building anything, against lists from a Soong run: see `tools/bp2bst/check.py`.
 
 ## Comparing with Soong
 
@@ -106,29 +113,16 @@ To add a project, add it to `aosp-modules.yaml` and run `regenerate`, which repo
 python3 -m tools.compare.cli ANDROID/out/target/product/NAME out
 ```
 
-This compares a checkout of `system.bst` with the product directory of a Soong build. ELF files have to agree in symbols, dependencies, dynamic flags and alignment. Section sizes may differ, and are shown with `--sizes`. It has not been used on a real Soong build yet.
-
-## Planning a whole phone
-
-The next step is to build all of a Cuttlefish phone without Soong. The converter already works out what that takes, for a full checkout of Android:
-
-```bash
-python3 -m tools.bp2bst.check walk AOSP REFERENCE --product-dir products/aosp_cf_x86_64_only_phone
-```
-
-- `products/aosp_cf_x86_64_only_phone/` describes the phone: `settings.yaml` has the settings of the product and the board, and `images.bp` the images and what is on them. Both were imported once from Soong and are ours to edit. The release flags come from `build/release` in the checkout.
-- `REFERENCE` is a directory with lists from a Soong run, to compare with: see `tools/bp2bst/check.py`.
-- The walk finds 24,360 module variants to build, without cycles. 24,353 of them are in Soong's list too. Soong's list has 3,338 more: mostly generated AIDL sources and prebuilts that nothing uses, and host tools that its rules call, which are to come with the BuildStream plugins for these rules.
-- BuildStream 2.8.2 loads a project of 32,000 empty elements with a graph like this in about 51 seconds on 4 cores.
-
-Nothing beyond the 16 modules above is built with BuildStream yet.
+This compares a checkout of `system.bst` with the product directory of a Soong build. ELF files have to agree in symbols, dependencies, dynamic flags and alignment. Section sizes may differ, and are shown with `--sizes`.
 
 ## Moving to another tag
 
-1. Set `tag` and `release-config` in `aosp-modules.yaml`, and run `regenerate`.
-2. Replace the tag after `track:` in `elements/toolchains/` and `elements/runtime/`, and run `bst source track` on these elements.
-3. If `clang-version` in `include/android-release.yml` changed, update `clang-major` in `project.conf` and the paths in the toolchain and runtime elements that name the version.
-4. Run `bst build all.bst` for both architectures, and the tests above.
+1. Write a file in `manifests/` with the projects of the new tag and their commits, and set it in `project.conf`, `android.py` and `find_includes.py`.
+2. Update the commits in `elements/android-tools/` and `elements/runtime/`, and the paths there that have the version of a compiler in them.
+3. Set `release_config` in `products/`, and compare the other settings with those of the new release.
+4. Get the new files with `--checkout`, run `--selection` and `--native`, and build. What the generator can't handle is listed at the end.
+
+This has not been done yet. New kinds of modules and changes in Soong's Go code will need changes in the generator.
 
 ## Using a local AOSP tree
 
@@ -163,10 +157,11 @@ Buildbarn and remote execution were **not revisited** for Android 17. The earlie
 
 ## Roadmap
 
-- [x] Phase 0: AOSP's toolchain in the sandbox
-- [x] Phase 1: Android.bp parser and basic C and C++ conversion
-- [ ] Phase 2: Cross-compilation and architecture variants (x86_64 and arm64 work, with 16 of the 50 or more modules planned)
-- [ ] Phase 3: Remote execution with Buildbarn
-- [ ] Phase 4: Java and Android apps
-- [ ] Phase 5: Rust, AIDL and Protobuf. More important than before, as Android 17 replaces C libraries such as `libbz` with Rust
-- [ ] Phase 6: Partition images and APEX
+- [x] Planning: the same modules, variants and dependencies as Soong's
+- [x] Native code: C, C++, generated sources, AIDL, Rust and the tools for these
+- [ ] Java and apps
+- [ ] Packaging: APEX, SELinux policy and partition images
+- [ ] Booting the phone
+- [ ] Remote execution
+
+Possible after that: a second output of the generator, for Bazel.
