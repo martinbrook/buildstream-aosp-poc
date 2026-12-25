@@ -39,10 +39,6 @@ JAVA_TYPES = LIBRARY_TYPES | BINARY_TYPES | APP_TYPES | OVERRIDE_TYPES | IMPORT_
     "prebuilt_stubs_sources",
 }
 
-# These are installed, and so compiled to dex files, unless they say otherwise
-INSTALLABLE_TYPES = BINARY_TYPES | APP_TYPES | {
-    "java_library_host", "java_test", "java_test_host", "java_fuzz"}
-
 # A module for an APEX always gets a variant of its own here, not one that several APEXes share
 UNIQUE_APEX_TYPES = {
     "bootclasspath_fragment", "systemserverclasspath_fragment", "platform_systemserverclasspath", "sdk_library_xml",
@@ -250,8 +246,7 @@ class JavaResolver(NativeResolver):
             if properties.group("lint").bool("enabled", True):
                 checks = properties.group("lint").strings("extra_check_modules") + ["AndroidGlobalLintChecker"]
                 result += [Dep("lint check", n, target=host) for n in checks]
-            compiled = properties.bool("installable", module.type in INSTALLABLE_TYPES) \
-                or properties.bool("compile_dex")
+            compiled = properties.bool("installable") or properties.bool("compile_dex")
             optimize = properties.group("optimize")
             disabled = properties.bool("is_stubs_module") or optimize.bool("force_disabled_with_source_stubs") \
                 and not self.settings.build_from_text_stub
@@ -271,6 +266,7 @@ class JavaResolver(NativeResolver):
                 libs.append("hide-annotation-lib")
             libs.append("androidx.annotation_annotation")
             result.append(Dep("source", "stats-log-api-gen-java-srcs"))
+        static_libs += self._imported(module, properties)
         result += self._uses_library_of(module, properties, libs)
         result += [Dep("lib", n) for n in libs]
         result += [Dep("static lib", n) for n in static_libs]

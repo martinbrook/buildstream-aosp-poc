@@ -110,6 +110,14 @@ def _whole_static(name: str) -> ast.MapExpr:
     return ast.MapExpr([ast.Property("whole_static_libs", ast.ListExpr([ast.StringExpr(name)]))])
 
 
+# Java modules that are installed, and so compiled to dex files, unless they say otherwise themselves: Soong sets this
+# before it applies the defaults, so that "installable: false" in defaults has no effect
+INSTALLABLE_TYPES = {
+    "android_app", "android_test", "android_test_helper_app", "java_binary", "java_binary_host", "java_fuzz",
+    "java_library_host", "java_sdk_library", "java_test", "java_test_helper_library", "java_test_host",
+    "java_test_import",
+}
+
 # The Rust standard library, for C and C++ that links Rust. See ccDefaultsRustStaticStdHook()
 RUST_STATIC_STD = ast.MapExpr([ast.Property("target", ast.MapExpr([
     ast.Property("android", _whole_static("libstd")),
@@ -391,6 +399,8 @@ class Tree:
                 properties = merge(properties, extra)
         if module.type == "cc_defaults_rust_static_std":
             properties = merge(properties, RUST_STATIC_STD)
+        if module.type in INSTALLABLE_TYPES and properties.get("installable") is None:
+            properties = merge(properties, ast.MapExpr([ast.Property("installable", ast.BoolExpr(True))]))
         return properties
 
     def _config_properties(self, config_type: ConfigModuleType, conditional: ast.MapExpr):
