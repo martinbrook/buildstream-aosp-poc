@@ -6,6 +6,8 @@ below out/ comes from the element of another variant, directories with headers h
 are sources.
 """
 
+import bisect
+import functools
 import json
 import os
 import re
@@ -59,6 +61,7 @@ INCLUDED = re.compile(r"\.(c|cc|cpp|cxx|C|S|s|asm)$")
 # What files in a directory include by way of "../"
 with open(os.path.join(os.path.dirname(__file__), "extra_includes.json"), encoding="utf-8") as extra_includes:
     EXTRA_INCLUDES = json.load(extra_includes)
+EXTRA_NAMES = sorted(EXTRA_INCLUDES)
 
 
 def ninja_escape(text: str) -> str:
@@ -689,10 +692,14 @@ class Elements:
                 continue
             if self.files.link_in(path):
                 files[self.files.link_in(path)] = None
-            for other in self._headers.get(self.files.real_path(path), []):
+            reached = self._headers.get(self.files.real_path(path), [])
+            for other in reached:
                 depends[self.headers_name(other)] = None
-                for extra in EXTRA_INCLUDES.get(other, []):
-                    need(extra, depends)
+            staged = tuple(d + "/" for d in reached)
+            for other in reached:
+                for extra in self._extra_includes(other):
+                    if not extra.startswith(staged) or not HEADER.search(extra):
+                        need(extra, depends)
         for path in recipe.runtime:
             need(path, runtime)
 
@@ -707,6 +714,17 @@ class Elements:
             lines += ["  installs:"] + [f"    {_quote(k)}: {_quote(v)}" for k, v in recipe.installs.items()]
         self._write(root, name, "\n".join(lines) + "\n")
         self._write(root, ninja, self._ninja(recipe))
+
+    @staticmethod
+    @functools.lru_cache(maxsize=None)
+    def _extra_includes(directory: str) -> List[str]:
+        """What the files in a directory, and below it, include from elsewhere."""
+        result = list(EXTRA_INCLUDES.get(directory, []))
+        for name in EXTRA_NAMES[bisect.bisect_left(EXTRA_NAMES, directory + "/"):]:
+            if not name.startswith(directory + "/"):
+                break
+            result += EXTRA_INCLUDES[name]
+        return unique(result)
 
     def _ninja(self, recipe: Recipe) -> str:
         lines = ["builddir = /tmp/ninja", "", "rule run", "  command = $cmd", "  description = $out", "",
