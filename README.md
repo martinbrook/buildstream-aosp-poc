@@ -108,6 +108,21 @@ python3 -m tools.compare.cli ANDROID/out/target/product/NAME out
 
 This compares a checkout of `system.bst` with the product directory of a Soong build. ELF files have to agree in symbols, dependencies, dynamic flags and alignment. Section sizes may differ, and are shown with `--sizes`. It has not been used on a real Soong build yet.
 
+## Planning a whole phone
+
+The next step is to build all of a Cuttlefish phone without Soong. The converter already works out what that takes, for a full checkout of Android:
+
+```bash
+python3 -m tools.bp2bst.check walk AOSP REFERENCE --product-dir products/aosp_cf_x86_64_only_phone
+```
+
+- `products/aosp_cf_x86_64_only_phone/` describes the phone: `settings.yaml` has the settings of the product and the board, and `images.bp` the images and what is on them. Both were imported once from Soong and are ours to edit. The release flags come from `build/release` in the checkout.
+- `REFERENCE` is a directory with lists from a Soong run, to compare with: see `tools/bp2bst/check.py`.
+- The walk finds 24,360 module variants to build, without cycles. 24,353 of them are in Soong's list too. Soong's list has 3,338 more: mostly generated AIDL sources and prebuilts that nothing uses, and host tools that its rules call, which are to come with the BuildStream plugins for these rules.
+- BuildStream 2.8.2 loads a project of 32,000 empty elements with a graph like this in about 51 seconds on 4 cores.
+
+Nothing beyond the 16 modules above is built with BuildStream yet.
+
 ## Moving to another tag
 
 1. Set `tag` and `release-config` in `aosp-modules.yaml`, and run `regenerate`.
