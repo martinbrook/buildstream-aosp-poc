@@ -1,0 +1,69 @@
+// Programs to try the result with, described in the way of Android's own modules.
+// See android-modules.yaml for how they get into the build.
+
+cc_defaults {
+    name: "examples_defaults",
+    cflags: [
+        "-Wall",
+        "-Werror",
+    ],
+}
+
+// The smallest program
+cc_binary {
+    name: "hello",
+    defaults: ["examples_defaults"],
+    srcs: ["hello/hello.cpp"],
+}
+
+// A shared library with a header, and a program that uses it
+cc_library_shared {
+    name: "libgreet",
+    defaults: ["examples_defaults"],
+    srcs: ["libgreet/greet.cpp"],
+    export_include_dirs: ["libgreet"],
+}
+
+cc_binary {
+    name: "greet-app",
+    defaults: ["examples_defaults"],
+    srcs: ["greet-app/main.cpp"],
+    shared_libs: ["libgreet"],
+}
+
+// Uses many libraries of Android
+cc_binary {
+    name: "smoke",
+    defaults: ["examples_defaults"],
+    srcs: ["smoke/smoke.cpp"],
+    static_libs: [
+        "fmtlib",
+        "libbz_cc",
+    ],
+    shared_libs: [
+        "libexpat",
+        "libffi",
+        "liblz4",
+        "libpcre2",
+        "libpng",
+        "libz",
+        "libzstd",
+    ],
+}
+
+// Calls a function that is new in Android 17's C library
+cc_binary {
+    name: "api37",
+    defaults: ["examples_defaults"],
+    srcs: ["api37/api37.cpp"],
+}
+
+// Not for a device: see tools/run-on-bionic.sh
+cc_library_shared {
+    name: "libmalloc_shim",
+    defaults: ["examples_defaults"],
+    srcs: ["malloc-shim/malloc.c"],
+    // Do not turn malloc() and memset() into calloc()
+    cflags: ["-fno-builtin"],
+    stl: "none",
+}

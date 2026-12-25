@@ -1,0 +1,38 @@
+# What "python3 -m tools.bp2bst.android AOSP --selection" writes elements for: a part of Android that is small enough
+# to keep in this repository, below elements/x86_64/ and elements/arm64/, one for each product.
+
+products:
+  x86_64: products/aosp_cf_x86_64_only_phone
+  arm64: products/aosp_cf_arm64_only_phone
+
+# Directories of this project that are added to the Android tree
+local:
+  examples: examples
+
+# Modules with the ends of the names of their variants. There is an element for each, such as x86_64/libz.bst, and one
+# for each group, such as x86_64/device.bst
+modules:
+  # What goes into system.bst
+  device:
+    libc++: _shared
+
+    # Libraries
+    libexpat: _shared
+    libffi: _shared
+    liblz4: _shared
+    libpcre2: _shared
+    libpng: _shared
+    libz: _shared
+    libzstd: _shared
+    zlib_bench: ""
+
+    # See examples/Android.bp
+    api37: ""
+    greet-app: ""
+    hello: ""
+    libgreet: _shared
+    smoke: ""
+
+  # Not for a device: see tools/run-on-bionic.sh
+  workstation:
+    libmalloc_shim: _shared

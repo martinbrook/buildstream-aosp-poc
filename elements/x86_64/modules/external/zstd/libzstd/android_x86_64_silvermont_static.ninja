@@ -1,0 +1,184 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+flags_c = -nostdlibinc -Werror=implicit-function-declaration -fstack-clash-protection -D__BIONIC_NO_PAGE_SIZE_MACRO -O2 -Wall -Wextra -Wpointer-arith -Wunguarded-availability -Werror=bool-operation -Werror=date-time -Werror=format-security -Werror=int-conversion -Werror=multichar -Werror=pragma-pack -Werror=pragma-pack-suspicious-include -Werror=sizeof-array-div -Werror=sizeof-pointer-memaccess -Werror=string-plus-int -Werror=unreachable-code-loop-increment -Wno-error=deprecated-declarations -Wno-c23-extensions -Wno-c99-designator -Wno-gnu-folding-constant -Wno-inconsistent-missing-override -Wno-error=reorder-init-list -Wno-reorder-init-list -Wno-sign-compare -Wno-unused -DANDROID -DNDEBUG -UDEBUG -D__compiler_offsetof=__builtin_offsetof -D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ -faddrsig -fdebug-default-version=5 -fcolor-diagnostics -ffp-contract=off -fno-exceptions -fno-strict-aliasing -fmessage-length=0 -gsimple-template-names -gz=zstd -no-canonical-prefixes -fdebug-prefix-map=/proc/self/cwd= -ftrivial-auto-var-init=zero -g -ffunction-sections -fdata-sections -fno-short-enums -funwind-tables -Wa,--noexecstack -D_FORTIFY_SOURCE=3 -fstack-protector-strong -Werror=non-virtual-dtor -Werror=address -Werror=sequence-point -Wno-enum-compare -Wno-enum-compare-switch -Wno-null-pointer-arithmetic -Wno-null-pointer-subtraction -Wno-string-concatenation -Wno-deprecated-non-prototype -Wno-unused -Wno-unused-but-set-variable -Wno-deprecated -Wno-tautological-constant-compare -m64 -march=slm -mssse3 -msse4 -msse4.1 -msse4.2 -maes -mpopcnt -target x86_64-linux-android10000 -fPIC -Iexternal/zstd/lib -Iexternal/zstd/lib/common -Iexternal/zstd -D__LIBC_API__=10000 -D__LIBM_API__=10000 -D__LIBDL_API__=10000 -Iprebuilts/clang/host/linux-x86/clang-r596125/android_libc++/platform/x86_64/include/c++/v1 -Iprebuilts/clang/host/linux-x86/clang-r596125/include/c++/v1 -Iexternal/scudo/standalone/include -Ibionic/libc/async_safe/include -Isystem/logging/liblog/include -Ibionic/libc/system_properties/include -Isystem/core/property_service/libpropertyinfoparser/include -isystem bionic/libc/include -isystem bionic/libc/kernel/uapi/asm-x86 -isystem bionic/libc/kernel/uapi -isystem bionic/libc/kernel/android/scsi -isystem bionic/libc/kernel/android/uapi -Werror -DZSTD_HAVE_WEAK_SYMBOLS=0 -DZSTD_TRACE=0 -DZSTD_DISABLE_ASM -flto=thin -fsplit-lto-unit -std=gnu23 -Isystem/core/include -Isystem/logging/liblog/include -Isystem/media/audio/include -Ihardware/libhardware/include -Ihardware/libhardware_legacy/include -Ihardware/ril/include -Iframeworks/native/include -Iframeworks/native/opengl/include -Iframeworks/av/include -Werror=address-of-temporary -Werror=dangling -Werror=format-insufficient-args -Werror=fortify-source -Werror=incompatible-function-pointer-types -Werror=int-in-bool-context -Werror=int-to-pointer-cast -Werror=null-dereference -Werror=return-type -Werror=xor-used-as-pow -Wno-missing-field-initializers -Wno-packed-non-pod -Wno-error=tautological-constant-compare -Wno-implicit-int-float-conversion -Wno-tautological-overlap-compare -Wno-deprecated-copy -Wno-zero-as-null-pointer-constant -Wno-deprecated-anon-enum-enum-conversion -Wno-deprecated-enum-enum-conversion -Wno-error=pessimizing-move -Wno-non-c-typedef-for-linkage -Wno-align-mismatch -Wno-error=unused-but-set-parameter -Wno-error=deprecated -Wno-error=invalid-offsetof -Wno-error=nontrivial-memcall -Wno-invalid-specialization -Wno-unterminated-string-initialization -Wno-implicit-int-conversion-on-negation -Wno-default-const-init-field-unsafe -Wno-default-const-init-var-unsafe -Wno-preferred-type-bitfield-enum-conversion -Wno-implicit-enum-enum-cast -Wno-character-conversion -Wno-error=uninitialized-const-pointer -Wno-incompatible-pointer-types -Wno-c2y-extensions -Wno-vla-cxx-extension -Wno-cast-function-type-mismatch -Wno-format-insufficient-args -Wno-misleading-indentation -Wno-unused -Wno-unused-parameter -Wno-unused-but-set-parameter -Wno-unused-variable -Wno-unqualified-std-cast-call -Wno-array-parameter -Wno-gnu-offsetof-extensions -Wno-pessimizing-move -Wno-pointer-to-int-cast
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/debug.o: cc external/zstd/lib/common/debug.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/entropy_common.o: cc external/zstd/lib/common/entropy_common.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/error_private.o: cc external/zstd/lib/common/error_private.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/fse_decompress.o: cc external/zstd/lib/common/fse_decompress.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/pool.o: cc external/zstd/lib/common/pool.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/threading.o: cc external/zstd/lib/common/threading.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/xxhash.o: cc external/zstd/lib/common/xxhash.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/zstd_common.o: cc external/zstd/lib/common/zstd_common.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/fse_compress.o: cc external/zstd/lib/compress/fse_compress.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/hist.o: cc external/zstd/lib/compress/hist.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/huf_compress.o: cc external/zstd/lib/compress/huf_compress.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_compress.o: cc external/zstd/lib/compress/zstd_compress.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_compress_literals.o: cc external/zstd/lib/compress/zstd_compress_literals.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_compress_sequences.o: cc external/zstd/lib/compress/zstd_compress_sequences.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_compress_superblock.o: cc external/zstd/lib/compress/zstd_compress_superblock.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_double_fast.o: cc external/zstd/lib/compress/zstd_double_fast.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_fast.o: cc external/zstd/lib/compress/zstd_fast.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_lazy.o: cc external/zstd/lib/compress/zstd_lazy.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_ldm.o: cc external/zstd/lib/compress/zstd_ldm.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_opt.o: cc external/zstd/lib/compress/zstd_opt.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_preSplit.o: cc external/zstd/lib/compress/zstd_preSplit.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstdmt_compress.o: cc external/zstd/lib/compress/zstdmt_compress.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/decompress/huf_decompress.o: cc external/zstd/lib/decompress/huf_decompress.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/decompress/zstd_ddict.o: cc external/zstd/lib/decompress/zstd_ddict.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/decompress/zstd_decompress.o: cc external/zstd/lib/decompress/zstd_decompress.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/decompress/zstd_decompress_block.o: cc external/zstd/lib/decompress/zstd_decompress_block.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/deprecated/zbuff_common.o: cc external/zstd/lib/deprecated/zbuff_common.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/deprecated/zbuff_compress.o: cc external/zstd/lib/deprecated/zbuff_compress.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/deprecated/zbuff_decompress.o: cc external/zstd/lib/deprecated/zbuff_decompress.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/dictBuilder/cover.o: cc external/zstd/lib/dictBuilder/cover.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/dictBuilder/divsufsort.o: cc external/zstd/lib/dictBuilder/divsufsort.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/dictBuilder/fastcover.o: cc external/zstd/lib/dictBuilder/fastcover.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/dictBuilder/zdict.o: cc external/zstd/lib/dictBuilder/zdict.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v01.o: cc external/zstd/lib/legacy/zstd_v01.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v02.o: cc external/zstd/lib/legacy/zstd_v02.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v03.o: cc external/zstd/lib/legacy/zstd_v03.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v04.o: cc external/zstd/lib/legacy/zstd_v04.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v05.o: cc external/zstd/lib/legacy/zstd_v05.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v06.o: cc external/zstd/lib/legacy/zstd_v06.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v07.o: cc external/zstd/lib/legacy/zstd_v07.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/libzstd.a: run_rsp out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/debug.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/entropy_common.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/error_private.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/fse_decompress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/pool.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/threading.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/xxhash.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/zstd_common.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/fse_compress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/hist.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/huf_compress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_compress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_compress_literals.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_compress_sequences.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_compress_superblock.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_double_fast.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_fast.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_lazy.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_ldm.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_opt.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_preSplit.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstdmt_compress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/decompress/huf_decompress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/decompress/zstd_ddict.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/decompress/zstd_decompress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/decompress/zstd_decompress_block.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/deprecated/zbuff_common.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/deprecated/zbuff_compress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/deprecated/zbuff_decompress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/dictBuilder/cover.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/dictBuilder/divsufsort.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/dictBuilder/fastcover.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/dictBuilder/zdict.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v01.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v02.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v03.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v04.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v05.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v06.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v07.o
+  cmd = rm -f out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/libzstd.a && prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-ar crsPD --format=gnu out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/libzstd.a @out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/libzstd.a.rsp
+  response = out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/debug.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/entropy_common.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/error_private.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/fse_decompress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/pool.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/threading.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/xxhash.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/common/zstd_common.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/fse_compress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/hist.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/huf_compress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_compress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_compress_literals.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_compress_sequences.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_compress_superblock.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_double_fast.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_fast.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_lazy.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_ldm.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_opt.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstd_preSplit.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/compress/zstdmt_compress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/decompress/huf_decompress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/decompress/zstd_ddict.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/decompress/zstd_decompress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/decompress/zstd_decompress_block.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/deprecated/zbuff_common.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/deprecated/zbuff_compress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/deprecated/zbuff_decompress.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/dictBuilder/cover.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/dictBuilder/divsufsort.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/dictBuilder/fastcover.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/dictBuilder/zdict.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v01.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v02.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v03.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v04.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v05.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v06.o out/soong/.intermediates/external/zstd/libzstd/android_x86_64_silvermont_static/obj/external/zstd/lib/legacy/zstd_v07.o
+  suffix = .rsp

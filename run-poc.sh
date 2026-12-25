@@ -12,7 +12,7 @@ Usage: $0 COMMAND [x86_64|arm64]
   build   Build everything
   show    Show the state of all elements
   run     Build everything, then run the hello and smoke tests
-  shell   Open a shell in the build sandbox of hello.bst
+  shell   Open a shell in the build sandbox of the hello program
 EOF
 }
 
@@ -44,7 +44,8 @@ case "${command}" in
         tools/run-on-bionic.sh "${arch}" smoke
         ;;
     shell)
-        "${bst[@]}" build --deps build hello.bst
-        "${bst[@]}" shell --build hello.bst
+        hello="$(sed -n 's/^- //p' "elements/${arch}/hello.bst")"
+        "${bst[@]}" build --deps build "${hello}"
+        "${bst[@]}" shell --build "${hello}"
         ;;
 esac

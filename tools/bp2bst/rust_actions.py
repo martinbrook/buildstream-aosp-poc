@@ -113,8 +113,7 @@ class RustDefaults:
         arch = target.arch
         source = self._read(f"{arch}_device.go")
         prefix = {"arm64": "Arm64", "arm": "Arm"}.get(arch, arch)
-        variant = target.arch_variation.partition(f"{arch}_")[2]
-        entry = re.search(r'^\t\t"%s":\s*\[\]string\{([^}]*)\}' % re.escape(variant), source, re.MULTILINE)
+        entry = re.search(r'^\t\t"%s":\s*\[\]string\{([^}]*)\}' % re.escape("".join(target.variants[:1])), source, re.MULTILINE)
         compiler = go_string_list(source, f"{prefix}RustFlags") if f"{prefix}RustFlags" in source else []
         compiler += [f for f in re.findall(r'"([^"]*)"', entry[1]) if f] if entry else []
         compiler += self.flags["deviceGlobalRustFlags"]

@@ -72,6 +72,16 @@ class GitTreeTest(ProjectsTest):
         self.assertFalse(self.files.is_directory("d/in"))
         self.assertEqual(self.files.below("d/inc"), ["d/inc/a.h", "d/inc/more/b.h"])
 
+    def test_local(self):
+        self.files.add_local("own", os.path.join(self.root, "somewhere"))
+        self.assertIsNone(self.files.local_path("d/a.c"))
+        os.makedirs(os.path.join(self.root, "else", "sub"))
+        with open(os.path.join(self.root, "else", "sub", "x.c"), "w", encoding="utf-8"):
+            pass
+        self.files.add_local("other", os.path.join(self.root, "else"))
+        self.assertEqual(self.files.find("other/**/*.c"), ["other/sub/x.c"])
+        self.assertEqual(self.files.local_path("other/sub/x.c"), os.path.join(self.root, "else/sub/x.c"))
+
     def test_find(self):
         self.assertEqual(self.files.find("d/**/*.h"), ["d/inc/a.h", "d/inc/more/b.h"])
         self.assertEqual(self.files.find("d/*/*.h"), ["d/inc/a.h"])
@@ -102,8 +112,9 @@ class ElementsTest(ProjectsTest):
 
     def test_long_name(self):
         prefix = "out/soong/.intermediates/"
-        self.assertEqual(Elements.element_name(prefix + "a/b"), "android/modules/a/b.bst")
-        first, second = (Elements.element_name(f"{prefix}{'a/' * 150}{n}") for n in "xy")
+        elements = self._write('cc_library { name: "x", srcs: ["a.c"], PLAIN }', CcVariant(DEVICE, link="static"))
+        self.assertEqual(elements.element_name(prefix + "a/b"), "android/modules/a/b.bst")
+        first, second = (elements.element_name(f"{prefix}{'a/' * 150}{n}") for n in "xy")
         self.assertLess(len(first), 230)
         self.assertNotEqual(first, second)
 

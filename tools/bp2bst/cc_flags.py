@@ -175,7 +175,7 @@ class Defaults:
 
     def features(self, target: Target) -> List[str]:
         """What the processors of an architecture variant can do."""
-        variant = target.arch_variation.partition(f"{target.arch}_")[2]
+        variant = "".join(target.variants[:1])
         section = {"x86_64": "X86_64", "arm64": "Arm64", "x86": "X86", "arm": "Arm"}[target.arch]
         block = re.search(r"var androidArchFeatureMap = .*?\n\t%s: \{(.*?)\n\t\}," % section, self._source("arch_list.go"), re.DOTALL)
         entry = re.search(r'"%s":\s*\{(.*?)\}' % re.escape(variant), block[1], re.DOTALL) if block and variant else None
@@ -190,15 +190,17 @@ class Defaults:
     def _device(self, target: Target) -> Dict[str, List[str]]:
         file, arch = f"{target.arch}_device.go", target.arch
         source = self._source(file)
-        variant = target.arch_variation.partition(f"{arch}_")[2]
         late = ["-m64"] if arch == "x86_64" else []
-        late += go_variant_flags(source, variant) if variant else []
+        for variant in target.variants:
+            late += go_variant_flags(source, variant)
         for feature in self.features(target):
             found = re.search(r'"%s":\s*(?:\[\]string)?\{("-m[^}]*)\}' % feature, source)
             late += re.findall(r'"([^"]*)"', found[1]) if found else []
         macro = "-D__BIONIC_DEPRECATED_PAGE_SIZE_MACRO" if self.page_size_macro else "-D__BIONIC_NO_PAGE_SIZE_MACRO"
         ldflags = self._list(file, f"{arch}Ldflags") + [f"-Wl,-z,max-page-size={self.page_size}"]
         late_ld = {"x86_64": ["-m64"], "arm64": ldflags}.get(arch, [])
+        if arch == "arm64" and "cortex-a53" in target.variants:
+            late_ld = late_ld + ["-Wl,--fix-cortex-a53-843419"]
         if "branchprot" in self.features(target):
             late_ld = late_ld + ["-Wl,-z,bti-report=error"]
         return {

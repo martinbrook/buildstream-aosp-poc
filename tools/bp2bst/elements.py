@@ -112,8 +112,9 @@ def ninja_path(path: str) -> str:
 
 
 class Elements:
-    def __init__(self, actions: Actions, files: GitTree, clang_dir: str):
+    def __init__(self, actions: Actions, files: GitTree, clang_dir: str, group: str = "android"):
         self.actions = actions
+        self.group = group  # the directory for the elements
         self.flags: CcFlags = actions.flags
         self.resolver = actions.resolver
         self.files = files
@@ -352,7 +353,7 @@ class Elements:
             self._install(module, properties, variant, build.output, recipe)
         compiled = [a.ins[0] for a in build.actions if a.rule == "rustc"]
         if compiled:
-            name = f"android/crates/{module.path}/{module.name}.bst"
+            name = f"{self.group}/crates/{module.path}/{module.name}.bst"
             recipe.crate = [name, *unique(compiled + recipe.uses)]
         return recipe
 
@@ -633,18 +634,16 @@ class Elements:
 
     # ---- Writing -------------------------------------------------------------
 
-    @staticmethod
-    def element_name(directory: str) -> str:
+    def element_name(self, directory: str) -> str:
         """For a directory below out/."""
-        name = "android/modules/" + os.path.relpath(directory, INTERMEDIATES)
+        name = f"{self.group}/modules/" + os.path.relpath(directory, INTERMEDIATES)
         if len(name) > MAX_NAME:
             # BuildStream makes one directory name of it, which file systems limit to 255 bytes
             name = f"{name[:MAX_NAME - 9].rstrip('/')}-{hashlib.sha256(name.encode()).hexdigest()[:8]}"
         return name + ".bst"
 
-    @staticmethod
-    def headers_name(directory: str) -> str:
-        return f"android/headers/{directory}.bst"
+    def headers_name(self, directory: str) -> str:
+        return f"{self.group}/headers/{directory}.bst"
 
     def write(self, root: str):
         """Write all elements below a directory of a BuildStream project."""
@@ -743,6 +742,14 @@ class Elements:
             f.write(text)
 
     def _write_headers(self, root: str, directory: str, nested: List[str]):
+        local = self.files.local_path(directory)
+        if local:
+            self._write(root, self.headers_name(directory), "\n".join([
+                "kind: import", "", *(["runtime-depends:"] + [f"- {_quote(self.headers_name(d))}" for d in nested] + [""] if nested else []),
+                "sources:"] + [line for path in self.files.below(directory) if not path.startswith(tuple(d + "/" for d in nested))
+                               for line in ("- kind: local", f"  path: {_quote(self.files.local_path(path))}",
+                                            f"  directory: {_quote(os.path.join('aosp', os.path.dirname(path)))}")]) + "\n")
+            return
         projects = self.files.projects_below(directory)
         own = [directory] if self.files.project_of(directory) else []
         covered = tuple(os.path.join(d, "") for d in nested)
@@ -838,6 +845,10 @@ class Elements:
         if runtime:
             lines += ["", "runtime-depends:"] + [f"- {_quote(d)}" for d in runtime]
         lines += ["", "sources:", "- kind: local", f"  path: {_quote(os.path.join('elements', ninja))}"]
+        for path in [p for p in files if self.files.local_path(p)]:
+            lines += ["- kind: local", f"  path: {_quote(self.files.local_path(path))}",
+                      f"  directory: {_quote(os.path.dirname(path))}"]
+            del files[path]
         if files:
             lines += ["- kind: aosp_tree", "  files:"] + [f"  - {_quote(p)}" for p in files]
         lines += ["", "config:", f"  ninja-file: {_quote(os.path.basename(ninja))}", f"  output: {_quote(directory)}"]

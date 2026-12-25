@@ -1,0 +1,27 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+
+build out/soong/.intermediates/prebuilts/clang/host/linux-x86/libc++/android_arm64_armv8-a_cortex-a53_shared/stripped/libc++.so: run prebuilts/clang/host/linux-x86/clang-r596125/android_libc++/platform/aarch64/lib/libc++.so
+  cmd = XZ=prebuilts/build-tools/linux-x86/bin/xz CREATE_MINIDEBUGINFO=prebuilts/build-tools/linux-x86/bin/create_minidebuginfo CLANG_BIN=prebuilts/clang/host/linux-x86/clang-r596125/bin out/host/linux-x86/bin/soong_strip  --keep-mini-debug-info -i prebuilts/clang/host/linux-x86/clang-r596125/android_libc++/platform/aarch64/lib/libc++.so -o out/soong/.intermediates/prebuilts/clang/host/linux-x86/libc++/android_arm64_armv8-a_cortex-a53_shared/stripped/libc++.so
+
+build out/soong/.intermediates/prebuilts/clang/host/linux-x86/libc++/android_arm64_armv8-a_cortex-a53_shared/libc++.so: run out/soong/.intermediates/prebuilts/clang/host/linux-x86/libc++/android_arm64_armv8-a_cortex-a53_shared/stripped/libc++.so
+  cmd = rm -f out/soong/.intermediates/prebuilts/clang/host/linux-x86/libc++/android_arm64_armv8-a_cortex-a53_shared/libc++.so && cp -L out/soong/.intermediates/prebuilts/clang/host/linux-x86/libc++/android_arm64_armv8-a_cortex-a53_shared/stripped/libc++.so out/soong/.intermediates/prebuilts/clang/host/linux-x86/libc++/android_arm64_armv8-a_cortex-a53_shared/libc++.so && chmod +x out/soong/.intermediates/prebuilts/clang/host/linux-x86/libc++/android_arm64_armv8-a_cortex-a53_shared/libc++.so
+
+build out/soong/.intermediates/prebuilts/clang/host/linux-x86/libc++/android_arm64_armv8-a_cortex-a53_shared/libc++.so.toc: run out/soong/.intermediates/prebuilts/clang/host/linux-x86/libc++/android_arm64_armv8-a_cortex-a53_shared/libc++.so
+  cmd = CLANG_BIN=prebuilts/clang/host/linux-x86/clang-r596125/bin build/soong/scripts/toc.sh --elf -i out/soong/.intermediates/prebuilts/clang/host/linux-x86/libc++/android_arm64_armv8-a_cortex-a53_shared/libc++.so -o out/soong/.intermediates/prebuilts/clang/host/linux-x86/libc++/android_arm64_armv8-a_cortex-a53_shared/libc++.so.toc

@@ -214,8 +214,11 @@ class Tree:
 
     @classmethod
     def load(cls, root: str, soong_config: Optional[SoongConfig] = None, jobs: Optional[int] = None,
-             product_file: Optional[str] = None) -> "Tree":
-        """The tree in a directory, with the images of a product from a file like Android.bp."""
+             product_file: Optional[str] = None, local: Optional[Dict[str, str]] = None) -> "Tree":
+        """The tree in a directory, with the images of a product from a file like Android.bp.
+
+        More directories with an Android.bp can be added, by their paths in the tree.
+        """
         paths = find_files(root)
         with ProcessPoolExecutor(jobs) as executor:
             files = list(executor.map(_parse, ((root, p) for p in paths), chunksize=100))
@@ -224,6 +227,8 @@ class Tree:
         if product_file:
             images = _parse(os.path.split(os.path.abspath(product_file)))
             by_directory.setdefault(PRODUCT_DIRECTORY, ast.File("")).defs += images.defs
+        for path, directory in (local or {}).items():
+            by_directory[path] = _parse((directory, "Android.bp"))
         tree.add_files(by_directory)
         return tree
 

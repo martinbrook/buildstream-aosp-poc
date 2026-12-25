@@ -123,7 +123,7 @@ def load_product(args):
 
 def load_tree(args, product):
     images = args.images or args.product_dir and os.path.join(args.product_dir, "images.bp")
-    tree = Tree.load(args.aosp, product.soong_config, product_file=images)
+    tree = Tree.load(args.aosp, product.soong_config, product_file=images, local=getattr(args, "local", None))
     product.settings.root = args.aosp
     product.settings.product = args.product
     print(f"{tree.generate(product.config, product.settings)} modules that others create")

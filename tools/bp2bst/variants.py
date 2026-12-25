@@ -33,6 +33,11 @@ class Target:
         return self.os == "android"
 
     @property
+    def variants(self) -> List[str]:
+        """The variant of the architecture, and that of the processor, as far as they are given."""
+        return [v for v in self.arch_variation.removeprefix(self.arch).split("_") if v]
+
+    @property
     def variation(self) -> str:
         return ("native_bridge_" if self.native_bridge else "") + (self.arch_variation or self.arch)
 

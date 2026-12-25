@@ -105,6 +105,10 @@ class TestVariants(unittest.TestCase):
         self.assertEqual(self._variants('android_app { name: "x", compile_multilib: "both" }', LINUX, ARM64, ARM),
                          ["android common"])
 
+    def test_names(self):
+        self.assertEqual(Target("android", "arm64", True, "arm64_armv8-a_cortex-a53").variants, ["armv8-a", "cortex-a53"])
+        self.assertEqual(Target("android", "arm64", True, "arm64").variants, [])
+
     def test_not_specific(self):
         self.assertEqual(self._variants('filegroup { name: "x" }', LINUX, ARM64), [""])
 

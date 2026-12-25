@@ -75,7 +75,10 @@ PREPENDED = {
 
 # What the processors of an architecture variant can do, for arch: { x86_64: { ssse3: { ... } } }. This is
 # androidArchFeatureMap in build/soong/android/arch_list.go
-ARCH_FEATURES = {"silvermont": ["ssse3", "sse4", "sse4_1", "sse4_2", "aes_ni", "popcnt"]}
+ARCH_FEATURES = {
+    "silvermont": ["ssse3", "sse4", "sse4_1", "sse4_2", "aes_ni", "popcnt"],
+    "armv8-a-branchprot": ["branchprot"], "armv8-2a-dotprod": ["dotprod"],
+}
 
 
 def _prepended(module_type: str) -> Set[str]:
@@ -109,8 +112,8 @@ class Properties:
         flat = ast.MapExpr(
             properties=[p for p in module.properties if p.name not in ("arch", "multilib", "target")]
         )
-        variation = "" if isinstance(arch, str) else arch.arch_variation.partition(f"{arch.arch}_")[2]
-        features = [variation, *ARCH_FEATURES.get(variation, [])]
+        variants = [] if isinstance(arch, str) else arch.variants
+        features = variants + [f for v in variants for f in ARCH_FEATURES.get(v, [])]
         for group, name in _selectors(arch):
             specific = module.get(group)
             if isinstance(specific, ast.MapExpr):

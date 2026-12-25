@@ -2,6 +2,9 @@
 
     python3 -m tools.bp2bst.android AOSP MODULE@VARIANT...
     python3 -m tools.bp2bst.android AOSP --native
+    python3 -m tools.bp2bst.android AOSP --selection
+
+The last writes the elements that are kept in this repository, see android-modules.yaml.
 
 AOSP is a directory with the Android.bp files, and with build/release and build/soong: a checkout, or the result of
 "python3 -m tools.bp2bst.android --checkout AOSP". What other files there are comes from the git projects.
@@ -14,6 +17,8 @@ import os
 import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
+
+import yaml
 
 from .cc_deps import CC_TYPES, CcVariant
 from .cc_flags import BPF_TYPES, CcFlags, Defaults
@@ -51,6 +56,7 @@ def main():
     parser.add_argument("modules", nargs="*")
     parser.add_argument("--native", action="store_true",
                         help="all modules in C, C++ and Rust that the device needs, as android/native.bst")
+    parser.add_argument("--selection", action="store_true", help="those of android-modules.yaml")
     parser.add_argument("--checkout", action="store_true", help="get the files of AOSP first")
     parser.add_argument("--product-dir", default="products/aosp_cf_x86_64_only_phone")
     parser.add_argument("--manifest", default="manifests/android-17.0.0_r2.json")
@@ -62,9 +68,23 @@ def main():
     files = GitTree(args.manifest, args.cache, args.url)
     if args.checkout:
         check_out(files, args.aosp)
-    if not args.modules and not args.native:
-        return 0
+    if args.selection:
+        with open("android-modules.yaml", encoding="utf-8") as f:
+            selection = yaml.safe_load(f)
+        args.local = selection["local"]
+        for path, directory in args.local.items():
+            files.add_local(path, directory)
+        failed = 0
+        for args.group, args.product_dir in selection["products"].items():
+            args.modules = selection["modules"]
+            failed |= generate(args, files, parser)
+        return failed
+    args.group = "android"
+    return generate(args, files, parser) if args.modules or args.native else 0
 
+
+def generate(args, files: GitTree, parser: argparse.ArgumentParser) -> int:
+    """Write the elements for a product."""
     product = load_product(args.product_dir, args.aosp)
     args.images, args.product = None, os.path.basename(os.path.normpath(args.product_dir))
     product.settings.find = files.find
@@ -73,17 +93,23 @@ def main():
     soong = os.path.join(args.aosp, "build", "soong")
     defaults = Defaults(soong, product.config.release_flags,
                         product.settings.page_size, product.settings.page_size_macro)
-    elements = Elements(Actions(CcFlags(resolver, defaults), soong), files, defaults.clang_dir)
+    elements = Elements(Actions(CcFlags(resolver, defaults), soong), files, defaults.clang_dir, args.group)
 
     targets = {(t.os, t.variation): t for t in product.targets}
     arches = sorted({t.variation for t in product.targets}, key=len, reverse=True)
-    for argument in args.modules:
+    top = []
+    if args.selection:
+        device = next(t for t in product.targets if t.is_device and not t.native_bridge)
+        for group, name, end in ((g, *item) for g, modules in args.modules.items() for item in modules.items()):
+            module, variant = tree.find(name), parse_variant(f"android_{device.variation}{end}", targets, arches)
+            elements.add(module, variant)
+            top.append((group, name, elements.actions.flags.out_dir(module, variant)))
+    for argument in () if args.selection else args.modules:
         name, _, variant = argument.partition("@")
         module, variant = tree.find(name), parse_variant(variant, targets, arches)
         if module is None or variant is None:
             parser.error(f"there is no {argument}")
         elements.add(module, variant)
-    top = []
     if args.native:
         target = resolver.common_target(device=True)
         graph = walk(resolver, [(m, CcVariant(target)) for m in tree.all_modules() if m.type == "android_device"])
@@ -96,10 +122,15 @@ def main():
                 top.append(elements.actions.flags.out_dir(module, variant))
 
     output = os.path.join(args.output_dir, "elements")
-    shutil.rmtree(os.path.join(output, "android"), ignore_errors=True)
+    shutil.rmtree(os.path.join(output, args.group), ignore_errors=True)
     elements.write(output)
     if args.native:
         elements.write_group(output, "android/native.bst", top)
+    if args.selection:
+        for _, name, directory in top:
+            elements.write_group(output, f"{args.group}/{name}.bst", [directory])
+        for group in args.modules:
+            elements.write_group(output, f"{args.group}/{group}.bst", [d for g, _, d in top if g == group])
     levels = load_api_levels(os.path.join(soong, "android"))
     with open(os.path.join(args.output_dir, "sources/android-tools/files", API_LEVELS), "w", encoding="utf-8") as f:
         json.dump(levels, f, sort_keys=True, separators=(",", ":"))

@@ -1,0 +1,140 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+flags_c = -nostdlibinc -Werror=implicit-function-declaration -fstack-clash-protection -D__BIONIC_NO_PAGE_SIZE_MACRO -O2 -Wall -Wextra -Wpointer-arith -Wunguarded-availability -Werror=bool-operation -Werror=date-time -Werror=format-security -Werror=int-conversion -Werror=multichar -Werror=pragma-pack -Werror=pragma-pack-suspicious-include -Werror=sizeof-array-div -Werror=sizeof-pointer-memaccess -Werror=string-plus-int -Werror=unreachable-code-loop-increment -Wno-error=deprecated-declarations -Wno-c23-extensions -Wno-c99-designator -Wno-gnu-folding-constant -Wno-inconsistent-missing-override -Wno-error=reorder-init-list -Wno-reorder-init-list -Wno-sign-compare -Wno-unused -DANDROID -DNDEBUG -UDEBUG -D__compiler_offsetof=__builtin_offsetof -D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ -faddrsig -fdebug-default-version=5 -fcolor-diagnostics -ffp-contract=off -fno-exceptions -fno-strict-aliasing -fmessage-length=0 -gsimple-template-names -gz=zstd -no-canonical-prefixes -fdebug-prefix-map=/proc/self/cwd= -ftrivial-auto-var-init=zero -g -ffunction-sections -fdata-sections -fno-short-enums -funwind-tables -Wa,--noexecstack -D_FORTIFY_SOURCE=3 -fstack-protector-strong -Werror=non-virtual-dtor -Werror=address -Werror=sequence-point -Wno-enum-compare -Wno-enum-compare-switch -Wno-null-pointer-arithmetic -Wno-null-pointer-subtraction -Wno-string-concatenation -Wno-deprecated-non-prototype -Wno-unused -Wno-unused-but-set-variable -Wno-deprecated -Wno-tautological-constant-compare -march=armv8-a -mcpu=cortex-a53 -target aarch64-linux-android10000 -fPIC -Iexternal/pcre/include -Iexternal/pcre/include -Iexternal/pcre -D__LIBC_API__=10000 -Iexternal/scudo/standalone/include -Ibionic/libc/async_safe/include -Isystem/logging/liblog/include -Ibionic/libc/system_properties/include -Isystem/core/property_service/libpropertyinfoparser/include -isystem bionic/libc/include -isystem bionic/libc/kernel/uapi/asm-arm64 -isystem bionic/libc/kernel/uapi -isystem bionic/libc/kernel/android/scsi -isystem bionic/libc/kernel/android/uapi -DHAVE_CONFIG_H -Wall -Werror -DPCRE2_CODE_UNIT_WIDTH=8 -flto=thin -fsplit-lto-unit -std=gnu23 -Isystem/core/include -Isystem/logging/liblog/include -Isystem/media/audio/include -Ihardware/libhardware/include -Ihardware/libhardware_legacy/include -Ihardware/ril/include -Iframeworks/native/include -Iframeworks/native/opengl/include -Iframeworks/av/include -Werror=address-of-temporary -Werror=dangling -Werror=format-insufficient-args -Werror=fortify-source -Werror=incompatible-function-pointer-types -Werror=int-in-bool-context -Werror=int-to-pointer-cast -Werror=null-dereference -Werror=return-type -Werror=xor-used-as-pow -Wno-missing-field-initializers -Wno-packed-non-pod -Wno-error=tautological-constant-compare -Wno-implicit-int-float-conversion -Wno-tautological-overlap-compare -Wno-deprecated-copy -Wno-zero-as-null-pointer-constant -Wno-deprecated-anon-enum-enum-conversion -Wno-deprecated-enum-enum-conversion -Wno-error=pessimizing-move -Wno-non-c-typedef-for-linkage -Wno-align-mismatch -Wno-error=unused-but-set-parameter -Wno-error=deprecated -Wno-error=invalid-offsetof -Wno-error=nontrivial-memcall -Wno-invalid-specialization -Wno-unterminated-string-initialization -Wno-implicit-int-conversion-on-negation -Wno-default-const-init-field-unsafe -Wno-default-const-init-var-unsafe -Wno-preferred-type-bitfield-enum-conversion -Wno-implicit-enum-enum-cast -Wno-character-conversion -Wno-error=uninitialized-const-pointer -Wno-incompatible-pointer-types -Wno-c2y-extensions -Wno-vla-cxx-extension -Wno-cast-function-type-mismatch -Wno-format-insufficient-args -Wno-misleading-indentation -Wno-unused -Wno-unused-parameter -Wno-unused-but-set-parameter -Wno-unused-variable -Wno-unqualified-std-cast-call -Wno-array-parameter -Wno-gnu-offsetof-extensions -Wno-pessimizing-move -Wno-pointer-to-int-cast
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_auto_possess.o: cc external/pcre/src/pcre2_auto_possess.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_chartables.o: cc external/pcre/src/pcre2_chartables.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_chkdint.o: cc external/pcre/src/pcre2_chkdint.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_compile.o: cc external/pcre/src/pcre2_compile.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_compile_class.o: cc external/pcre/src/pcre2_compile_class.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_config.o: cc external/pcre/src/pcre2_config.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_context.o: cc external/pcre/src/pcre2_context.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_convert.o: cc external/pcre/src/pcre2_convert.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_dfa_match.o: cc external/pcre/src/pcre2_dfa_match.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_error.o: cc external/pcre/src/pcre2_error.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_extuni.o: cc external/pcre/src/pcre2_extuni.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_find_bracket.o: cc external/pcre/src/pcre2_find_bracket.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_jit_compile.o: cc external/pcre/src/pcre2_jit_compile.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_maketables.o: cc external/pcre/src/pcre2_maketables.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_match_data.o: cc external/pcre/src/pcre2_match_data.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_match.o: cc external/pcre/src/pcre2_match.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_newline.o: cc external/pcre/src/pcre2_newline.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_ord2utf.o: cc external/pcre/src/pcre2_ord2utf.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_pattern_info.o: cc external/pcre/src/pcre2_pattern_info.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_script_run.o: cc external/pcre/src/pcre2_script_run.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_serialize.o: cc external/pcre/src/pcre2_serialize.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_string_utils.o: cc external/pcre/src/pcre2_string_utils.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_study.o: cc external/pcre/src/pcre2_study.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_substitute.o: cc external/pcre/src/pcre2_substitute.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_substring.o: cc external/pcre/src/pcre2_substring.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_tables.o: cc external/pcre/src/pcre2_tables.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_ucd.o: cc external/pcre/src/pcre2_ucd.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_valid_utf.o: cc external/pcre/src/pcre2_valid_utf.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_xclass.o: cc external/pcre/src/pcre2_xclass.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/libpcre2.a: run_rsp out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_auto_possess.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_chartables.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_chkdint.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_compile.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_compile_class.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_config.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_context.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_convert.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_dfa_match.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_error.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_extuni.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_find_bracket.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_jit_compile.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_maketables.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_match_data.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_match.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_newline.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_ord2utf.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_pattern_info.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_script_run.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_serialize.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_string_utils.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_study.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_substitute.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_substring.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_tables.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_ucd.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_valid_utf.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_xclass.o
+  cmd = rm -f out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/libpcre2.a && prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-ar crsPD --format=gnu out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/libpcre2.a @out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/libpcre2.a.rsp
+  response = out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_auto_possess.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_chartables.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_chkdint.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_compile.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_compile_class.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_config.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_context.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_convert.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_dfa_match.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_error.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_extuni.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_find_bracket.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_jit_compile.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_maketables.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_match_data.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_match.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_newline.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_ord2utf.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_pattern_info.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_script_run.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_serialize.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_string_utils.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_study.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_substitute.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_substring.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_tables.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_ucd.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_valid_utf.o out/soong/.intermediates/external/pcre/libpcre2/android_arm64_armv8-a_cortex-a53_static/obj/external/pcre/src/pcre2_xclass.o
+  suffix = .rsp

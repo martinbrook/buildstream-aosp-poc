@@ -31,6 +31,20 @@ class GitTree:
         self._files: Dict[str, List[str]] = {}
         self._links: Dict[str, str] = {}
         self._paths = sorted(self.manifest)
+        self.local: Dict[str, str] = {}  # directories that are in no project, by path in the tree
+
+    def add_local(self, path: str, directory: str):
+        self.local[path] = directory
+        self.manifest[path] = ["", ""]
+        self._files[path] = sorted(
+            os.path.normpath(os.path.join(path, os.path.relpath(parent, directory), name))
+            for parent, _, names in os.walk(directory) for name in names)
+        self._paths = sorted(self.manifest)
+
+    def local_path(self, path: str) -> Optional[str]:
+        """Where a file or a directory is, if it is not in a project."""
+        project = self.project_of(path)
+        return os.path.normpath(os.path.join(self.local[project], os.path.relpath(path, project))) if project in self.local else None
 
     def project_of(self, path: str) -> Optional[str]:
         """The project that a file is in."""

@@ -1,0 +1,104 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+flags_c = -nostdlibinc -Werror=implicit-function-declaration -fstack-clash-protection -D__BIONIC_NO_PAGE_SIZE_MACRO -O2 -Wall -Wextra -Wpointer-arith -Wunguarded-availability -Werror=bool-operation -Werror=date-time -Werror=format-security -Werror=int-conversion -Werror=multichar -Werror=pragma-pack -Werror=pragma-pack-suspicious-include -Werror=sizeof-array-div -Werror=sizeof-pointer-memaccess -Werror=string-plus-int -Werror=unreachable-code-loop-increment -Wno-error=deprecated-declarations -Wno-c23-extensions -Wno-c99-designator -Wno-gnu-folding-constant -Wno-inconsistent-missing-override -Wno-error=reorder-init-list -Wno-reorder-init-list -Wno-sign-compare -Wno-unused -DANDROID -DNDEBUG -UDEBUG -D__compiler_offsetof=__builtin_offsetof -D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ -faddrsig -fdebug-default-version=5 -fcolor-diagnostics -ffp-contract=off -fno-exceptions -fno-strict-aliasing -fmessage-length=0 -gsimple-template-names -gz=zstd -no-canonical-prefixes -fdebug-prefix-map=/proc/self/cwd= -ftrivial-auto-var-init=zero -g -ffunction-sections -fdata-sections -fno-short-enums -funwind-tables -Wa,--noexecstack -D_FORTIFY_SOURCE=3 -fstack-protector-strong -Werror=non-virtual-dtor -Werror=address -Werror=sequence-point -Wno-enum-compare -Wno-enum-compare-switch -Wno-null-pointer-arithmetic -Wno-null-pointer-subtraction -Wno-string-concatenation -Wno-deprecated-non-prototype -Wno-unused -Wno-unused-but-set-variable -Wno-deprecated -Wno-tautological-constant-compare -march=armv8-a -mcpu=cortex-a53 -target aarch64-linux-android10000 -fPIC -Iexternal/zlib -Iexternal/zlib -D__LIBC_API__=10000 -D__LIBM_API__=10000 -D__LIBDL_API__=10000 -Iexternal/scudo/standalone/include -Ibionic/libc/async_safe/include -Isystem/logging/liblog/include -Ibionic/libc/system_properties/include -Isystem/core/property_service/libpropertyinfoparser/include -isystem bionic/libc/include -isystem bionic/libc/kernel/uapi/asm-arm64 -isystem bionic/libc/kernel/uapi -isystem bionic/libc/kernel/android/scsi -isystem bionic/libc/kernel/android/uapi -mllvm --salvage-stale-profile-max-callsites=2000 -mllvm --salvage-stale-profile=true -fprofile-sample-use=toolchain/pgo-profiles/sampling/15845954-next/libz_arm64.afdo -fsample-profile-use-profi -fprofile-sample-accurate -mllvm -improved-fs-discriminator=true -mllvm -enable-fs-discriminator=true -funique-internal-linkage-names -fdebug-info-for-profiling -DHAVE_HIDDEN -DZLIB_CONST -DCHROMIUM_ZLIB_NO_CASTAGNOLI -O3 -Wall -Werror -Wno-deprecated-non-prototype -Wno-unused -Wno-unused-parameter -DADLER32_SIMD_NEON -DDEFLATE_SLIDE_HASH_NEON -DINFLATE_CHUNK_SIMD_NEON -DCRC32_ARMV8_CRC32 -DDEFLATE_CHUNK_WRITE_64LE -DINFLATE_CHUNK_READ_64LE -DARMV8_OS_LINUX -flto=thin -fsplit-lto-unit -std=gnu23 -Isystem/core/include -Isystem/logging/liblog/include -Isystem/media/audio/include -Ihardware/libhardware/include -Ihardware/libhardware_legacy/include -Ihardware/ril/include -Iframeworks/native/include -Iframeworks/native/opengl/include -Iframeworks/av/include -Werror=address-of-temporary -Werror=dangling -Werror=format-insufficient-args -Werror=fortify-source -Werror=incompatible-function-pointer-types -Werror=int-in-bool-context -Werror=int-to-pointer-cast -Werror=null-dereference -Werror=return-type -Werror=xor-used-as-pow -Wno-missing-field-initializers -Wno-packed-non-pod -Wno-error=tautological-constant-compare -Wno-implicit-int-float-conversion -Wno-tautological-overlap-compare -Wno-deprecated-copy -Wno-zero-as-null-pointer-constant -Wno-deprecated-anon-enum-enum-conversion -Wno-deprecated-enum-enum-conversion -Wno-error=pessimizing-move -Wno-non-c-typedef-for-linkage -Wno-align-mismatch -Wno-error=unused-but-set-parameter -Wno-error=deprecated -Wno-error=invalid-offsetof -Wno-error=nontrivial-memcall -Wno-invalid-specialization -Wno-unterminated-string-initialization -Wno-implicit-int-conversion-on-negation -Wno-default-const-init-field-unsafe -Wno-default-const-init-var-unsafe -Wno-preferred-type-bitfield-enum-conversion -Wno-implicit-enum-enum-cast -Wno-character-conversion -Wno-error=uninitialized-const-pointer -Wno-incompatible-pointer-types -Wno-c2y-extensions -Wno-vla-cxx-extension -Wno-cast-function-type-mismatch -Wno-format-insufficient-args -Wno-misleading-indentation -Wno-unused -Wno-unused-parameter -Wno-unused-but-set-parameter -Wno-unused-variable -Wno-unqualified-std-cast-call -Wno-array-parameter -Wno-gnu-offsetof-extensions -Wno-pessimizing-move -Wno-pointer-to-int-cast
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/adler32.o: cc external/zlib/adler32.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/adler32_simd.o: cc external/zlib/adler32_simd.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/compress.o: cc external/zlib/compress.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/cpu_features.o: cc external/zlib/cpu_features.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/crc32.o: cc external/zlib/crc32.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/crc32_simd.o: cc external/zlib/crc32_simd.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/crc_folding.o: cc external/zlib/crc_folding.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/deflate.o: cc external/zlib/deflate.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/gzclose.o: cc external/zlib/gzclose.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/gzlib.o: cc external/zlib/gzlib.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/gzread.o: cc external/zlib/gzread.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/gzwrite.o: cc external/zlib/gzwrite.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/infback.o: cc external/zlib/infback.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/inffast.o: cc external/zlib/inffast.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/inftrees.o: cc external/zlib/inftrees.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/trees.o: cc external/zlib/trees.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/uncompr.o: cc external/zlib/uncompr.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/zutil.o: cc external/zlib/zutil.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/contrib/optimizations/inffast_chunk.o: cc external/zlib/contrib/optimizations/inffast_chunk.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/contrib/optimizations/inflate.o: cc external/zlib/contrib/optimizations/inflate.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/libz.a: run_rsp out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/adler32.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/adler32_simd.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/compress.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/cpu_features.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/crc32.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/crc32_simd.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/crc_folding.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/deflate.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/gzclose.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/gzlib.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/gzread.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/gzwrite.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/infback.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/inffast.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/inftrees.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/trees.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/uncompr.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/zutil.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/contrib/optimizations/inffast_chunk.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/contrib/optimizations/inflate.o
+  cmd = rm -f out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/libz.a && prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-ar crsPD --format=gnu out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/libz.a @out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/libz.a.rsp
+  response = out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/adler32.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/adler32_simd.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/compress.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/cpu_features.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/crc32.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/crc32_simd.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/crc_folding.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/deflate.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/gzclose.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/gzlib.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/gzread.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/gzwrite.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/infback.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/inffast.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/inftrees.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/trees.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/uncompr.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/zutil.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/contrib/optimizations/inffast_chunk.o out/soong/.intermediates/external/zlib/libz/android_arm64_armv8-a_cortex-a53_static_afdo-libz_sabi/obj/external/zlib/contrib/optimizations/inflate.o
+  suffix = .rsp

@@ -1,0 +1,21 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+
+build out/soong/.intermediates/external/libffi/ffi_header/gen/ffi_gen.h: run external/libffi/include/ffi.h.in external/libffi/gen_ffi_header.sh
+  cmd = T=$$(mktemp -d) && ln -s "$$PWD"/* $$T && rm $$T/out && mkdir $$T/out && ln -s "$$PWD"/out/* $$T/out && (cd $$T && mkdir -p ./out && { external/libffi/gen_ffi_header.sh < external/libffi/include/ffi.h.in > ./out/ffi_gen.h; }) && mv $$T/./out/ffi_gen.h out/soong/.intermediates/external/libffi/ffi_header/gen/ffi_gen.h && rm -r $$T
