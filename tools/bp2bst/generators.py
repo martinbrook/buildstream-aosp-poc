@@ -481,6 +481,46 @@ class Generators:
         return Recipe([Step(f"{HOST_OUT}/bin/{name} {includes} {_tblgen_option(os.path.basename(out))} -o {out} {source}",
                             [out], ins) for out in self.flags.outputs(module, NO_VARIANT)])
 
+    def bpf(self, module: TreeModule, properties: Properties, variant: CcVariant) -> Recipe:
+        """Programs for the kernel, of the types bpf and libbpf_prog. See bpf/bpf.go and bpf/libbpf/libbpf_prog.go."""
+        with_libbpf = module.type == "libbpf_prog"
+        clang = f"{self.flags.defaults.clang_dir}/bin"
+        uapi, local = "bionic/libc/kernel/uapi", self.flags._paths(module, properties.strings("local_include_dirs"))
+        system = ["bionic/libc/include", uapi]
+        flags = ["-nostdlibinc", "-no-canonical-prefixes", "-O2", "-Wall", "-Werror", "-Wextra"]
+        arch, debug = [], ["-g", "-fdebug-prefix-map=/proc/self/cwd="]
+        if with_libbpf:
+            flags.append("-DENABLE_LIBBPF")
+            system.append("bionic/libc/kernel/android/uapi")
+            name = "x86" if variant.target.arch.startswith("x86") else "arm64"
+            arch = [f"-D__TARGET_ARCH_{name}", f"-isystem {uapi}/asm-{name}"]
+            dirs = [module.path]
+            for dep in self.resolver.deps(module, variant):
+                found, resolved = self.resolver.resolve(module, variant, dep)
+                if found is not None and dep.kind != "source":
+                    dirs += [d.path for d in self.flags.exports(found, resolved).dirs]
+            flags += [f"-isystem {d}" for d in system] + [f"-I {dirs[0]}", *debug, *arch] + [f"-I {d}" for d in dirs[1:] + local]
+            dirs += local
+            system.append(f"{uapi}/asm-{name}")
+        else:
+            system += [f"{uapi}/asm-arm64", "bionic/libc/kernel/android/uapi"]
+            dirs = ["system/core/libcutils/include", module.path, *local, *properties.strings("include_dirs")]
+            flags += [f"-isystem {d}" for d in system] + [f"-I {d}" for d in dirs]
+        flags += properties.strings("cflags")
+        with_debug = with_libbpf or properties.bool("btf", True)
+        flags += debug if with_debug and not with_libbpf else []
+        strip = "--strip-unneeded --remove-section=.rel.BTF --remove-section=.rel.BTF.ext" if with_libbpf else "-g"
+        recipe = Recipe(include_dirs=[*system, *dirs])
+        sources = self.flags.expand(module, variant, properties.strings("srcs"), [])
+        for path, out in zip(sources, self.flags.outputs(module, variant)):
+            made = self.flags.out_dir(module, variant, "obj", "unstripped", os.path.splitext(path)[0] + os.path.splitext(out)[1])
+            recipe.steps.append(Step(
+                f"PWD=/proc/self/cwd {clang}/clang --target=bpf -mcpu=v1 -c {' '.join(map(shell_escape, flags))} "
+                f"-MD -MF {made}.d -o {made} {path}", [made], [path]))
+            if with_debug:
+                recipe.steps.append(Step(f"{clang}/llvm-strip {strip} {made} -o {out}", [out], [made]))
+        return recipe
+
     def gensrcs(self, module: TreeModule, properties: Properties, variant: CcVariant, expand) -> Recipe:
         """Runs the command for each source. See NewGenSrcs()."""
         recipe = Recipe()

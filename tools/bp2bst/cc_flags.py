@@ -23,6 +23,7 @@ from .variants import Target
 # Libraries that generate their only source file and a header
 # Of what is the same for all architectures
 NO_VARIANT = CcVariant(Target("", ""))
+BPF_TYPES = {"bpf", "libbpf_prog"}
 GENERATED_TYPES = {
     "cc_aconfig_library", "cc_atomslog_library", "cc_atomslog_library_shared", "cc_atomslog_library_static"}
 
@@ -329,6 +330,11 @@ class CcFlags:
             return [Source(self.gen_dir(module, variant, "gensrcs", name), name) for name in names]
         if module.type in GENRULE_TYPES:
             return [Source(self.gen_dir(module, variant, name), name) for name in properties.strings("out")]
+        if module.type in BPF_TYPES:
+            extension = ".o" if module.type == "bpf" else ".bpf"
+            place = ["obj"] if module.type != "bpf" or properties.bool("btf", True) else ["obj", "unstripped"]
+            names = [os.path.splitext(p)[0] + extension for p in self.expand(module, variant, properties.strings("srcs"), [])]
+            return [Source(self.out_dir(module, variant, *place, n), os.path.basename(n)) for n in names]
         if module.type in SOURCE_TYPES:
             return self.rust_sources(module, variant)
         if module.type in OBJECT_TYPES:

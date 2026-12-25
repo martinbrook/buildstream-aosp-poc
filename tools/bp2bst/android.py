@@ -16,7 +16,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 from .cc_deps import CC_TYPES, CcVariant
-from .cc_flags import CcFlags, Defaults
+from .cc_flags import BPF_TYPES, CcFlags, Defaults
 from .check import load_tree, parse_variant
 from .elements import API_LEVELS, Elements, load_api_levels
 from .git_tree import GitTree
@@ -82,7 +82,7 @@ def main():
         graph = walk(resolver, [(m, CcVariant(target)) for m in tree.all_modules() if m.type == "android_device"])
         for node in graph.deps:
             module, variant = graph.modules[node], graph.variants[node]
-            if module.type in CC_TYPES | RUST_TYPES | {"ndk_library"}:
+            if module.type in CC_TYPES | RUST_TYPES | BPF_TYPES | {"ndk_library"}:
                 elements.add(module, variant)
                 top.append(elements.actions.flags.out_dir(module, variant))
 

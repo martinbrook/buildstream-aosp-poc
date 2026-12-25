@@ -144,6 +144,13 @@ class ElementsTest(ProjectsTest):
         self.assertEqual(recipe.steps[0].command, f"d/gen.sh $HOME < d/inc/a.h > {gen}/o.h")
         self.assertEqual(recipe.steps[0].ins, ["d/inc/a.h", "d/gen.sh"])
 
+    def test_bpf(self):
+        elements = self._write('bpf { name: "x", srcs: ["a.c"], cflags: ["-DX"], include_dirs: ["d/inc"] }', CcVariant(DEVICE))
+        recipe, = elements.recipes.values()
+        obj = "out/soong/.intermediates/d/x/android_x86_64/obj"
+        self.assertIn("-I d -I d/inc -DX -g ", recipe.steps[0].command)
+        self.assertEqual([s.outs for s in recipe.steps], [[f"{obj}/unstripped/d/a.o"], [f"{obj}/d/a.o"]])
+
     def test_cc_genrule(self):
         elements = self._write('cc_genrule { name: "x", out: ["o"], cmd: "$$CC_ARCH > $(out)" }', CcVariant(DEVICE))
         recipe, = elements.recipes.values()

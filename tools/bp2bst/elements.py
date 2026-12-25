@@ -16,7 +16,7 @@ from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 from .cc_actions import Action, unique
 from .cc_deps import BINARY_TYPES, CC_TYPES, CcVariant, Dep, _is_llndk, _is_public_stub, native_api_level
-from .cc_flags import INTERMEDIATES, NO_VARIANT, CcFlags, Source, shell_escape
+from .cc_flags import BPF_TYPES, INTERMEDIATES, NO_VARIANT, CcFlags, Source, shell_escape
 from .generators import (
     BUILD_TOOLS, HOST_OUT, JDK, RUST_TOOLCHAIN, SBOX_OUT, Generators, Recipe, Step, Unsupported, in_sbox)
 from .git_tree import GitTree
@@ -189,6 +189,8 @@ class Elements:
             return self._rust(module, properties, variant)
         if module.type in GENRULE_TYPES - {"gensrcs"}:
             return self._genrule(module, properties, variant)
+        if module.type in BPF_TYPES:
+            return self.generators.bpf(module, properties, variant)
         if module.type == "gensrcs":
             return self.generators.gensrcs(module, properties, variant, lambda srcs, outs: self._command(
                 module, properties, variant, srcs, outs))
@@ -527,6 +529,8 @@ class Elements:
                 found, resolved = self.resolver.resolve(module, variant, Dep("source", name[1:]))
                 if found is not None and found.type in CC_TYPES:
                     paths = [self.actions.build(found, resolved).output]
+                elif found is not None and found.type not in GENRULE_TYPES | {"filegroup"}:
+                    raise Unsupported(f"genrule with {name}, of type {found.type}")
             result += paths
         return result
 
