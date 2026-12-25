@@ -124,6 +124,13 @@ class Properties:
         result.map = value if isinstance(value, ast.MapExpr) else ast.MapExpr()
         return result
 
+    def with_strings(self, name: str, values: List[str]) -> "Properties":
+        """A copy with another list in it."""
+        result = self.of(ast.MapExpr([p for p in self.map.properties if p.name != name] + [
+            ast.Property(name, ast.ListExpr([ast.StringExpr(v) for v in values]))]))
+        result._target = self._target
+        return result
+
     def group(self, name: str) -> "Properties":
         """The properties in a map, such as those in static: { ... }."""
         return self.of(self.map.get(name))

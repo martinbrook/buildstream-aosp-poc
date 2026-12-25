@@ -14,7 +14,7 @@ from typing import Dict, Iterable, List, Optional, Set, Tuple
 from . import ast
 from .evaluator import BuildConfig, extract_string_list, merge
 from .generate import SDK_CODENAMES, Parent, Settings, aidl_versions, sdk_version, to_ast
-from .properties import Properties, merge_specific
+from .properties import Properties
 from .tree import Tree, TreeModule
 from .variants import Target, linkable_images
 
@@ -62,8 +62,6 @@ LLNDK_RUNTIME_PROPERTIES = {
     "stubs": {"versions": ["29", "10000"], "symbol_file": "exported"}, "llndk": {"symbol_file": "exported"}}
 
 # The architectures that the compiler of ART can produce code for, by that of the device. On the host it is all of them
-ART_CODEGEN = {"arm64": ["arm64", "arm"], "x86_64": ["x86", "x86_64"], "arm": ["arm"], "x86": ["x86"]}
-ART_HOST_CODEGEN = ["arm", "arm64", "riscv64", "x86", "x86_64"]
 
 STUBLESS_IMAGES = {"ramdisk", "vendor_ramdisk", "ota_recovery_ramdisk"}
 
@@ -165,6 +163,7 @@ class CcResolver:
         self.settings = settings or Settings()
         self.tree = tree
         self.config = config
+        tree.set_device_arches({t.arch for t in self.targets if t.is_device} or {config.arch})
         self.ndk_libraries: Set[str] = {m.name for m in tree.all_modules() if m.type == "ndk_library"}
         self._configs: Dict[tuple, BuildConfig] = {}
         self._properties: Dict[tuple, Properties] = {}
@@ -192,13 +191,6 @@ class CcResolver:
             conditional += [
                 _fill_in(result.group("product_variables").group(name).map, str(value))
                 for name, value in self.config.product_variables.items() if type(value) in (int, str)]
-            if result.map.get("codegen") is not None:
-                devices = {t.arch for t in self.targets if t.is_device} or {self.config.arch}
-                arches = [a for d in sorted(devices) for a in ART_CODEGEN.get(d, [])]
-                if not target.is_device:
-                    arches = ART_HOST_CODEGEN
-                for arch in arches:
-                    result.map = merge_specific(result.map, result.group("codegen").group(arch).map)
             for properties in conditional:
                 result.map = merge(result.map, properties)
             self._properties[key] = result
@@ -565,7 +557,7 @@ class CcResolver:
         """The libraries of a module, as in the linkerDeps() functions."""
         lists = _Lists()
         kind = module.type
-        lists.shared += self._imported(module, properties)
+        imported = self._imported(module, properties)
         is_static_binary = kind in BINARY_TYPES and properties.bool("static_executable") \
             and variant.target.os != "windows"
         bionic = variant.target.is_device
@@ -590,6 +582,8 @@ class CcResolver:
                 lists.static.append("libclang_rt.fuzzer")
                 if bionic:
                     lists.whole_static.append("libFuzzer_mte_crash_handler")
+            if imported:
+                properties = properties.with_strings("shared_libs", properties.strings("shared_libs") + imported)
             self._add_linker_deps(lists, properties, variant, kind, is_static_binary, use_sdk)
             if kind in BENCHMARK_TYPES:
                 lists.static.append("libgoogle-benchmark")

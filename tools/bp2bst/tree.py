@@ -12,7 +12,7 @@ a module is evaluated for a given architecture and operating system.
 import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, Iterable, List, Optional, Tuple, Union
 
 from . import ast
 from .evaluator import (BuildConfig, EvalError, Evaluator, extract_string, extract_string_list,
@@ -132,7 +132,11 @@ RUST_STATIC_STD = ast.MapExpr([ast.Property("target", ast.MapExpr([
 # The version of the compiler, unless the release configuration has another
 CLANG = "clang-r596125"
 
+# Soong compiles these without tables that "ld -r" makes invalid
+OBJECT_FILE_TYPES = {"cc_object"}
+
 # What the load hooks in art/build/art.go add to all code of ART, and to its art_global_defaults
+ART_HOST_CODEGEN = ["arm", "arm64", "riscv64", "x86", "x86_64"]
 ART_TARGET = to_ast({"target": {"android": {"cflags": ["-DART_TARGET", "-DART_TARGET_ANDROID"]}}})
 _READ_BARRIER = ["-DART_USE_READ_BARRIER=1", "-DART_READ_BARRIER_TYPE_IS_BAKER=1"]
 _ART_FRAMES = ["-Wframe-larger-than=1744", "-DART_FRAME_SIZE_LIMIT=1744"]
@@ -194,7 +198,15 @@ class Tree:
         self.modules: Dict[str, Dict[str, TreeModule]] = {"": {}}
         self.imports: Dict[str, List[str]] = {}
         self.problems: List[str] = []
+        # The architectures that ART generates code for, by default only that of the device
+        self.codegen_arches: List[str] = []
         self._defaults: Dict[Tuple[int, str, str], ast.MapExpr] = {}
+
+    def set_device_arches(self, arches: Iterable[str]):
+        """See defaultDeviceCodegenArches() in art/build/codegen.go."""
+        also = {"arm64": "arm", "x86_64": "x86"}
+        self.codegen_arches = sorted({a for arch in arches for a in (arch, also.get(arch, arch))})
+        self._defaults.clear()
 
     @classmethod
     def load(cls, root: str, soong_config: Optional[SoongConfig] = None, jobs: Optional[int] = None,
@@ -429,6 +441,15 @@ class Tree:
                 properties = merge(properties, extra)
         if module.type == "cc_defaults_rust_static_std":
             properties = merge(properties, RUST_STATIC_STD)
+        if module.type in OBJECT_FILE_TYPES:
+            properties = merge(ast.MapExpr([ast.Property("cflags", to_ast(["-fno-addrsig"]))]), properties)
+        codegen = properties.get("codegen")
+        if module.type.startswith("art_") and isinstance(codegen, ast.MapExpr):
+            for system, arches in (("android", self.codegen_arches or [config.arch]), ("host", ART_HOST_CODEGEN)):
+                for arch in arches:
+                    if codegen.get(arch) is not None:
+                        specific = ast.MapExpr([ast.Property(system, codegen.get(arch))])
+                        properties = merge(properties, ast.MapExpr([ast.Property("target", specific)]))
         if module.type.startswith("art_cc_") and module.type != "art_cc_defaults" or module.type == "art_global_defaults":
             properties = merge(properties, ART_TARGET)
         if module.type == "art_global_defaults":

@@ -19,6 +19,10 @@ from .soong_flags import go_string_list, go_variant_flags
 from .tree import TreeModule
 from .variants import Target
 
+# Libraries that generate their only source file and a header
+GENERATED_TYPES = {
+    "cc_aconfig_library", "cc_atomslog_library", "cc_atomslog_library_shared", "cc_atomslog_library_static"}
+
 INTERMEDIATES = "out/soong/.intermediates"
 FUTURE_API_LEVEL = "10000"
 
@@ -249,7 +253,9 @@ class CcFlags:
         return [os.path.normpath(os.path.join(module.path, name)) for name in names if not name.startswith(":")]
 
     def _dirs(self, module: TreeModule, names: Iterable[str]) -> List[Dir]:
-        return [Dir(os.path.normpath(os.path.join(module.path, name)), os.path.normpath(name)) for name in names]
+        """Those of a property. As in PathsForModuleSrc(), none is listed twice."""
+        return list(dict.fromkeys(
+            Dir(os.path.normpath(os.path.join(module.path, name)), os.path.normpath(name)) for name in names))
 
     def _files(self, pattern: str) -> List[str]:
         if pattern not in self._globs:
@@ -311,7 +317,7 @@ class CcFlags:
 
     def _extensions(self, module: TreeModule, variant: CcVariant) -> Set[str]:
         """Those of the source files, also of files that do not exist here."""
-        if module.type == "cc_aconfig_library":
+        if module.type in GENERATED_TYPES:
             return {".cc"}
         properties = self.resolver.properties(module, variant.target)
         if self._reuses(module, variant):  # then Soong only looks at the names in srcs
@@ -421,7 +427,7 @@ class CcFlags:
             names = properties.strings("export_include_dirs")
             sub = ["gensrcs"] if kind == "gensrcs" else []
             if names:
-                return Exports([Dir(self.gen_dir(module, variant, *parts)) for name in names
+                return Exports([Dir(self.gen_dir(module, variant, *parts), name and os.path.normpath(name)) for name in names
                                 for parts in ((*sub, module.path, name), (*sub, name))])
             return Exports([Dir(self.gen_dir(module, variant, *sub))])
         if kind == "aidl_gen_rule":
@@ -431,8 +437,16 @@ class CcFlags:
         if kind == "hidl_gen_rule":
             return Exports([Dir(self.gen_dir(module, variant))])
         if kind.startswith("rust_"):
-            return Exports(self._dirs(module, properties.strings("include_dirs") + properties.strings(
+            result = Exports(self._dirs(module, properties.strings("include_dirs") + properties.strings(
                 "export_include_dirs")))
+            for name in properties.strings("export_header_lib_headers"):
+                header = Dep("header", name)
+                found, resolved = self.resolver.resolve(module, variant, header)
+                if found is not None:
+                    result.add(self.exports(found, resolved))
+            return result
+        if kind == "aidl_library":
+            return Exports()
         if kind not in CC_TYPES | {"ndk_library"}:
             return Exports([Dir(self.gen_dir(module, variant))])
 
@@ -454,7 +468,7 @@ class CcFlags:
             if edge.reexport:
                 reexported.add(self.exports(edge.module, edge.variant))
         result.add(reexported.unique())
-        if kind == "cc_aconfig_library":
+        if kind in GENERATED_TYPES:
             result.dirs.append(Dir(self.gen_dir(module, variant, "include")))
         extensions = self._extensions(module, variant) if kind not in HEADER_TYPES else set()
         if properties.group("aidl").bool("export_aidl_headers"):
@@ -564,7 +578,7 @@ class CcFlags:
             if not stubs and (edge.dep.kind == "runtime static" or edge.dep.name == BUILTINS):
                 ld_flags.append("-Wl,--exclude-libs=" + self._runtime_name(edge.module, variant.target))
         inherited = inherited.unique()
-        if module.type == "cc_aconfig_library":
+        if module.type in GENERATED_TYPES:
             inherited.dirs.append(Dir(self.gen_dir(module, variant, "include")))
 
         self._compiler_flags(module, properties, variant, flags)
@@ -624,7 +638,7 @@ class CcFlags:
         # Include directories
         if module.type not in BINARY_TYPES | OBJECT_TYPES:
             own.common += [f"-I{d.path}" for d in self._own_exports(module, properties, variant)]
-        own.common += [f"-I{d}" for d in self._paths(module, properties.strings("local_include_dirs"))]
+        own.common += [f"-I{d.path}" for d in self._dirs(module, properties.strings("local_include_dirs"))]
         own.common += [f"-I{os.path.normpath(d)}" for d in properties.strings("include_dirs")]
         if properties.bool("include_build_directory", True):
             own.common.append(f"-I{path or '.'}")
@@ -653,7 +667,6 @@ class CcFlags:
         # The options of the module
         unknown = self.defaults.unknown
         cflags = [shell_escape(f) for f in properties.strings("cflags") if f not in unknown]
-        cflags[:0] = ["-fno-addrsig"] if module.type in OBJECT_TYPES else []
         if properties.bool("clang_verify"):
             cflags += ["-Xclang", "-verify"]
         own.c = cflags
@@ -856,7 +869,8 @@ class CcFlags:
         blocklist = [f"-fsanitize-ignorelist={p}" for p in self._paths(module, [sanitize.string("blocklist")])] \
             if sanitize.string("blocklist") else []
         if not names:
-            own.c += blocklist
+            if any(self.resolver.ubsan_runtimes(module, variant, self.resolver.static_deps(module, variant))):
+                own.c += blocklist
             return
         diag_names = (["undefined"] if diag.bool("undefined") else []) + diag.strings("misc_undefined")
         diag_cfi = variant.cfi and diag.bool("cfi")
