@@ -1,0 +1,51 @@
+"""Tests for the product settings and the names of variants."""
+
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+from bp2bst.check import base_of
+from bp2bst.product import from_soong_variables
+from bp2bst.variants import Variant
+
+VARIABLES = {
+    "HostArch": "x86_64", "HostSecondaryArch": "x86",
+    "DeviceArch": "x86_64", "DeviceArchVariant": "silvermont", "DeviceCpuVariant": "", "DeviceSecondaryArch": "",
+    "NativeBridgeArch": "arm64", "NativeBridgeArchVariant": "armv8-a", "NativeBridgeCpuVariant": "generic",
+    "Debuggable": True,
+    "VendorVars": {"acme": {"fast": "true", "size": "0x10", "board": "one"}},
+    "VendorVarTypes": {"acme": {"fast": "bool", "size": "int"}},
+    "BuildFlags": {"RELEASE_A": "true", "RELEASE_B": "text", "RELEASE_C": ""},
+    "BuildFlagTypes": {"RELEASE_A": "bool", "RELEASE_B": "string", "RELEASE_C": "unspecified"},
+}
+
+
+class TestProduct(unittest.TestCase):
+
+    def test_variables(self):
+        product = from_soong_variables(VARIABLES)
+        self.assertEqual([(t.os, t.variation) for t in product.targets], [
+            ("linux_glibc", "x86_64"), ("linux_glibc", "x86"),
+            ("android", "x86_64_silvermont"), ("android", "native_bridge_arm64_armv8-a"),
+        ])
+        self.assertEqual(product.soong_config, {"acme": {"fast": True, "size": 16, "board": "one"}})
+        self.assertEqual(product.config.release_flags, {"RELEASE_A": True, "RELEASE_B": "text"})
+        self.assertTrue(product.config.product_variables["debuggable"])
+        self.assertFalse(product.config.product_variables["eng"])
+
+    def test_variant_names(self):
+        arches = ["native_bridge_arm64_armv8-a", "x86_64_silvermont", "common", "x86_64", "x86"]
+        for name, expected in {
+            "android_vendor_x86_64_silvermont_static_cfi": ("android", "x86_64_silvermont"),
+            "android_native_bridge_arm64_armv8-a_static": ("android", "native_bridge_arm64_armv8-a"),
+            "linux_glibc_x86_shared": ("linux_glibc", "x86"),
+            "android_common_apex10000": ("android", "common"),
+            "": ("", ""),
+        }.items():
+            self.assertEqual(base_of(name, arches), Variant(*expected), name)
+
+
+if __name__ == "__main__":
+    unittest.main()

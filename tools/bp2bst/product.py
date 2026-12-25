@@ -1,0 +1,94 @@
+"""The settings of a product, as Soong gets them from the product makefiles.
+
+These are read from the soong.variables files of a Soong build, to check the
+converter against it. Builds are meant to use a file of our own instead.
+"""
+
+import json
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional
+
+from .evaluator import BuildConfig
+from .tree import SoongConfig
+from .variants import Target
+
+ARCHES_64_BIT = {"arm64", "riscv64", "x86_64"}
+
+
+@dataclass
+class Product:
+    targets: List[Target]
+    config: BuildConfig
+    soong_config: SoongConfig = field(default_factory=dict)
+
+
+def load_soong_variables(paths: List[str]) -> Product:
+    variables: Dict[str, Any] = {}
+    for path in paths:
+        with open(path, encoding="utf-8") as f:
+            variables.update(json.load(f))
+    return from_soong_variables(variables)
+
+
+def from_soong_variables(variables: Dict[str, Any]) -> Product:
+    soong_config = {
+        namespace: {
+            name: _typed(value, variables.get("VendorVarTypes", {}).get(namespace, {}).get(name))
+            for name, value in values.items()
+        }
+        for namespace, values in variables.get("VendorVars", {}).items()
+    }
+    types = variables.get("BuildFlagTypes", {})
+    flags = {
+        name: value == "true" if types.get(name) == "bool" else value
+        for name, value in variables.get("BuildFlags", {}).items()
+        if types.get(name) in ("bool", "string")
+    }
+    config = BuildConfig(
+        arch=variables.get("DeviceArch", "x86_64"), release_flags=flags, soong_config=soong_config
+    )
+    config.product_variables.update(
+        debuggable=bool(variables.get("Debuggable")),
+        eng=bool(variables.get("Eng")),
+        build_from_text_stub=bool(variables.get("Build_from_text_stub")),
+        selinux_ignore_neverallows=bool(variables.get("SelinuxIgnoreNeverallows")),
+        unbundled_build=bool(variables.get("Unbundled_build")),
+        always_use_prebuilt_sdks=bool(variables.get("Always_use_prebuilt_sdks")),
+    )
+    return Product(_targets(variables), config, soong_config)
+
+
+def _typed(value: str, type_name: Optional[str]):
+    if type_name == "bool":
+        return value == "true"
+    if type_name == "int":
+        return int(value, 0)
+    return value
+
+
+def _targets(variables: Dict[str, Any]) -> List[Target]:
+    """See decodeTargetProductVariables() in build/soong/android/arch.go."""
+    result = []
+
+    def add(os, prefix, middle="", **kwargs):
+        arch = variables.get(f"{prefix}{middle}Arch")
+        if arch:
+            result.append(Target(
+                os, arch, arch in ARCHES_64_BIT,
+                arch_variation(arch, variables.get(f"{prefix}{middle}ArchVariant"),
+                               variables.get(f"{prefix}{middle}CpuVariant")), **kwargs))
+
+    for middle in ("", "Secondary"):
+        add("linux_glibc", "Host", middle)
+    if variables.get("CrossHost"):
+        for middle in ("", "Secondary"):
+            add(variables["CrossHost"], "CrossHost", middle, host_cross=True)
+    for middle in ("", "Secondary"):
+        add("android", "Device", middle)
+    for middle in ("", "Secondary"):
+        add("android", "NativeBridge", middle, native_bridge=True)
+    return result
+
+
+def arch_variation(arch: str, arch_variant: Optional[str], cpu_variant: Optional[str]) -> str:
+    return "_".join([arch] + [v for v in (arch_variant, cpu_variant) if v and v not in (arch, "generic")])
