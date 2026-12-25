@@ -67,6 +67,31 @@ class TestVariants(unittest.TestCase):
         self.assertEqual(self._variants('rust_test { name: "x", host_supported: true }', LINUX, LINUX_32, ARM64, ARM),
                          ["linux_glibc x86_64", "android arm64_armv8-a", "android arm"])
 
+    def _images(self, properties, module_type="cc_library"):
+        tree = Tree()
+        tree.add_files({"": parse_string(f'{module_type} {{ name: "x", {properties} }}')})
+        return [v.image for v in base_variants(tree, next(tree.all_modules()), [ARM64, BRIDGE], BuildConfig())]
+
+    def test_partitions(self):
+        self.assertEqual(self._images("vendor_available: true, product_available: true"), ["", "product", "vendor"])
+        self.assertEqual(self._images("vendor: true, recovery_available: true"),
+                         ["vendor", "recovery", "ota_recovery_ramdisk"])
+        self.assertEqual(self._images("product_specific: true, vendor_available: true"), ["product", "vendor"])
+        self.assertEqual(self._images('llndk: { symbol_file: "x.map.txt" }'), ["", "product", "vendor"])
+        self.assertEqual(self._images("recovery: true"), ["recovery"])
+        self.assertEqual(self._images("recovery_available: true, ota_recovery_ramdisk_available: false"),
+                         ["", "recovery"])
+
+    def test_native_bridge_only_for_system(self):
+        self.assertEqual(self._images("native_bridge_supported: true, vendor_available: true"), ["", "", "vendor"])
+
+    def test_partitions_of_other_types(self):
+        self.assertEqual(self._images("vendor: true, ramdisk_available: true", "prebuilt_etc"), ["ramdisk", "vendor"])
+        self.assertEqual(self._images("product_specific: true", "prebuilt_etc"), [""])
+        self.assertEqual(self._images("recovery: true", "sh_binary"), ["recovery"])
+        self.assertEqual(self._images("vendor_available: true", "cc_genrule"), ["", "vendor"])
+        self.assertEqual(self._images("vendor: true", "java_library"), [""])
+
     def test_cross(self):
         self.assertEqual(self._variants('cc_binary_host { name: "x" }', LINUX, *WINDOWS),
                          ["linux_glibc x86_64", "windows x86"])

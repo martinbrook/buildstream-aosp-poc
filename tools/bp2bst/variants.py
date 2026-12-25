@@ -1,12 +1,13 @@
 """The operating systems and architectures that modules are built for.
 
 This follows osTransitionMutator and archTransitionMutator in
-build/soong/android/arch.go. Other variants, such as those for partitions,
-APEXes or linking, are not covered yet.
+build/soong/android/arch.go, and between them imageTransitionMutator in
+image.go, for the partitions. Other variants, such as those for APEXes or
+linking, are not covered yet.
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 from . import ast
 from .evaluator import BuildConfig, extract_bool, extract_string
@@ -166,6 +167,7 @@ class Variant:
 
     os: str = ""
     arch: str = ""
+    image: str = ""  # the partition, empty for /system and for all others without a variant of their own
 
 
 COMMON = "common"
@@ -186,17 +188,170 @@ def base_variants(tree: Tree, module: TreeModule, targets: List[Target], config:
         if not os_targets:
             continue
         multilib = _multilib(module_type, properties, os_targets[0])
+        images = _images(module.type, properties) if os_targets[0].is_device else [""]
         chosen = _choose(multilib, os_targets, prefer_32=os == "windows")
         if not chosen:
             # Soong keeps a disabled module
-            result.append(Variant(os))
+            result += [Variant(os, image=image) for image in images]
             continue
-        if os_targets[0].is_device and _bool(properties, "lfi_supported", False):
-            result.append(Variant(os, "lfi_" + os_targets[0].variation))
-        result += [Variant(os, COMMON if multilib == COMMON else t.variation) for t in chosen]
+        for image in images:
+            if os_targets[0].is_device and _bool(properties, "lfi_supported", False):
+                result.append(Variant(os, "lfi_" + os_targets[0].variation, image))
+            result += [
+                Variant(os, COMMON if multilib == COMMON else t.variation, image)
+                for t in chosen
+                if not image or not t.native_bridge and (image not in PRIMARY_ONLY or t.arch == os_targets[0].arch)
+            ]
     if result and module_type.common_os:
         result.append(Variant(COMMON_OS))
     return result
+
+
+# Partitions that have files for the primary architecture only
+PRIMARY_ONLY = {"recovery"}
+
+
+def _is_vendor(properties: ast.Module) -> bool:
+    return any(_bool(properties, name, False) for name in ("vendor", "proprietary", "soc_specific"))
+
+
+def _available(properties: ast.Module, *images: str) -> List[str]:
+    """The partitions that a module is either for or also available for."""
+    return [i for i in images if _bool(properties, i, False) or _bool(properties, f"{i}_available", False)]
+
+
+def _linkable_images(properties: ast.Module) -> List[str]:
+    """C, C++ and Rust: see MutateImage() in cc/image.go."""
+    def group(name: str, key: str) -> Optional[ast.Expression]:
+        value = properties.get(name)
+        return value.get(key) if isinstance(value, ast.MapExpr) else None
+
+    def is_true(name: str) -> bool:
+        return _bool(properties, name, False)
+
+    needed = set()
+    stubs = (extract_string(group("llndk", "symbol_file")) or extract_bool(group("llndk", "llndk_headers"))
+             or extract_string(group("vendor_public_library", "symbol_file")))
+    for_vendor = is_true("vendor_available") or is_true("odm_available")
+    if stubs:
+        needed |= {"", "vendor", "product"}
+    elif for_vendor or is_true("product_available"):
+        needed |= {""} | ({"vendor"} if for_vendor else set())
+        needed |= {"product"} if is_true("product_available") else set()
+    elif _is_vendor(properties) or is_true("device_specific"):
+        needed.add("vendor")
+    else:
+        needed.add("")
+    if "" in needed and is_true("product_specific"):
+        needed = needed - {""} | {"product"}
+    for image in ("ramdisk", "vendor_ramdisk", "recovery"):
+        if is_true(f"{image}_available"):
+            needed.add(image)
+    ota = extract_bool(properties.get("ota_recovery_ramdisk_available"))
+    if ota or ota is None and is_true("recovery_available") and not is_true("recovery"):
+        needed.add("ota_recovery_ramdisk")
+    for image in ("ramdisk", "vendor_ramdisk", "recovery", "ota_recovery_ramdisk"):
+        if is_true(image):
+            needed = needed - {""} | {image}
+    return [i for i in IMAGES if i in needed]
+
+
+# In the order of getImageVariations()
+IMAGES = ["", "ramdisk", "vendor_ramdisk", "debug_ramdisk", "product", "vendor", "recovery", "ota_recovery_ramdisk"]
+
+
+def _etc_images(properties: ast.Module) -> List[str]:
+    """See etc/prebuilt_etc.go."""
+    found = _available(properties, "ramdisk", "vendor_ramdisk", "debug_ramdisk", "recovery", "ota_recovery_ramdisk")
+    only = [i for i in found if _bool(properties, i, False)]
+    if _is_vendor(properties) or _bool(properties, "device_specific", False):
+        found.append("vendor")
+    elif not only:
+        found.append("")
+    return [i for i in IMAGES if i in found]
+
+
+def _sh_images(properties: ast.Module) -> List[str]:
+    """See sh/sh_binary.go."""
+    found = _available(properties, "ramdisk", "vendor_ramdisk", "recovery", "ota_recovery_ramdisk")
+    if _is_vendor(properties):
+        found.append("vendor")
+    elif not any(_bool(properties, i, False) for i in found):
+        found.append("")
+    return [i for i in IMAGES if i in found]
+
+
+def _genrule_images(properties: ast.Module) -> List[str]:
+    """See cc/genrule.go."""
+    vendor = _is_vendor(properties) or _bool(properties, "device_specific", False)
+    product = _bool(properties, "product_specific", False)
+    found = [i for i in ("ramdisk", "vendor_ramdisk", "recovery") if _bool(properties, f"{i}_available", False)]
+    if not vendor and not product:
+        found.append("")
+    if vendor or _bool(properties, "vendor_available", False) or _bool(properties, "odm_available", False):
+        found.append("vendor")
+    if product or _bool(properties, "product_available", False):
+        found.append("product")
+    if _bool(properties, "ota_recovery_ramdisk_available", "recovery" in found):
+        found.append("ota_recovery_ramdisk")
+    return [i for i in IMAGES if i in found]
+
+
+def _bpf_images(properties: ast.Module) -> List[str]:
+    return ["vendor" if _bool(properties, "vendor", False) else ""]
+
+
+def _contexts_images(properties: ast.Module) -> List[str]:
+    """See selinux_contexts.go in system/sepolicy."""
+    recovery, ota = (_bool(properties, name, False) for name in ("recovery", "ota_recovery_ramdisk"))
+    found = [] if recovery or ota else [""]
+    if recovery or _bool(properties, "recovery_available", False):
+        found.append("recovery")
+    return found + (["ota_recovery_ramdisk"] if ota else [])
+
+
+def _otacerts_images(properties: ast.Module) -> List[str]:
+    recovery, ota = (_bool(properties, name, False) for name in ("recovery", "ota_recovery_ramdisk"))
+    available = _bool(properties, "recovery_available", False)
+    return ([] if recovery or ota else [""]) + (["recovery"] if recovery or available else []) + (
+        ["ota_recovery_ramdisk"] if ota or available else [])
+
+
+def _vndk_prebuilt_images(properties: ast.Module) -> List[str]:
+    return [f"vendor.{extract_string(properties.get('version')) or ''}"]
+
+
+IMAGE_RULES: Dict[str, Callable[[ast.Module], List[str]]] = {
+    "vndk_prebuilt_shared": _vndk_prebuilt_images,
+    "otacerts_zip": _otacerts_images,
+    "bpf": _bpf_images,
+    "libbpf_prog": _bpf_images,
+    "cc_genrule": _genrule_images,
+    "sh_binary": _sh_images,
+    "sh_test": _sh_images,
+    **dict.fromkeys(
+        "file_contexts property_contexts service_contexts hwservice_contexts seapp_contexts "
+        "keystore2_key_contexts tee_service_contexts vndservice_contexts".split(), _contexts_images),
+    **dict.fromkeys(
+        "prebuilt_etc prebuilt_etc_xml prebuilt_etc_cacerts prebuilt_usr_share prebuilt_usr_hyphendata "
+        "prebuilt_usr_srec prebuilt_usr_keylayout prebuilt_usr_keychars prebuilt_usr_idc prebuilt_firmware "
+        "prebuilt_root prebuilt_dsp prebuilt_rfsa prebuilt_overlay prebuilt_gpu prebuilt_bin prebuilt_lib "
+        "prebuilt_font prebuilt_media prebuilt_res prebuilt_renderscript_bitcode prebuilt_avb".split(), _etc_images),
+}
+
+
+def _images(module_type: str, properties: ast.Module) -> List[str]:
+    """The partitions that a module has variants for."""
+    if module_type in IMAGE_RULES:
+        return IMAGE_RULES[module_type](properties) or [""]
+    if module_type.startswith(LINKABLE):
+        return _linkable_images(properties) or [""]
+    return [""]
+
+
+# How the names of C, C++ and Rust types start
+LINKABLE = ("cc_", "art_cc_", "rust_", "sysprop_rust_", "ndk_library", "llvm_prebuilt_library", "libclang_rt_prebuilt_",
+            "ndk_prebuilt_", "kernel_headers")
 
 
 def _is_supported(module_type: ModuleType, properties: ast.Module, target: Target) -> bool:

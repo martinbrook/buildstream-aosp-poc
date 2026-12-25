@@ -10,7 +10,7 @@ REFERENCE is a directory with data from a Soong build:
     variants.tsv.gz   name, type, directory, variant
     deps.tsv.gz       name, variant, dependency, its variant, tag
 
-"variants" compares operating systems and architectures. "reachable" counts
+"variants" compares operating systems, partitions and architectures. "reachable" counts
 what a module, by default the device, needs directly or indirectly.
 """
 
@@ -28,6 +28,10 @@ from .evaluator import EvalError
 from .product import load_soong_variables
 from .tree import NAME_SUFFIXES, Tree
 from .variants import COMMON, COMMON_OS, MODULE_TYPES, Variant, base_variants
+
+IMAGE = re.compile(
+    r"_((?:vendor_|debug_|ota_recovery_)?ramdisk|recovery|(?:vendor|product)(?:\.\w+?)?)_"
+    r"(?=$|common|native_bridge|lfi_|arm|x86|riscv)")
 
 OSES = ["linux_glibc", "linux_bionic", "linux_musl", "darwin", "windows", "android", COMMON_OS]
 
@@ -57,7 +61,8 @@ def base_of(variant, arches):
         return Variant()
     rest = variant[len(os_name):] + "_"
     arch = next((a for a in arches if f"_{a}_" in rest), "")
-    return Variant(os_name, arch)
+    image = IMAGE.match(rest)
+    return Variant(os_name, arch, image.group(1) if image else "")
 
 
 def check_variants(args):

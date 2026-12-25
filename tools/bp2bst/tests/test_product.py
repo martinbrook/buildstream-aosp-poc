@@ -38,7 +38,10 @@ class TestProduct(unittest.TestCase):
     def test_variant_names(self):
         arches = ["native_bridge_arm64_armv8-a", "x86_64_silvermont", "common", "x86_64", "x86"]
         for name, expected in {
-            "android_vendor_x86_64_silvermont_static_cfi": ("android", "x86_64_silvermont"),
+            "android_vendor_x86_64_silvermont_static_cfi": ("android", "x86_64_silvermont", "vendor"),
+            "android_vendor.31_x86_64_silvermont_shared": ("android", "x86_64_silvermont", "vendor.31"),
+            "android_vendor_ramdisk_x86_64_silvermont": ("android", "x86_64_silvermont", "vendor_ramdisk"),
+            "android_recovery_common": ("android", "common", "recovery"),
             "android_native_bridge_arm64_armv8-a_static": ("android", "native_bridge_arm64_armv8-a"),
             "linux_glibc_x86_shared": ("linux_glibc", "x86"),
             "android_common_apex10000": ("android", "common"),
