@@ -1,0 +1,125 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+flags_c = -nostdlibinc -D__ANDROID_APEX__ -Werror=implicit-function-declaration -fstack-clash-protection -D__BIONIC_NO_PAGE_SIZE_MACRO -O2 -Wall -Wextra -Wpointer-arith -Wunguarded-availability -Werror=bool-operation -Werror=date-time -Werror=format-security -Werror=int-conversion -Werror=multichar -Werror=pragma-pack -Werror=pragma-pack-suspicious-include -Werror=sizeof-array-div -Werror=sizeof-pointer-memaccess -Werror=string-plus-int -Werror=unreachable-code-loop-increment -Wno-error=deprecated-declarations -Wno-c23-extensions -Wno-c99-designator -Wno-gnu-folding-constant -Wno-inconsistent-missing-override -Wno-error=reorder-init-list -Wno-reorder-init-list -Wno-sign-compare -Wno-unused -DANDROID -DNDEBUG -UDEBUG -D__compiler_offsetof=__builtin_offsetof -D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ -faddrsig -fdebug-default-version=5 -fcolor-diagnostics -ffp-contract=off -fno-exceptions -fno-strict-aliasing -fmessage-length=0 -gsimple-template-names -gz=zstd -no-canonical-prefixes -fdebug-prefix-map=/proc/self/cwd= -ftrivial-auto-var-init=zero -g -ffunction-sections -fdata-sections -fno-short-enums -funwind-tables -Wa,--noexecstack -D_FORTIFY_SOURCE=3 -fstack-protector-strong -Werror=non-virtual-dtor -Werror=address -Werror=sequence-point -march=armv8-a -mcpu=cortex-a53 -fstack-protector-strong -mbranch-protection=standard -target aarch64-linux-android10000 -DANDROID_STRICT -fPIC -Ibionic/libc/dns/include -Ibionic/libc/private -Ibionic/libc/upstream-netbsd/lib/libc/include -Ibionic/libc/upstream-netbsd/android/include -Ibionic/libc/async_safe/include -Ibionic/libc/platform -Isystem/core/libcutils/include -Ibionic/libc -Isystem/logging/liblog/include -isystem bionic/libc/include -isystem bionic/libc/kernel/uapi/asm-arm64 -isystem bionic/libc/kernel/uapi -isystem bionic/libc/kernel/android/scsi -isystem bionic/libc/kernel/android/uapi -mllvm -improved-fs-discriminator=true -mllvm -enable-fs-discriminator=true -funique-internal-linkage-names -fdebug-info-for-profiling -Werror -D_LIBC=1 -Wunused -Wno-char-subscripts -Wno-deprecated-declarations -Wno-gcc-compat -Wframe-larger-than=2048 -Wno-reorder-init-list -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast -Werror=type-limits -Wexit-time-destructors -fno-builtin -DUSE_SCUDO -DANDROID_CHANGES -DINET6 -Wno-unused-parameter -include netbsd-compat.h -Wframe-larger-than=66000 -DSCUDO_ZERO_CONTENTS -std=gnu23 -std=gnu99 -Isystem/core/include -Isystem/logging/liblog/include -Isystem/media/audio/include -Ihardware/libhardware/include -Ihardware/libhardware_legacy/include -Ihardware/ril/include -Iframeworks/native/include -Iframeworks/native/opengl/include -Iframeworks/av/include -Werror=address-of-temporary -Werror=dangling -Werror=format-insufficient-args -Werror=fortify-source -Werror=incompatible-function-pointer-types -Werror=int-in-bool-context -Werror=int-to-pointer-cast -Werror=null-dereference -Werror=return-type -Werror=xor-used-as-pow -Wno-missing-field-initializers -Wno-packed-non-pod -Wno-error=tautological-constant-compare -Wno-implicit-int-float-conversion -Wno-tautological-overlap-compare -Wno-deprecated-copy -Wno-zero-as-null-pointer-constant -Wno-deprecated-anon-enum-enum-conversion -Wno-deprecated-enum-enum-conversion -Wno-error=pessimizing-move -Wno-non-c-typedef-for-linkage -Wno-align-mismatch -Wno-error=unused-but-set-parameter -Wno-error=deprecated -Wno-error=invalid-offsetof -Wno-error=nontrivial-memcall -Wno-invalid-specialization -Wno-unterminated-string-initialization -Wno-implicit-int-conversion-on-negation -Wno-default-const-init-field-unsafe -Wno-default-const-init-var-unsafe -Wno-preferred-type-bitfield-enum-conversion -Wno-implicit-enum-enum-cast -Wno-character-conversion -Wno-error=uninitialized-const-pointer -Wno-incompatible-pointer-types -Wno-c2y-extensions -Wno-vla-cxx-extension -Wno-cast-function-type-mismatch
+flags_cxx = -nostdlibinc -D__ANDROID_APEX__ -Werror=implicit-function-declaration -fstack-clash-protection -D__BIONIC_NO_PAGE_SIZE_MACRO -O2 -Wall -Wextra -Wpointer-arith -Wunguarded-availability -Werror=bool-operation -Werror=date-time -Werror=format-security -Werror=int-conversion -Werror=multichar -Werror=pragma-pack -Werror=pragma-pack-suspicious-include -Werror=sizeof-array-div -Werror=sizeof-pointer-memaccess -Werror=string-plus-int -Werror=unreachable-code-loop-increment -Wno-error=deprecated-declarations -Wno-c23-extensions -Wno-c99-designator -Wno-gnu-folding-constant -Wno-inconsistent-missing-override -Wno-error=reorder-init-list -Wno-reorder-init-list -Wno-sign-compare -Wno-unused -DANDROID -DNDEBUG -UDEBUG -D__compiler_offsetof=__builtin_offsetof -D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ -faddrsig -fdebug-default-version=5 -fcolor-diagnostics -ffp-contract=off -fno-exceptions -fno-strict-aliasing -fmessage-length=0 -gsimple-template-names -gz=zstd -no-canonical-prefixes -fdebug-prefix-map=/proc/self/cwd= -ftrivial-auto-var-init=zero -g -ffunction-sections -fdata-sections -fno-short-enums -funwind-tables -Wa,--noexecstack -D_FORTIFY_SOURCE=3 -fstack-protector-strong -Werror=non-virtual-dtor -Werror=address -Werror=sequence-point -march=armv8-a -mcpu=cortex-a53 -fstack-protector-strong -mbranch-protection=standard -target aarch64-linux-android10000 -DANDROID_STRICT -fPIC -Wimplicit-fallthrough -D_LIBCPP_ENABLE_THREAD_SAFETY_ANNOTATIONS -Wno-gnu-include-next -fvisibility-inlines-hidden -Ibionic/libc/dns/include -Ibionic/libc/private -Ibionic/libc/upstream-netbsd/lib/libc/include -Ibionic/libc/upstream-netbsd/android/include -Ibionic/libc/async_safe/include -Ibionic/libc/platform -Isystem/core/libcutils/include -Ibionic/libc -Isystem/logging/liblog/include -isystem bionic/libc/include -isystem bionic/libc/kernel/uapi/asm-arm64 -isystem bionic/libc/kernel/uapi -isystem bionic/libc/kernel/android/scsi -isystem bionic/libc/kernel/android/uapi -mllvm -improved-fs-discriminator=true -mllvm -enable-fs-discriminator=true -funique-internal-linkage-names -fdebug-info-for-profiling -Werror -D_LIBC=1 -Wunused -Wno-char-subscripts -Wno-deprecated-declarations -Wno-gcc-compat -Wframe-larger-than=2048 -Wno-reorder-init-list -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast -Werror=type-limits -Wexit-time-destructors -fno-builtin -DUSE_SCUDO -DANDROID_CHANGES -DINET6 -Wno-unused-parameter -include netbsd-compat.h -Wframe-larger-than=66000 -DSCUDO_ZERO_CONTENTS -std=gnu++23 -fno-rtti -Isystem/core/include -Isystem/logging/liblog/include -Isystem/media/audio/include -Ihardware/libhardware/include -Ihardware/libhardware_legacy/include -Ihardware/ril/include -Iframeworks/native/include -Iframeworks/native/opengl/include -Iframeworks/av/include -Werror=address-of-temporary -Werror=dangling -Werror=format-insufficient-args -Werror=fortify-source -Werror=incompatible-function-pointer-types -Werror=int-in-bool-context -Werror=int-to-pointer-cast -Werror=null-dereference -Werror=return-type -Werror=xor-used-as-pow -Wno-missing-field-initializers -Wno-packed-non-pod -Wno-error=tautological-constant-compare -Wno-implicit-int-float-conversion -Wno-tautological-overlap-compare -Wno-deprecated-copy -Wno-zero-as-null-pointer-constant -Wno-deprecated-anon-enum-enum-conversion -Wno-deprecated-enum-enum-conversion -Wno-error=pessimizing-move -Wno-non-c-typedef-for-linkage -Wno-align-mismatch -Wno-error=unused-but-set-parameter -Wno-error=deprecated -Wno-error=invalid-offsetof -Wno-error=nontrivial-memcall -Wno-invalid-specialization -Wno-unterminated-string-initialization -Wno-implicit-int-conversion-on-negation -Wno-default-const-init-field-unsafe -Wno-default-const-init-var-unsafe -Wno-preferred-type-bitfield-enum-conversion -Wno-implicit-enum-enum-cast -Wno-character-conversion -Wno-error=uninitialized-const-pointer -Wno-incompatible-pointer-types -Wno-c2y-extensions -Wno-vla-cxx-extension -Wno-cast-function-type-mismatch
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_name.o: cc bionic/libc/dns/nameser/ns_name.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_netint.o: cc bionic/libc/dns/nameser/ns_netint.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_parse.o: cc bionic/libc/dns/nameser/ns_parse.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_print.o: cc bionic/libc/dns/nameser/ns_print.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_samedomain.o: cc bionic/libc/dns/nameser/ns_samedomain.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_ttl.o: cc bionic/libc/dns/nameser/ns_ttl.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/getaddrinfo.o: cc bionic/libc/dns/net/getaddrinfo.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/gethnamaddr.o: cc bionic/libc/dns/net/gethnamaddr.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/getnameinfo.o: cc bionic/libc/dns/net/getnameinfo.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/getservent.o: cc bionic/libc/dns/net/getservent.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/nsdispatch.o: cc bionic/libc/dns/net/nsdispatch.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/sethostent.o: cc bionic/libc/dns/net/sethostent.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/herror.o: cc bionic/libc/dns/resolv/herror.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_cache.o: cc bionic/libc/dns/resolv/res_cache.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_comp.o: cc bionic/libc/dns/resolv/res_comp.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_data.o: cc bionic/libc/dns/resolv/res_data.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_debug.o: cc bionic/libc/dns/resolv/res_debug.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_init.o: cc bionic/libc/dns/resolv/res_init.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_mkquery.o: cc bionic/libc/dns/resolv/res_mkquery.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_query.o: cc bionic/libc/dns/resolv/res_query.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_send.o: cc bionic/libc/dns/resolv/res_send.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_state.o: cc bionic/libc/dns/resolv/res_state.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_stats.o: cc bionic/libc/dns/resolv/res_stats.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-netbsd/lib/libc/isc/ev_streams.o: cc bionic/libc/upstream-netbsd/lib/libc/isc/ev_streams.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-netbsd/lib/libc/isc/ev_timers.o: cc bionic/libc/upstream-netbsd/lib/libc/isc/ev_timers.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/libc_dns.a: run_rsp out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_name.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_netint.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_parse.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_print.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_samedomain.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_ttl.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/getaddrinfo.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/gethnamaddr.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/getnameinfo.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/getservent.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/nsdispatch.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/sethostent.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/herror.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_cache.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_comp.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_data.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_debug.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_init.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_mkquery.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_query.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_send.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_state.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_stats.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-netbsd/lib/libc/isc/ev_streams.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-netbsd/lib/libc/isc/ev_timers.o
+  cmd = rm -f out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/libc_dns.a && prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-ar crsPD --format=gnu out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/libc_dns.a @out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/libc_dns.a.rsp
+  response = out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_name.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_netint.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_parse.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_print.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_samedomain.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/nameser/ns_ttl.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/getaddrinfo.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/gethnamaddr.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/getnameinfo.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/getservent.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/nsdispatch.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/net/sethostent.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/herror.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_cache.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_comp.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_data.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_debug.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_init.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_mkquery.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_query.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_send.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_state.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/dns/resolv/res_stats.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-netbsd/lib/libc/isc/ev_streams.o out/soong/.intermediates/bionic/libc/libc_dns/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/upstream-netbsd/lib/libc/isc/ev_timers.o
+  suffix = .rsp

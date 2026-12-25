@@ -1,0 +1,21 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+
+build out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers_hdrs/gen/my_include_dir/absl/base/attributes.h out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers_hdrs/gen/my_include_dir/absl/base/const_init.h out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers_hdrs/gen/my_include_dir/absl/base/macros.h out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers_hdrs/gen/my_include_dir/absl/base/optimization.h out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers_hdrs/gen/my_include_dir/absl/base/port.h out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers_hdrs/gen/my_include_dir/absl/base/thread_annotations.h: run external/abseil-cpp/absl/base/attributes.h external/abseil-cpp/absl/base/const_init.h external/abseil-cpp/absl/base/macros.h external/abseil-cpp/absl/base/optimization.h external/abseil-cpp/absl/base/port.h external/abseil-cpp/absl/base/thread_annotations.h
+  cmd = T=$$(mktemp -d) && ln -s "$$PWD"/* $$T && rm $$T/out && mkdir $$T/out && ln -s "$$PWD"/out/* $$T/out && (cd $$T && mkdir -p ./out/my_include_dir/absl/base && { mkdir -p ./out/my_include_dir ./out/temp && cp --parents external/abseil-cpp/absl/base/attributes.h external/abseil-cpp/absl/base/const_init.h external/abseil-cpp/absl/base/macros.h external/abseil-cpp/absl/base/optimization.h external/abseil-cpp/absl/base/port.h external/abseil-cpp/absl/base/thread_annotations.h ./out/temp && rm -rf ./out/my_include_dir/* && mv ./out/temp/external/abseil-cpp/absl ./out/my_include_dir/ && rm -rf ./out/temp; }) && mv $$T/./out/my_include_dir/absl/base/attributes.h out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers_hdrs/gen/my_include_dir/absl/base/attributes.h && mv $$T/./out/my_include_dir/absl/base/const_init.h out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers_hdrs/gen/my_include_dir/absl/base/const_init.h && mv $$T/./out/my_include_dir/absl/base/macros.h out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers_hdrs/gen/my_include_dir/absl/base/macros.h && mv $$T/./out/my_include_dir/absl/base/optimization.h out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers_hdrs/gen/my_include_dir/absl/base/optimization.h && mv $$T/./out/my_include_dir/absl/base/port.h out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers_hdrs/gen/my_include_dir/absl/base/port.h && mv $$T/./out/my_include_dir/absl/base/thread_annotations.h out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers_hdrs/gen/my_include_dir/absl/base/thread_annotations.h && rm -r $$T

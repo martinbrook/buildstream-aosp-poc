@@ -1,0 +1,122 @@
+kind: aosp_ninja
+
+build-depends:
+- android-tools/base.bst
+- android-tools/clang.bst
+- android-tools/rust.bst
+- arm64/modules/external/rust/android-crates-io/crates/unicode-ident/libunicode_ident/linux_glibc_x86_64_rlib_rlib-std.bst
+- arm64/modules/external/rust/android-crates-io/crates/proc-macro2/libproc_macro2/linux_glibc_x86_64_rlib_rlib-std.bst
+- arm64/modules/external/rust/android-crates-io/crates/quote/libquote/linux_glibc_x86_64_rlib_rlib-std.bst
+- android-tools/go-tools.bst
+- android-tools/host-sysroot.bst
+- arm64/crates/external/rust/android-crates-io/crates/unicode-ident/libunicode_ident.bst
+- arm64/crates/external/rust/android-crates-io/crates/proc-macro2/libproc_macro2.bst
+- arm64/crates/external/rust/android-crates-io/crates/quote/libquote.bst
+
+sources:
+- kind: local
+  path: elements/arm64/modules/external/rust/android-crates-io/crates/syn/libsyn/linux_glibc_x86_64_rlib_rlib-std.ninja
+- kind: aosp_tree
+  files:
+  - external/rust/android-crates-io/crates/syn/src/lib.rs
+  - external/rust/android-crates-io/crates/syn/README.md
+  - external/rust/android-crates-io/crates/syn/benches/file.rs
+  - external/rust/android-crates-io/crates/syn/benches/rust.rs
+  - external/rust/android-crates-io/crates/syn/src/attr.rs
+  - external/rust/android-crates-io/crates/syn/src/bigint.rs
+  - external/rust/android-crates-io/crates/syn/src/buffer.rs
+  - external/rust/android-crates-io/crates/syn/src/classify.rs
+  - external/rust/android-crates-io/crates/syn/src/custom_keyword.rs
+  - external/rust/android-crates-io/crates/syn/src/custom_punctuation.rs
+  - external/rust/android-crates-io/crates/syn/src/data.rs
+  - external/rust/android-crates-io/crates/syn/src/derive.rs
+  - external/rust/android-crates-io/crates/syn/src/discouraged.rs
+  - external/rust/android-crates-io/crates/syn/src/drops.rs
+  - external/rust/android-crates-io/crates/syn/src/error.rs
+  - external/rust/android-crates-io/crates/syn/src/export.rs
+  - external/rust/android-crates-io/crates/syn/src/expr.rs
+  - external/rust/android-crates-io/crates/syn/src/ext.rs
+  - external/rust/android-crates-io/crates/syn/src/file.rs
+  - external/rust/android-crates-io/crates/syn/src/fixup.rs
+  - external/rust/android-crates-io/crates/syn/src/generics.rs
+  - external/rust/android-crates-io/crates/syn/src/group.rs
+  - external/rust/android-crates-io/crates/syn/src/ident.rs
+  - external/rust/android-crates-io/crates/syn/src/item.rs
+  - external/rust/android-crates-io/crates/syn/src/lifetime.rs
+  - external/rust/android-crates-io/crates/syn/src/lit.rs
+  - external/rust/android-crates-io/crates/syn/src/lookahead.rs
+  - external/rust/android-crates-io/crates/syn/src/mac.rs
+  - external/rust/android-crates-io/crates/syn/src/macros.rs
+  - external/rust/android-crates-io/crates/syn/src/meta.rs
+  - external/rust/android-crates-io/crates/syn/src/op.rs
+  - external/rust/android-crates-io/crates/syn/src/parse.rs
+  - external/rust/android-crates-io/crates/syn/src/parse_macro_input.rs
+  - external/rust/android-crates-io/crates/syn/src/parse_quote.rs
+  - external/rust/android-crates-io/crates/syn/src/pat.rs
+  - external/rust/android-crates-io/crates/syn/src/path.rs
+  - external/rust/android-crates-io/crates/syn/src/precedence.rs
+  - external/rust/android-crates-io/crates/syn/src/print.rs
+  - external/rust/android-crates-io/crates/syn/src/punctuated.rs
+  - external/rust/android-crates-io/crates/syn/src/restriction.rs
+  - external/rust/android-crates-io/crates/syn/src/scan_expr.rs
+  - external/rust/android-crates-io/crates/syn/src/sealed.rs
+  - external/rust/android-crates-io/crates/syn/src/span.rs
+  - external/rust/android-crates-io/crates/syn/src/spanned.rs
+  - external/rust/android-crates-io/crates/syn/src/stmt.rs
+  - external/rust/android-crates-io/crates/syn/src/thread.rs
+  - external/rust/android-crates-io/crates/syn/src/token.rs
+  - external/rust/android-crates-io/crates/syn/src/tt.rs
+  - external/rust/android-crates-io/crates/syn/src/ty.rs
+  - external/rust/android-crates-io/crates/syn/src/verbatim.rs
+  - external/rust/android-crates-io/crates/syn/src/whitespace.rs
+  - external/rust/android-crates-io/crates/syn/src/gen/clone.rs
+  - external/rust/android-crates-io/crates/syn/src/gen/debug.rs
+  - external/rust/android-crates-io/crates/syn/src/gen/eq.rs
+  - external/rust/android-crates-io/crates/syn/src/gen/fold.rs
+  - external/rust/android-crates-io/crates/syn/src/gen/hash.rs
+  - external/rust/android-crates-io/crates/syn/src/gen/visit.rs
+  - external/rust/android-crates-io/crates/syn/src/gen/visit_mut.rs
+  - external/rust/android-crates-io/crates/syn/tests/regression.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_asyncness.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_attribute.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_derive_input.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_expr.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_generics.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_grouping.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_ident.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_item.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_lit.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_meta.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_parse_buffer.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_parse_quote.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_parse_stream.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_pat.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_path.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_precedence.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_punctuated.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_receiver.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_round_trip.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_shebang.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_size.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_stmt.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_token_trees.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_ty.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_unparenthesize.rs
+  - external/rust/android-crates-io/crates/syn/tests/test_visibility.rs
+  - external/rust/android-crates-io/crates/syn/tests/zzz_stable.rs
+  - external/rust/android-crates-io/crates/syn/tests/common/eq.rs
+  - external/rust/android-crates-io/crates/syn/tests/common/mod.rs
+  - external/rust/android-crates-io/crates/syn/tests/common/parse.rs
+  - external/rust/android-crates-io/crates/syn/tests/common/visit.rs
+  - external/rust/android-crates-io/crates/syn/tests/debug/gen.rs
+  - external/rust/android-crates-io/crates/syn/tests/debug/mod.rs
+  - external/rust/android-crates-io/crates/syn/tests/macros/mod.rs
+  - external/rust/android-crates-io/crates/syn/tests/regression/issue1108.rs
+  - external/rust/android-crates-io/crates/syn/tests/regression/issue1235.rs
+  - external/rust/android-crates-io/crates/syn/tests/repo/mod.rs
+  - external/rust/android-crates-io/crates/syn/tests/repo/progress.rs
+  - external/rust/android-crates-io/crates/syn/tests/snapshot/mod.rs
+
+config:
+  ninja-file: linux_glibc_x86_64_rlib_rlib-std.ninja
+  output: out/soong/.intermediates/external/rust/android-crates-io/crates/syn/libsyn/linux_glibc_x86_64_rlib_rlib-std

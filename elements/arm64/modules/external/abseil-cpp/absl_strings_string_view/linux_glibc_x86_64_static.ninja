@@ -1,0 +1,23 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+
+build out/soong/.intermediates/external/abseil-cpp/absl_strings_string_view/linux_glibc_x86_64_static/absl_strings_string_view.a: run_rsp out/soong/.intermediates/external/abseil-cpp/absl_base_config/linux_glibc_x86_64_static/absl_base_config.a out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers/linux_glibc_x86_64_static/absl_base_core_headers.a out/soong/.intermediates/external/abseil-cpp/absl_base_hardening/linux_glibc_x86_64_static/absl_base_hardening.a out/soong/.intermediates/external/abseil-cpp/absl_base_nullability/linux_glibc_x86_64_static/absl_base_nullability.a
+  cmd = rm -f out/soong/.intermediates/external/abseil-cpp/absl_strings_string_view/linux_glibc_x86_64_static/absl_strings_string_view.a && prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-ar crsPD --format=gnu out/soong/.intermediates/external/abseil-cpp/absl_strings_string_view/linux_glibc_x86_64_static/absl_strings_string_view.a @out/soong/.intermediates/external/abseil-cpp/absl_strings_string_view/linux_glibc_x86_64_static/absl_strings_string_view.a.rsp && prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-ar cqsL --format=gnu out/soong/.intermediates/external/abseil-cpp/absl_strings_string_view/linux_glibc_x86_64_static/absl_strings_string_view.a out/soong/.intermediates/external/abseil-cpp/absl_base_config/linux_glibc_x86_64_static/absl_base_config.a out/soong/.intermediates/external/abseil-cpp/absl_base_core_headers/linux_glibc_x86_64_static/absl_base_core_headers.a out/soong/.intermediates/external/abseil-cpp/absl_base_hardening/linux_glibc_x86_64_static/absl_base_hardening.a out/soong/.intermediates/external/abseil-cpp/absl_base_nullability/linux_glibc_x86_64_static/absl_base_nullability.a
+  response = 
+  suffix = .rsp

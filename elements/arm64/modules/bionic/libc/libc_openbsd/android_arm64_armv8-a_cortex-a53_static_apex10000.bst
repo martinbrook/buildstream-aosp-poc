@@ -1,0 +1,390 @@
+kind: aosp_ninja
+
+build-depends:
+- android-tools/base.bst
+- android-tools/clang.bst
+- arm64/headers/bionic/libc/private.bst
+- arm64/headers/bionic/libc/stdio.bst
+- arm64/headers/bionic/libc/upstream-openbsd/android/include.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/gdtoa.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/include.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/stdio.bst
+- arm64/headers/bionic/libc/async_safe/include.bst
+- arm64/headers/bionic/libc/platform.bst
+- arm64/headers/system/core/libcutils/include.bst
+- arm64/headers/bionic/libc.bst
+- arm64/headers/system/logging/liblog/include.bst
+- arm64/headers/bionic/libc/include.bst
+- arm64/headers/bionic/libc/kernel/uapi/asm-arm64.bst
+- arm64/headers/bionic/libc/kernel/uapi.bst
+- arm64/headers/bionic/libc/kernel/android/scsi.bst
+- arm64/headers/bionic/libc/kernel/android/uapi.bst
+- arm64/headers/system/core/include.bst
+- arm64/headers/system/core/libcutils/include/cutils.bst
+- arm64/headers/system/core/libsystem/include/system.bst
+- arm64/headers/system/core/libutils/include/utils.bst
+- arm64/headers/system/core/libutils/binder/include/utils.bst
+- arm64/headers/system/core/libcutils/include/private.bst
+- arm64/headers/system/media/audio/include.bst
+- arm64/headers/hardware/libhardware/include.bst
+- arm64/headers/hardware/libhardware/include_all/hardware.bst
+- arm64/headers/hardware/libhardware_legacy/include.bst
+- arm64/headers/hardware/ril/include.bst
+- arm64/headers/frameworks/native/include.bst
+- arm64/headers/frameworks/native/libs/binder/include/binder.bst
+- arm64/headers/frameworks/native/libs/gui/include/gui.bst
+- arm64/headers/frameworks/native/services/surfaceflinger/layerproto/include/layerproto.bst
+- arm64/headers/frameworks/native/headers/media_plugin/media.bst
+- arm64/headers/frameworks/native/libs/gui/include/private/gui.bst
+- arm64/headers/frameworks/native/libs/ui/include/ui.bst
+- arm64/headers/frameworks/native/opengl/include.bst
+- arm64/headers/frameworks/av/include.bst
+- arm64/headers/frameworks/av/media/libaudioprocessing/include/media.bst
+- arm64/headers/frameworks/av/media/libeffects/factory/include/media.bst
+- arm64/headers/frameworks/av/media/libmediaplayerservice/include.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/crypt.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/gen.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/locale.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/net.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/stdlib.bst
+- arm64/headers/bionic/libc/upstream-openbsd/lib/libc/string.bst
+- arm64/headers/bionic/libc/bionic.bst
+
+sources:
+- kind: local
+  path: elements/arm64/modules/bionic/libc/libc_openbsd/android_arm64_armv8-a_cortex-a53_static_apex10000.ninja
+- kind: aosp_tree
+  files:
+  - bionic/libc/upstream-openbsd/lib/libc/crypt/arc4random.c
+  - bionic/libc/upstream-openbsd/lib/libc/crypt/arc4random_uniform.c
+  - bionic/libc/upstream-openbsd/lib/libc/gen/alarm.c
+  - bionic/libc/upstream-openbsd/lib/libc/gen/ctype_.c
+  - bionic/libc/upstream-openbsd/lib/libc/gen/daemon.c
+  - bionic/libc/upstream-openbsd/lib/libc/gen/fnmatch.c
+  - bionic/libc/upstream-openbsd/lib/libc/gen/ftok.c
+  - bionic/libc/upstream-openbsd/lib/libc/locale/btowc.c
+  - bionic/libc/upstream-openbsd/lib/libc/locale/mbrlen.c
+  - bionic/libc/upstream-openbsd/lib/libc/locale/mbstowcs.c
+  - bionic/libc/upstream-openbsd/lib/libc/locale/mbtowc.c
+  - bionic/libc/upstream-openbsd/lib/libc/locale/wcstombs.c
+  - bionic/libc/upstream-openbsd/lib/libc/locale/wctob.c
+  - bionic/libc/upstream-openbsd/lib/libc/locale/wctomb.c
+  - bionic/libc/upstream-openbsd/lib/libc/net/base64.c
+  - bionic/libc/upstream-openbsd/lib/libc/net/inet_lnaof.c
+  - bionic/libc/upstream-openbsd/lib/libc/net/inet_makeaddr.c
+  - bionic/libc/upstream-openbsd/lib/libc/net/inet_netof.c
+  - bionic/libc/upstream-openbsd/lib/libc/net/inet_ntoa.c
+  - bionic/libc/upstream-openbsd/lib/libc/net/inet_ntop.c
+  - bionic/libc/upstream-openbsd/lib/libc/net/inet_pton.c
+  - bionic/libc/upstream-openbsd/lib/libc/net/res_random.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/fgetwc.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/fgetws.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/flags.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/fputwc.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/fputws.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/fvwrite.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/getdelim.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/gets.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/mktemp.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/open_memstream.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/open_wmemstream.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/ungetc.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/ungetwc.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/vswprintf.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/wbuf.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdio/wsetup.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdlib/bsearch.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdlib/getsubopt.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdlib/insque.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdlib/lsearch.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdlib/recallocarray.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdlib/remque.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdlib/tfind.c
+  - bionic/libc/upstream-openbsd/lib/libc/stdlib/tsearch.c
+  - bionic/libc/upstream-openbsd/lib/libc/string/strcasestr.c
+  - bionic/libc/upstream-openbsd/lib/libc/string/wcschr.c
+  - bionic/libc/upstream-openbsd/lib/libc/string/wcscmp.c
+  - bionic/libc/upstream-openbsd/lib/libc/string/wcslcat.c
+  - bionic/libc/upstream-openbsd/lib/libc/string/wcslcpy.c
+  - bionic/libc/upstream-openbsd/lib/libc/string/wcsncat.c
+  - bionic/libc/upstream-openbsd/lib/libc/string/wcsncmp.c
+  - bionic/libc/upstream-openbsd/lib/libc/string/wcsncpy.c
+  - bionic/libc/upstream-openbsd/lib/libc/string/wcsnlen.c
+  - bionic/libc/upstream-openbsd/lib/libc/string/wcsrchr.c
+  - bionic/libc/upstream-openbsd/lib/libc/string/wcsstr.c
+  - bionic/libc/upstream-openbsd/lib/libc/string/wmemcmp.c
+  - bionic/libc/bionic/fts.c
+  - bionic/libc/stdio/vfprintf.cpp
+  - bionic/libc/stdio/vfwprintf.cpp
+  - bionic/libc/upstream-openbsd/lib/libc/locale/_def_time.c
+  - bionic/libc/upstream-openbsd/lib/libc/string/memmem.c
+  - bionic/libc/upstream-openbsd/lib/libc/string/strstr.c
+  - bionic/libc/bionic/NetdClient.cpp
+  - bionic/libc/bionic/NetdClientDispatch.cpp
+  - bionic/libc/bionic/__bionic_get_shell_path.cpp
+  - bionic/libc/bionic/__cmsg_nxthdr.cpp
+  - bionic/libc/bionic/__cxa_guard.cpp
+  - bionic/libc/bionic/__cxa_pure_virtual.cpp
+  - bionic/libc/bionic/__cxa_thread_atexit_impl.cpp
+  - bionic/libc/bionic/__errno.cpp
+  - bionic/libc/bionic/__gnu_basename.cpp
+  - bionic/libc/bionic/__libc_current_sigrtmax.cpp
+  - bionic/libc/bionic/__libc_current_sigrtmin.cpp
+  - bionic/libc/bionic/__libc_init_main_thread.cpp
+  - bionic/libc/bionic/__progname.cpp
+  - bionic/libc/bionic/__stack_chk_fail.cpp
+  - bionic/libc/bionic/abort.cpp
+  - bionic/libc/bionic/abs.cpp
+  - bionic/libc/bionic/accept.cpp
+  - bionic/libc/bionic/access.cpp
+  - bionic/libc/bionic/android_crash_detail.cpp
+  - bionic/libc/bionic/android_mallopt.cpp
+  - bionic/libc/bionic/android_profiling_dynamic.cpp
+  - bionic/libc/bionic/android_set_abort_message.cpp
+  - bionic/libc/bionic/android_unsafe_frame_pointer_chase.cpp
+  - bionic/libc/bionic/arpa_inet.cpp
+  - bionic/libc/bionic/assert.cpp
+  - bionic/libc/bionic/atexit.cpp
+  - bionic/libc/bionic/atof.cpp
+  - bionic/libc/bionic/bionic_allocator.cpp
+  - bionic/libc/bionic/bionic_arc4random.cpp
+  - bionic/libc/bionic/bionic_call_ifunc_resolver.cpp
+  - bionic/libc/bionic/bionic_elf_tls.cpp
+  - bionic/libc/bionic/bionic_futex.cpp
+  - bionic/libc/bionic/bionic_netlink.cpp
+  - bionic/libc/bionic/bionic_systrace.cpp
+  - bionic/libc/bionic/bionic_time_conversions.cpp
+  - bionic/libc/bionic/brk.cpp
+  - bionic/libc/bionic/c16rtomb.cpp
+  - bionic/libc/bionic/c32rtomb.cpp
+  - bionic/libc/bionic/casecmp.cpp
+  - bionic/libc/bionic/chmod.cpp
+  - bionic/libc/bionic/chown.cpp
+  - bionic/libc/bionic/clock.cpp
+  - bionic/libc/bionic/clock_getcpuclockid.cpp
+  - bionic/libc/bionic/clock_nanosleep.cpp
+  - bionic/libc/bionic/clone.cpp
+  - bionic/libc/bionic/ctype.cpp
+  - bionic/libc/bionic/dirent.cpp
+  - bionic/libc/bionic/div.cpp
+  - bionic/libc/bionic/dl_iterate_phdr_static.cpp
+  - bionic/libc/bionic/dup.cpp
+  - bionic/libc/bionic/elf_note.cpp
+  - bionic/libc/bionic/endian.cpp
+  - bionic/libc/bionic/env.cpp
+  - bionic/libc/bionic/environ.cpp
+  - bionic/libc/bionic/err.cpp
+  - bionic/libc/bionic/error.cpp
+  - bionic/libc/bionic/eventfd.cpp
+  - bionic/libc/bionic/exec.cpp
+  - bionic/libc/bionic/execinfo.cpp
+  - bionic/libc/bionic/exit.cpp
+  - bionic/libc/bionic/faccessat.cpp
+  - bionic/libc/bionic/fchmod.cpp
+  - bionic/libc/bionic/fchmodat.cpp
+  - bionic/libc/bionic/fcntl.cpp
+  - bionic/libc/bionic/fdsan.cpp
+  - bionic/libc/bionic/fdtrack.cpp
+  - bionic/libc/bionic/ffs.cpp
+  - bionic/libc/bionic/fgetxattr.cpp
+  - bionic/libc/bionic/flistxattr.cpp
+  - bionic/libc/bionic/fork.cpp
+  - bionic/libc/bionic/fortify.cpp
+  - bionic/libc/bionic/fpclassify.cpp
+  - bionic/libc/bionic/fsetxattr.cpp
+  - bionic/libc/bionic/ftruncate.cpp
+  - bionic/libc/bionic/ftw.cpp
+  - bionic/libc/bionic/futimens.cpp
+  - bionic/libc/bionic/get_device_api_level.cpp
+  - bionic/libc/bionic/getauxval.cpp
+  - bionic/libc/bionic/getcwd.cpp
+  - bionic/libc/bionic/getentropy.cpp
+  - bionic/libc/bionic/gethostname.cpp
+  - bionic/libc/bionic/getloadavg.cpp
+  - bionic/libc/bionic/getpagesize.cpp
+  - bionic/libc/bionic/getpgrp.cpp
+  - bionic/libc/bionic/getpid.cpp
+  - bionic/libc/bionic/getpriority.cpp
+  - bionic/libc/bionic/gettid.cpp
+  - bionic/libc/bionic/grp_pwd.cpp
+  - bionic/libc/bionic/grp_pwd_file.cpp
+  - bionic/libc/bionic/gwp_asan_wrappers.cpp
+  - bionic/libc/bionic/heap_tagging.cpp
+  - bionic/libc/bionic/heap_zero_init.cpp
+  - bionic/libc/bionic/iconv.cpp
+  - bionic/libc/bionic/ifaddrs.cpp
+  - bionic/libc/bionic/inotify_init.cpp
+  - bionic/libc/bionic/ioctl.cpp
+  - bionic/libc/bionic/isatty.cpp
+  - bionic/libc/bionic/jemalloc_wrapper.cpp
+  - bionic/libc/bionic/killpg.cpp
+  - bionic/libc/bionic/langinfo.cpp
+  - bionic/libc/bionic/lchmod.cpp
+  - bionic/libc/bionic/lchown.cpp
+  - bionic/libc/bionic/legacy_32_bit_support.cpp
+  - bionic/libc/bionic/lfs64_support.cpp
+  - bionic/libc/bionic/libc_init_common.cpp
+  - bionic/libc/bionic/libc_init_dynamic.cpp
+  - bionic/libc/bionic/libc_init_mte.cpp
+  - bionic/libc/bionic/libc_init_static.cpp
+  - bionic/libc/bionic/libgen.cpp
+  - bionic/libc/bionic/link.cpp
+  - bionic/libc/bionic/locale.cpp
+  - bionic/libc/bionic/lockf.cpp
+  - bionic/libc/bionic/lstat.cpp
+  - bionic/libc/bionic/malloc_common.cpp
+  - bionic/libc/bionic/malloc_common_dynamic.cpp
+  - bionic/libc/bionic/malloc_heapprofd.cpp
+  - bionic/libc/bionic/malloc_limit.cpp
+  - bionic/libc/bionic/mblen.cpp
+  - bionic/libc/bionic/mbrtoc16.cpp
+  - bionic/libc/bionic/mbrtoc32.cpp
+  - bionic/libc/bionic/memset_explicit.cpp
+  - bionic/libc/bionic/mkdir.cpp
+  - bionic/libc/bionic/mkfifo.cpp
+  - bionic/libc/bionic/mknod.cpp
+  - bionic/libc/bionic/mntent.cpp
+  - bionic/libc/bionic/ndk_cruft.cpp
+  - bionic/libc/bionic/ndk_cruft_data.cpp
+  - bionic/libc/bionic/net_if.cpp
+  - bionic/libc/bionic/netdb.cpp
+  - bionic/libc/bionic/netinet_ether.cpp
+  - bionic/libc/bionic/netinet_in.cpp
+  - bionic/libc/bionic/new.cpp
+  - bionic/libc/bionic/nl_types.cpp
+  - bionic/libc/bionic/open.cpp
+  - bionic/libc/bionic/pathconf.cpp
+  - bionic/libc/bionic/pause.cpp
+  - bionic/libc/bionic/pidfd.cpp
+  - bionic/libc/bionic/pipe.cpp
+  - bionic/libc/bionic/poll.cpp
+  - bionic/libc/bionic/posix_fadvise.cpp
+  - bionic/libc/bionic/posix_fallocate.cpp
+  - bionic/libc/bionic/posix_madvise.cpp
+  - bionic/libc/bionic/posix_timers.cpp
+  - bionic/libc/bionic/preadv_pwritev.cpp
+  - bionic/libc/bionic/pthread_atfork.cpp
+  - bionic/libc/bionic/pthread_attr.cpp
+  - bionic/libc/bionic/pthread_barrier.cpp
+  - bionic/libc/bionic/pthread_cond.cpp
+  - bionic/libc/bionic/pthread_create.cpp
+  - bionic/libc/bionic/pthread_detach.cpp
+  - bionic/libc/bionic/pthread_equal.cpp
+  - bionic/libc/bionic/pthread_exit.cpp
+  - bionic/libc/bionic/pthread_getaffinity.cpp
+  - bionic/libc/bionic/pthread_getcpuclockid.cpp
+  - bionic/libc/bionic/pthread_getschedparam.cpp
+  - bionic/libc/bionic/pthread_gettid_np.cpp
+  - bionic/libc/bionic/pthread_internal.cpp
+  - bionic/libc/bionic/pthread_join.cpp
+  - bionic/libc/bionic/pthread_key.cpp
+  - bionic/libc/bionic/pthread_kill.cpp
+  - bionic/libc/bionic/pthread_mutex.cpp
+  - bionic/libc/bionic/pthread_once.cpp
+  - bionic/libc/bionic/pthread_rwlock.cpp
+  - bionic/libc/bionic/pthread_self.cpp
+  - bionic/libc/bionic/pthread_setaffinity.cpp
+  - bionic/libc/bionic/pthread_setname_np.cpp
+  - bionic/libc/bionic/pthread_setschedparam.cpp
+  - bionic/libc/bionic/pthread_sigqueue.cpp
+  - bionic/libc/bionic/pthread_spinlock.cpp
+  - bionic/libc/bionic/ptrace.cpp
+  - bionic/libc/bionic/pty.cpp
+  - bionic/libc/bionic/raise.cpp
+  - bionic/libc/bionic/rand.cpp
+  - bionic/libc/bionic/readlink.cpp
+  - bionic/libc/bionic/realpath.cpp
+  - bionic/libc/bionic/reboot.cpp
+  - bionic/libc/bionic/recv.cpp
+  - bionic/libc/bionic/recvmsg.cpp
+  - bionic/libc/bionic/rename.cpp
+  - bionic/libc/bionic/rmdir.cpp
+  - bionic/libc/bionic/scandir.cpp
+  - bionic/libc/bionic/sched_cpualloc.cpp
+  - bionic/libc/bionic/sched_cpucount.cpp
+  - bionic/libc/bionic/sched_getaffinity.cpp
+  - bionic/libc/bionic/sched_getcpu.cpp
+  - bionic/libc/bionic/semaphore.cpp
+  - bionic/libc/bionic/send.cpp
+  - bionic/libc/bionic/setegid.cpp
+  - bionic/libc/bionic/seteuid.cpp
+  - bionic/libc/bionic/setjmp_cookie.cpp
+  - bionic/libc/bionic/setpgrp.cpp
+  - bionic/libc/bionic/sigaction.cpp
+  - bionic/libc/bionic/signal.cpp
+  - bionic/libc/bionic/sigprocmask.cpp
+  - bionic/libc/bionic/sleep.cpp
+  - bionic/libc/bionic/socketpair.cpp
+  - bionic/libc/bionic/spawn.cpp
+  - bionic/libc/bionic/stat.cpp
+  - bionic/libc/bionic/strerror.cpp
+  - bionic/libc/bionic/string.cpp
+  - bionic/libc/bionic/strsignal.cpp
+  - bionic/libc/bionic/strtod.cpp
+  - bionic/libc/bionic/strtol.cpp
+  - bionic/libc/bionic/strtold.cpp
+  - bionic/libc/bionic/swab.cpp
+  - bionic/libc/bionic/symlink.cpp
+  - bionic/libc/bionic/sync_file_range.cpp
+  - bionic/libc/bionic/sys_epoll.cpp
+  - bionic/libc/bionic/sys_msg.cpp
+  - bionic/libc/bionic/sys_sem.cpp
+  - bionic/libc/bionic/sys_shm.cpp
+  - bionic/libc/bionic/sys_signalfd.cpp
+  - bionic/libc/bionic/sys_statfs.cpp
+  - bionic/libc/bionic/sys_statvfs.cpp
+  - bionic/libc/bionic/sys_thread_properties.cpp
+  - bionic/libc/bionic/sys_time.cpp
+  - bionic/libc/bionic/sysconf.cpp
+  - bionic/libc/bionic/sysinfo.cpp
+  - bionic/libc/bionic/syslog.cpp
+  - bionic/libc/bionic/sysprop_helpers.cpp
+  - bionic/libc/bionic/system.cpp
+  - bionic/libc/bionic/system_property_api.cpp
+  - bionic/libc/bionic/system_property_set.cpp
+  - bionic/libc/bionic/tdestroy.cpp
+  - bionic/libc/bionic/termios.cpp
+  - bionic/libc/bionic/threads.cpp
+  - bionic/libc/bionic/time.cpp
+  - bionic/libc/bionic/time64.c
+  - bionic/libc/bionic/tmpfile.cpp
+  - bionic/libc/bionic/umount.cpp
+  - bionic/libc/bionic/unlink.cpp
+  - bionic/libc/bionic/usleep.cpp
+  - bionic/libc/bionic/utime.cpp
+  - bionic/libc/bionic/utmp.cpp
+  - bionic/libc/bionic/vdso.cpp
+  - bionic/libc/bionic/wait.cpp
+  - bionic/libc/bionic/wchar.cpp
+  - bionic/libc/bionic/wcstod.cpp
+  - bionic/libc/bionic/wctype.cpp
+  - bionic/libc/bionic/wcwidth.cpp
+  - bionic/libc/stdio/fmemopen.cpp
+  - bionic/libc/stdio/parsefloat.c
+  - bionic/libc/stdio/stdio.cpp
+  - bionic/libc/stdio/stdio_ext.cpp
+  - bionic/libc/stdio/vfscanf.cpp
+  - bionic/libc/stdio/vfwscanf.cpp
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/dmisc.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/dtoa.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/gdtoa.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/gethex.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/gmisc.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/hd_init.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/hdtoa.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/hexnan.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/ldtoa.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/misc.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/smisc.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/strtod.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/strtodg.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/strtof.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/strtorQ.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/strtord.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/sum.c
+  - bionic/libc/upstream-openbsd/lib/libc/gdtoa/ulp.c
+  - bionic/libc/arch-arm/cortex-a53/string/memcpy_base.S
+
+config:
+  ninja-file: android_arm64_armv8-a_cortex-a53_static_apex10000.ninja
+  output: out/soong/.intermediates/bionic/libc/libc_openbsd/android_arm64_armv8-a_cortex-a53_static_apex10000

@@ -9,6 +9,11 @@ products:
 local:
   examples: examples
 
+# Groups of modules that only some products have
+only:
+  runtime: [arm64]
+  workstation: [x86_64]
+
 # Modules with the ends of the names of their variants. There is an element for each, such as x86_64/libz.bst, and one
 # for each group, such as x86_64/device.bst
 modules:
@@ -33,6 +38,12 @@ modules:
     libgreet: _shared
     smoke: ""
 
-  # Not for a device: see tools/run-on-bionic.sh
+  # For tools/run-on-bionic.sh: Android's dynamic linker and C library, and what the one for workstations needs
+  runtime:
+    libc: _shared_apex10000
+    libdl: _shared_apex10000
+    libdl_android: _shared_apex10000
+    libm: _shared_apex10000
+    linker: _apex10000
   workstation:
     libmalloc_shim: _shared

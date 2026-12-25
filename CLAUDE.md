@@ -34,7 +34,7 @@ python3 -m tools.compare.cli REFERENCE OURS    # compare with a Soong build
 
 - `clang` in AOSP's prebuilts is a wrapper that does not work in the sandbox: `elements/android-tools/clang.bst` replaces it with a link to the compiler.
 - The prebuilt tools run on the glibc 2.17 of `android-tools/host-glibc.bst`. Device binaries never use it.
-- The runtime APEX checked in at the Android 17 tag is really API level 34, so the `api37` example is expected to fail on arm64.
+- arm64 programs run on the bionic built as `runtime/bionic-arm64.bst`. The runtime APEX checked in at the Android 17 tag is really API level 34, so don't use that.
 - The x86_64 workstation bionic needs `runtime/malloc-shim.bst` to run at all.
 - Generated files often have their own name in them. Commands run through `in_sbox()` to have it as in Soong's sandbox (`./out/...`).
 - The generator exits with 1 when something is unsupported or missing. A few such lines are normal, see their list in the output.

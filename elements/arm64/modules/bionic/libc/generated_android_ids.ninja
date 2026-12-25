@@ -1,0 +1,21 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+
+build out/soong/.intermediates/bionic/libc/generated_android_ids/gen/generated_android_ids.h: run system/core/libcutils/include/private/android_filesystem_config.h out/soong/.intermediates/build/make/tools/fs_config/fs_config_generator/linux_glibc_x86_64/fs_config_generator
+  cmd = T=$$(mktemp -d) && ln -s "$$PWD"/* $$T && rm $$T/out && mkdir $$T/out && ln -s "$$PWD"/out/* $$T/out && (cd $$T && mkdir -p ./out && { out/host/linux-x86/bin/fs_config_generator aidarray system/core/libcutils/include/private/android_filesystem_config.h > ./out/generated_android_ids.h; }) && mv $$T/./out/generated_android_ids.h out/soong/.intermediates/bionic/libc/generated_android_ids/gen/generated_android_ids.h && rm -r $$T

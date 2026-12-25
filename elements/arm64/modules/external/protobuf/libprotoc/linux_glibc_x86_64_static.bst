@@ -1,0 +1,786 @@
+kind: aosp_ninja
+
+build-depends:
+- android-tools/base.bst
+- android-tools/clang.bst
+- arm64/modules/external/abseil-cpp/absl_base_log_severity/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_raw_logging_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_spinlock_wait/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_hash_city/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_throw_delegate/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_numeric_int128/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_types_source_location/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_hash/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_utf8_for_code_point/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_decode_rust_punycode/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_demangle_rust/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_demangle_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_crc_cpu_detect/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_crc_crc_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_str_format_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_crc_crc32c/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_crc_crc_cord_state/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cord_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_profiling_exponential_biased/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_functions/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_malloc_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_graphcycles_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_time_internal_cctz_civil_time/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_time_internal_cctz_time_zone/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_time/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_kernel_timeout_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_tracing_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_debugging_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_stacktrace/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_symbolize/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_handle/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_info/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cord/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_container_hashtablez_sampler/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_container_raw_hash_set/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_nullguard/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_globals/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_format/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_fnmatch/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_vlog_config/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_globals/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_proto/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_log_entry/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_log_sink/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_log_sink_set/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_structured_proto/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_strerror/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_examine_stack/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_log_message/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_leak_check/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_check_op/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_conditions/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_die_if_null/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_status/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_status_statusor/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_dynamic_annotations/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_config/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_core_headers/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_cleanup/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_cleanup_cleanup_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_hardening/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_utility/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_meta_type_traits/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_container_common/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_types_optional/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_container_common_policy_traits/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_container_compressed_tuple/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_atomic_hook/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_base_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_cycleclock_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_nullability/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_errno_saver/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_hash_weakly_mixed_integer/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_prefetch/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_algorithm/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_iterator_traits_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_memory/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_functional_function_ref/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_functional_any_invocable/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_types_compare/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_charset/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_string_view/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_types_variant/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_crc_non_temporal_memcpy/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_crc_non_temporal_arm_intrinsics/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_numeric_representation/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_no_destructor/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_statistics/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_update_tracker/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_container_hashtable_debug_hooks/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_container_raw_hash_set_resize_impl/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_algorithm_container/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_config/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_has_ostream_operator/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_voidify/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_nullability_traits_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_types_optional_ref/linux_glibc_x86_64_static.bst
+- android-tools/host-sysroot.bst
+- arm64/headers/external/protobuf/src.bst
+- arm64/headers/external/protobuf/third_party/utf8_range.bst
+- arm64/headers/external/protobuf/upb/reflection/cmake.bst
+- arm64/headers/external/protobuf/upb_generator/cmake.bst
+- arm64/headers/external/protobuf.bst
+- arm64/modules/external/abseil-cpp/absl_base_config_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_core_headers_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_dynamic_annotations_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_hardening_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_meta_type_traits_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_utility_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_cleanup_cleanup_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_cleanup_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_optional_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_common_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_common_policy_traits_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_compressed_tuple_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_atomic_hook_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_base_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_cycleclock_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_nullability_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_errno_saver_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_log_severity_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_raw_logging_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_spinlock_wait_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_endian_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_numeric_bits_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_hash_city_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_hash_weakly_mixed_integer_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_prefetch_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_algorithm_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_iterator_traits_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_throw_delegate_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_memory_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_fixed_array_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_functional_any_invocable_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_functional_function_ref_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_compare_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_numeric_int128_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_resize_and_overwrite_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_append_and_overwrite_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_string_view_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_charset_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_source_location_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_variant_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_hash_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_container_memory_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_bounded_utf8_length_sequence_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_utf8_for_code_point_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_decode_rust_punycode_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_demangle_rust_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_demangle_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_span_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_layout_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_inlined_vector_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_inlined_vector_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_crc_cpu_detect_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_crc_crc_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_crc_non_temporal_arm_intrinsics_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_crc_non_temporal_memcpy_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_numeric_representation_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_str_format_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_str_format_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_crc_crc32c_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_no_destructor_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_crc_crc_cord_state_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cord_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_profiling_exponential_biased_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_functions_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_malloc_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_graphcycles_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_time_internal_cctz_civil_time_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_time_internal_cctz_time_zone_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_time_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_kernel_timeout_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_tracing_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_debugging_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_stacktrace_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_symbolize_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_handle_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_update_tracker_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_statistics_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_info_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cordz_update_scope_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_cord_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_btree_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_hash_function_defaults_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_hash_container_defaults_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_hash_policy_traits_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_hashtable_control_bytes_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_hashtable_debug_hooks_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_profiling_sample_recorder_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_hashtablez_sampler_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_raw_hash_set_resize_impl_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_raw_hash_set_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_raw_hash_map_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_algorithm_container_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_flat_hash_map_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_flat_hash_set_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_nullguard_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_nullstream_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_append_truncated_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_config_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_globals_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_format_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_fnmatch_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_vlog_config_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_globals_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_proto_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_log_entry_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_log_sink_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_log_sink_set_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_structured_proto_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_strerror_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_examine_stack_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_log_sink_registry_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_log_message_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_strip_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_leak_check_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_has_ostream_operator_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_check_op_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_voidify_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_conditions_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_check_impl_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_absl_check_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_absl_vlog_is_on_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_log_impl_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_absl_log_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_vlog_is_on_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_nullability_traits_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_die_if_null_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_optional_ref_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_status_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_status_statusor_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_functional_overload_hdrs.bst
+- arm64/headers/external/zlib.bst
+- arm64/headers/system/core/include.bst
+- arm64/headers/system/core/libcutils/include/cutils.bst
+- arm64/headers/system/core/libsystem/include/system.bst
+- arm64/headers/system/core/libutils/include/utils.bst
+- arm64/headers/system/core/libutils/binder/include/utils.bst
+- arm64/headers/system/core/libcutils/include/private.bst
+- arm64/headers/system/logging/liblog/include.bst
+- arm64/headers/system/media/audio/include.bst
+- arm64/headers/hardware/libhardware/include.bst
+- arm64/headers/hardware/libhardware/include_all/hardware.bst
+- arm64/headers/hardware/libhardware_legacy/include.bst
+- arm64/headers/hardware/ril/include.bst
+- arm64/headers/frameworks/native/include.bst
+- arm64/headers/frameworks/native/libs/binder/include/binder.bst
+- arm64/headers/frameworks/native/libs/gui/include/gui.bst
+- arm64/headers/frameworks/native/services/surfaceflinger/layerproto/include/layerproto.bst
+- arm64/headers/frameworks/native/headers/media_plugin/media.bst
+- arm64/headers/frameworks/native/libs/gui/include/private/gui.bst
+- arm64/headers/frameworks/native/libs/ui/include/ui.bst
+- arm64/headers/frameworks/native/opengl/include.bst
+- arm64/headers/frameworks/av/include.bst
+- arm64/headers/frameworks/av/media/libaudioprocessing/include/media.bst
+- arm64/headers/frameworks/av/media/libeffects/factory/include/media.bst
+- arm64/headers/frameworks/av/media/libmediaplayerservice/include.bst
+- arm64/headers/external/protobuf/src/google/protobuf.bst
+- arm64/headers/external/protobuf/src/google/protobuf/io.bst
+- arm64/headers/external/protobuf/src/google/protobuf/stubs.bst
+- arm64/headers/external/protobuf/src/google/protobuf/compiler.bst
+- arm64/headers/external/protobuf/src/google/protobuf/json/internal.bst
+- arm64/headers/external/protobuf/src/google/protobuf/json.bst
+- arm64/headers/external/protobuf/src/google/protobuf/util.bst
+- arm64/headers/external/protobuf/src/google/protobuf/compiler/cpp.bst
+- arm64/headers/external/protobuf/src/google/protobuf/compiler/cpp/field_generators.bst
+- arm64/headers/external/protobuf/src/google/protobuf/compiler/csharp.bst
+- arm64/headers/external/protobuf/src/google/protobuf/compiler/java.bst
+- arm64/headers/external/protobuf/src/google/protobuf/compiler/java/full.bst
+- arm64/headers/external/protobuf/src/google/protobuf/compiler/java/lite.bst
+- arm64/headers/external/protobuf/src/google/protobuf/compiler/kotlin.bst
+- arm64/headers/external/protobuf/src/google/protobuf/compiler/objectivec.bst
+- arm64/headers/external/protobuf/src/google/protobuf/compiler/php.bst
+- arm64/headers/external/protobuf/src/google/protobuf/compiler/python.bst
+- arm64/headers/external/protobuf/src/google/protobuf/compiler/ruby.bst
+- arm64/headers/external/protobuf/src/google/protobuf/compiler/rust/accessors.bst
+- arm64/headers/external/protobuf/src/google/protobuf/compiler/rust.bst
+- arm64/headers/external/protobuf/src/google/protobuf/testing.bst
+- arm64/headers/external/protobuf/upb/base.bst
+- arm64/headers/external/protobuf/upb/hash.bst
+- arm64/headers/external/protobuf/upb/mem.bst
+- arm64/headers/external/protobuf/upb/message.bst
+- arm64/headers/external/protobuf/upb/message/internal.bst
+- arm64/headers/external/protobuf/upb/mini_descriptor.bst
+- arm64/headers/external/protobuf/upb/mini_descriptor/internal.bst
+- arm64/headers/external/protobuf/upb/mini_table.bst
+- arm64/headers/external/protobuf/upb/mini_table/internal.bst
+- arm64/headers/external/protobuf/upb/reflection/cmake/google/protobuf.bst
+- arm64/headers/external/protobuf/upb/reflection.bst
+- arm64/headers/external/protobuf/upb/reflection/internal.bst
+- arm64/headers/external/protobuf/upb/util.bst
+- arm64/headers/external/protobuf/upb/wire.bst
+- arm64/headers/external/protobuf/upb/wire/internal.bst
+- arm64/headers/external/protobuf/upb_generator/c.bst
+- arm64/headers/external/protobuf/upb_generator/cmake/google/protobuf/compiler.bst
+- arm64/headers/external/protobuf/upb_generator/common.bst
+- arm64/headers/external/protobuf/upb_generator/minitable.bst
+- arm64/headers/external/protobuf/upb_generator/reflection.bst
+- arm64/headers/external/protobuf/upb_generator.bst
+
+sources:
+- kind: local
+  path: elements/arm64/modules/external/protobuf/libprotoc/linux_glibc_x86_64_static.ninja
+- kind: aosp_tree
+  files:
+  - external/protobuf/src/google/protobuf/any_lite.cc
+  - external/protobuf/src/google/protobuf/arena.cc
+  - external/protobuf/src/google/protobuf/arena_align.cc
+  - external/protobuf/src/google/protobuf/arenastring.cc
+  - external/protobuf/src/google/protobuf/arenaz_sampler.cc
+  - external/protobuf/src/google/protobuf/extension_set.cc
+  - external/protobuf/src/google/protobuf/generated_enum_util.cc
+  - external/protobuf/src/google/protobuf/generated_message_tctable_lite.cc
+  - external/protobuf/src/google/protobuf/generated_message_util.cc
+  - external/protobuf/src/google/protobuf/implicit_weak_message.cc
+  - external/protobuf/src/google/protobuf/inlined_string_field.cc
+  - external/protobuf/src/google/protobuf/io/coded_stream.cc
+  - external/protobuf/src/google/protobuf/io/io_win32.cc
+  - external/protobuf/src/google/protobuf/io/zero_copy_sink.cc
+  - external/protobuf/src/google/protobuf/io/zero_copy_stream.cc
+  - external/protobuf/src/google/protobuf/io/zero_copy_stream_impl.cc
+  - external/protobuf/src/google/protobuf/io/zero_copy_stream_impl_lite.cc
+  - external/protobuf/src/google/protobuf/map.cc
+  - external/protobuf/src/google/protobuf/message_lite.cc
+  - external/protobuf/src/google/protobuf/micro_string.cc
+  - external/protobuf/src/google/protobuf/parse_context.cc
+  - external/protobuf/src/google/protobuf/port.cc
+  - external/protobuf/src/google/protobuf/raw_ptr.cc
+  - external/protobuf/src/google/protobuf/repeated_field.cc
+  - external/protobuf/src/google/protobuf/repeated_ptr_field.cc
+  - external/protobuf/src/google/protobuf/stubs/common.cc
+  - external/protobuf/src/google/protobuf/wire_format_lite.cc
+  - external/protobuf/third_party/utf8_range/naive.c
+  - external/protobuf/third_party/utf8_range/utf8_range.c
+  - external/protobuf/src/google/protobuf/any.cc
+  - external/protobuf/src/google/protobuf/any.pb.cc
+  - external/protobuf/src/google/protobuf/api.pb.cc
+  - external/protobuf/src/google/protobuf/compiler/importer.cc
+  - external/protobuf/src/google/protobuf/compiler/parser.cc
+  - external/protobuf/src/google/protobuf/cpp_features.pb.cc
+  - external/protobuf/src/google/protobuf/descriptor.cc
+  - external/protobuf/src/google/protobuf/descriptor.pb.cc
+  - external/protobuf/src/google/protobuf/descriptor_database.cc
+  - external/protobuf/src/google/protobuf/duration.pb.cc
+  - external/protobuf/src/google/protobuf/dynamic_message.cc
+  - external/protobuf/src/google/protobuf/empty.pb.cc
+  - external/protobuf/src/google/protobuf/extension_set_heavy.cc
+  - external/protobuf/src/google/protobuf/feature_resolver.cc
+  - external/protobuf/src/google/protobuf/field_mask.pb.cc
+  - external/protobuf/src/google/protobuf/generated_message_bases.cc
+  - external/protobuf/src/google/protobuf/generated_message_reflection.cc
+  - external/protobuf/src/google/protobuf/generated_message_tctable_full.cc
+  - external/protobuf/src/google/protobuf/generated_message_tctable_gen.cc
+  - external/protobuf/src/google/protobuf/internal_feature_helper.cc
+  - external/protobuf/src/google/protobuf/io/gzip_stream.cc
+  - external/protobuf/src/google/protobuf/io/printer.cc
+  - external/protobuf/src/google/protobuf/io/strtod.cc
+  - external/protobuf/src/google/protobuf/io/tokenizer.cc
+  - external/protobuf/src/google/protobuf/json/internal/lexer.cc
+  - external/protobuf/src/google/protobuf/json/internal/message_path.cc
+  - external/protobuf/src/google/protobuf/json/internal/parser.cc
+  - external/protobuf/src/google/protobuf/json/internal/unparser.cc
+  - external/protobuf/src/google/protobuf/json/internal/untyped_message.cc
+  - external/protobuf/src/google/protobuf/json/internal/writer.cc
+  - external/protobuf/src/google/protobuf/json/internal/zero_copy_buffered_stream.cc
+  - external/protobuf/src/google/protobuf/json/json.cc
+  - external/protobuf/src/google/protobuf/map_field.cc
+  - external/protobuf/src/google/protobuf/message.cc
+  - external/protobuf/src/google/protobuf/reflection_mode.cc
+  - external/protobuf/src/google/protobuf/reflection_ops.cc
+  - external/protobuf/src/google/protobuf/service.cc
+  - external/protobuf/src/google/protobuf/source_context.pb.cc
+  - external/protobuf/src/google/protobuf/struct.pb.cc
+  - external/protobuf/src/google/protobuf/text_format.cc
+  - external/protobuf/src/google/protobuf/timestamp.pb.cc
+  - external/protobuf/src/google/protobuf/type.pb.cc
+  - external/protobuf/src/google/protobuf/unknown_field_set.cc
+  - external/protobuf/src/google/protobuf/util/delimited_message_util.cc
+  - external/protobuf/src/google/protobuf/util/field_comparator.cc
+  - external/protobuf/src/google/protobuf/util/field_mask_util.cc
+  - external/protobuf/src/google/protobuf/util/message_differencer.cc
+  - external/protobuf/src/google/protobuf/util/time_util.cc
+  - external/protobuf/src/google/protobuf/util/type_resolver_util.cc
+  - external/protobuf/src/google/protobuf/wire_format.cc
+  - external/protobuf/src/google/protobuf/wrappers.pb.cc
+  - external/protobuf/src/google/protobuf/compiler/code_generator.cc
+  - external/protobuf/src/google/protobuf/compiler/code_generator_lite.cc
+  - external/protobuf/src/google/protobuf/compiler/command_line_interface.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/enum.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/extension.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/field.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/field_chunk.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/field_generators/cord_field.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/field_generators/enum_field.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/field_generators/map_field.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/field_generators/message_field.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/field_generators/primitive_field.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/field_generators/string_field.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/field_generators/string_view_field.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/file.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/generator.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/helpers.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/ifndef_guard.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/message.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/message_layout_helper.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/namespace_printer.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/parse_function_generator.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/service.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/tracker.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_doc_comment.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_enum.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_enum_field.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_field_base.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_generator.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_helpers.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_map_field.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_message.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_message_field.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_primitive_field.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_reflection_class.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_repeated_enum_field.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_repeated_message_field.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_repeated_primitive_field.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_source_generator_base.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_wrapper_field.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/names.cc
+  - external/protobuf/src/google/protobuf/compiler/java/context.cc
+  - external/protobuf/src/google/protobuf/compiler/java/doc_comment.cc
+  - external/protobuf/src/google/protobuf/compiler/java/field_common.cc
+  - external/protobuf/src/google/protobuf/compiler/java/file.cc
+  - external/protobuf/src/google/protobuf/compiler/java/full/enum.cc
+  - external/protobuf/src/google/protobuf/compiler/java/full/enum_field.cc
+  - external/protobuf/src/google/protobuf/compiler/java/full/extension.cc
+  - external/protobuf/src/google/protobuf/compiler/java/full/generator_factory.cc
+  - external/protobuf/src/google/protobuf/compiler/java/full/make_field_gens.cc
+  - external/protobuf/src/google/protobuf/compiler/java/full/map_field.cc
+  - external/protobuf/src/google/protobuf/compiler/java/full/message.cc
+  - external/protobuf/src/google/protobuf/compiler/java/full/message_builder.cc
+  - external/protobuf/src/google/protobuf/compiler/java/full/message_field.cc
+  - external/protobuf/src/google/protobuf/compiler/java/full/primitive_field.cc
+  - external/protobuf/src/google/protobuf/compiler/java/full/service.cc
+  - external/protobuf/src/google/protobuf/compiler/java/full/string_field.cc
+  - external/protobuf/src/google/protobuf/compiler/java/generator.cc
+  - external/protobuf/src/google/protobuf/compiler/java/helpers.cc
+  - external/protobuf/src/google/protobuf/compiler/java/internal_helpers.cc
+  - external/protobuf/src/google/protobuf/compiler/java/java_features.pb.cc
+  - external/protobuf/src/google/protobuf/compiler/java/lite/enum.cc
+  - external/protobuf/src/google/protobuf/compiler/java/lite/enum_field.cc
+  - external/protobuf/src/google/protobuf/compiler/java/lite/extension.cc
+  - external/protobuf/src/google/protobuf/compiler/java/lite/generator_factory.cc
+  - external/protobuf/src/google/protobuf/compiler/java/lite/make_field_gens.cc
+  - external/protobuf/src/google/protobuf/compiler/java/lite/map_field.cc
+  - external/protobuf/src/google/protobuf/compiler/java/lite/message.cc
+  - external/protobuf/src/google/protobuf/compiler/java/lite/message_builder.cc
+  - external/protobuf/src/google/protobuf/compiler/java/lite/message_field.cc
+  - external/protobuf/src/google/protobuf/compiler/java/lite/primitive_field.cc
+  - external/protobuf/src/google/protobuf/compiler/java/lite/string_field.cc
+  - external/protobuf/src/google/protobuf/compiler/java/message_serialization.cc
+  - external/protobuf/src/google/protobuf/compiler/java/name_resolver.cc
+  - external/protobuf/src/google/protobuf/compiler/java/names.cc
+  - external/protobuf/src/google/protobuf/compiler/java/shared_code_generator.cc
+  - external/protobuf/src/google/protobuf/compiler/kotlin/field.cc
+  - external/protobuf/src/google/protobuf/compiler/kotlin/file.cc
+  - external/protobuf/src/google/protobuf/compiler/kotlin/generator.cc
+  - external/protobuf/src/google/protobuf/compiler/kotlin/message.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/enum.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/enum_field.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/extension.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/field.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/file.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/generator.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/helpers.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/import_writer.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/line_consumer.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/map_field.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/message.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/message_field.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/names.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/oneof.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/primitive_field.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/tf_decode_data.cc
+  - external/protobuf/src/google/protobuf/compiler/php/names.cc
+  - external/protobuf/src/google/protobuf/compiler/php/php_generator.cc
+  - external/protobuf/src/google/protobuf/compiler/plugin.cc
+  - external/protobuf/src/google/protobuf/compiler/plugin.pb.cc
+  - external/protobuf/src/google/protobuf/compiler/python/generator.cc
+  - external/protobuf/src/google/protobuf/compiler/python/helpers.cc
+  - external/protobuf/src/google/protobuf/compiler/python/pyi_generator.cc
+  - external/protobuf/src/google/protobuf/compiler/retention.cc
+  - external/protobuf/src/google/protobuf/compiler/ruby/ruby_generator.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/accessors/accessor_case.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/accessors/accessors.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/accessors/default_value.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/accessors/map.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/accessors/repeated_field.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/accessors/singular_cord.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/accessors/singular_message.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/accessors/singular_scalar.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/accessors/singular_string.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/accessors/unsupported_field.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/accessors/with_presence.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/context.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/crate_mapping.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/enum.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/generator.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/message.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/naming.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/oneof.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/relative_path.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/rust_field_type.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/rust_keywords.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/upb_helpers.cc
+  - external/protobuf/src/google/protobuf/compiler/subprocess.cc
+  - external/protobuf/src/google/protobuf/compiler/versions.cc
+  - external/protobuf/src/google/protobuf/compiler/zip_writer.cc
+  - external/protobuf/src/google/protobuf/testing/file.cc
+  - external/protobuf/upb/base/status.c
+  - external/protobuf/upb/hash/common.c
+  - external/protobuf/upb/mem/alloc.c
+  - external/protobuf/upb/mem/arena.c
+  - external/protobuf/upb/message/accessors.c
+  - external/protobuf/upb/message/array.c
+  - external/protobuf/upb/message/compat.c
+  - external/protobuf/upb/message/copy.c
+  - external/protobuf/upb/message/map.c
+  - external/protobuf/upb/message/map_sorter.c
+  - external/protobuf/upb/message/message.c
+  - external/protobuf/upb/message/internal/extension.c
+  - external/protobuf/upb/message/internal/iterator.c
+  - external/protobuf/upb/message/internal/message.c
+  - external/protobuf/upb/mini_descriptor/build_enum.c
+  - external/protobuf/upb/mini_descriptor/decode.c
+  - external/protobuf/upb/mini_descriptor/link.c
+  - external/protobuf/upb/mini_descriptor/internal/base92.c
+  - external/protobuf/upb/mini_descriptor/internal/encode.c
+  - external/protobuf/upb/mini_table/extension_registry.c
+  - external/protobuf/upb/mini_table/message.c
+  - external/protobuf/upb/mini_table/internal/message.c
+  - external/protobuf/upb/reflection/cmake/google/protobuf/descriptor.upb_minitable.c
+  - external/protobuf/upb/reflection/def_pool.c
+  - external/protobuf/upb/reflection/def_type.c
+  - external/protobuf/upb/reflection/enum_def.c
+  - external/protobuf/upb/reflection/desc_state.c
+  - external/protobuf/upb/reflection/enum_reserved_range.c
+  - external/protobuf/upb/reflection/enum_value_def.c
+  - external/protobuf/upb/reflection/extension_range.c
+  - external/protobuf/upb/reflection/field_def.c
+  - external/protobuf/upb/reflection/file_def.c
+  - external/protobuf/upb/reflection/internal/def_builder.c
+  - external/protobuf/upb/reflection/internal/strdup2.c
+  - external/protobuf/upb/reflection/message.c
+  - external/protobuf/upb/reflection/message_def.c
+  - external/protobuf/upb/reflection/message_reserved_range.c
+  - external/protobuf/upb/reflection/method_def.c
+  - external/protobuf/upb/reflection/oneof_def.c
+  - external/protobuf/upb/reflection/service_def.c
+  - external/protobuf/upb/util/def_to_proto.c
+  - external/protobuf/upb/wire/decode.c
+  - external/protobuf/upb/wire/encode.c
+  - external/protobuf/upb/wire/eps_copy_input_stream.c
+  - external/protobuf/upb/wire/reader.c
+  - external/protobuf/upb/wire/internal/decoder.c
+  - external/protobuf/upb_generator/c/names.cc
+  - external/protobuf/upb_generator/c/names_internal.cc
+  - external/protobuf/upb_generator/cmake/google/protobuf/compiler/plugin.upb_minitable.c
+  - external/protobuf/upb_generator/common/cpp_to_upb_def.cc
+  - external/protobuf/upb_generator/common/names.cc
+  - external/protobuf/upb_generator/minitable/names.cc
+  - external/protobuf/upb_generator/minitable/names_internal.cc
+  - external/protobuf/upb_generator/reflection/header.cc
+  - external/protobuf/upb_generator/reflection/names.cc
+  - external/protobuf/upb_generator/reflection/source.cc
+  - external/protobuf/upb_generator/common.cc
+  - external/protobuf/upb_generator/file_layout.cc
+  - external/protobuf/upb_generator/plugin.cc
+  - external/protobuf/src/google/protobuf/any_test.cc
+  - external/protobuf/src/google/protobuf/arena_align_test.cc
+  - external/protobuf/src/google/protobuf/arena_unittest.cc
+  - external/protobuf/src/google/protobuf/arenastring_unittest.cc
+  - external/protobuf/src/google/protobuf/arenaz_sampler_test.cc
+  - external/protobuf/src/google/protobuf/debug_counter_test.cc
+  - external/protobuf/src/google/protobuf/descriptor_database_unittest.cc
+  - external/protobuf/src/google/protobuf/descriptor_unittest.cc
+  - external/protobuf/src/google/protobuf/descriptor_visitor_test.cc
+  - external/protobuf/src/google/protobuf/drop_unknown_fields_test.cc
+  - external/protobuf/src/google/protobuf/dynamic_message_unittest.cc
+  - external/protobuf/src/google/protobuf/edition_message_unittest.cc
+  - external/protobuf/src/google/protobuf/extension_set_unittest.cc
+  - external/protobuf/src/google/protobuf/feature_resolver_test.cc
+  - external/protobuf/src/google/protobuf/fully_verify_message_sets_opt_out.cc
+  - external/protobuf/src/google/protobuf/generated_enum_util_test.cc
+  - external/protobuf/src/google/protobuf/generated_message_reflection_unittest.cc
+  - external/protobuf/src/google/protobuf/generated_message_tctable_lite_test.cc
+  - external/protobuf/src/google/protobuf/has_bits_test.cc
+  - external/protobuf/src/google/protobuf/inlined_string_field_unittest.cc
+  - external/protobuf/src/google/protobuf/internal_feature_helper_test.cc
+  - external/protobuf/src/google/protobuf/internal_message_util_unittest.cc
+  - external/protobuf/src/google/protobuf/lazily_build_dependencies_test.cc
+  - external/protobuf/src/google/protobuf/lite_arena_unittest.cc
+  - external/protobuf/src/google/protobuf/lite_unittest.cc
+  - external/protobuf/src/google/protobuf/map_field_test.cc
+  - external/protobuf/src/google/protobuf/map_probe_benchmark.cc
+  - external/protobuf/src/google/protobuf/map_test.cc
+  - external/protobuf/src/google/protobuf/message_unittest.cc
+  - external/protobuf/src/google/protobuf/micro_string_test.cc
+  - external/protobuf/src/google/protobuf/no_field_presence_map_test.cc
+  - external/protobuf/src/google/protobuf/no_field_presence_test.cc
+  - external/protobuf/src/google/protobuf/port_test.cc
+  - external/protobuf/src/google/protobuf/preserve_unknown_enum_test.cc
+  - external/protobuf/src/google/protobuf/proto3_arena_lite_unittest.cc
+  - external/protobuf/src/google/protobuf/proto3_arena_unittest.cc
+  - external/protobuf/src/google/protobuf/proto3_lite_unittest.cc
+  - external/protobuf/src/google/protobuf/raw_ptr_test.cc
+  - external/protobuf/src/google/protobuf/redaction_metric_test.cc
+  - external/protobuf/src/google/protobuf/reflection_mode_test.cc
+  - external/protobuf/src/google/protobuf/reflection_ops_unittest.cc
+  - external/protobuf/src/google/protobuf/reflection_tester.cc
+  - external/protobuf/src/google/protobuf/reflection_visit_fields_test.cc
+  - external/protobuf/src/google/protobuf/repeated_field_reflection_unittest.cc
+  - external/protobuf/src/google/protobuf/repeated_field_unittest.cc
+  - external/protobuf/src/google/protobuf/repeated_ptr_field_unittest.cc
+  - external/protobuf/src/google/protobuf/retention_test.cc
+  - external/protobuf/src/google/protobuf/string_block_test.cc
+  - external/protobuf/src/google/protobuf/string_piece_field_support_unittest.cc
+  - external/protobuf/src/google/protobuf/string_view_test.cc
+  - external/protobuf/src/google/protobuf/test_util.cc
+  - external/protobuf/src/google/protobuf/test_util_lite.cc
+  - external/protobuf/src/google/protobuf/text_format_unittest.cc
+  - external/protobuf/src/google/protobuf/unknown_field_set_unittest.cc
+  - external/protobuf/src/google/protobuf/unredacted_debug_format_for_test.cc
+  - external/protobuf/src/google/protobuf/unredacted_debug_format_for_test_test.cc
+  - external/protobuf/src/google/protobuf/varint_shuffle_test.cc
+  - external/protobuf/src/google/protobuf/well_known_types_unittest.cc
+  - external/protobuf/src/google/protobuf/wire_format_unittest.cc
+  - external/protobuf/src/google/protobuf/io/coded_stream_unittest.cc
+  - external/protobuf/src/google/protobuf/io/io_win32_unittest.cc
+  - external/protobuf/src/google/protobuf/io/printer_death_test.cc
+  - external/protobuf/src/google/protobuf/io/printer_unittest.cc
+  - external/protobuf/src/google/protobuf/io/test_zero_copy_stream_test.cc
+  - external/protobuf/src/google/protobuf/io/tokenizer_unittest.cc
+  - external/protobuf/src/google/protobuf/io/zero_copy_sink_test.cc
+  - external/protobuf/src/google/protobuf/io/zero_copy_stream_unittest.cc
+  - external/protobuf/src/google/protobuf/stubs/common_unittest.cc
+  - external/protobuf/third_party/utf8_range/ascii.cpp
+  - external/protobuf/third_party/utf8_range/boost.cpp
+  - external/protobuf/third_party/utf8_range/lemire-avx2.c
+  - external/protobuf/third_party/utf8_range/lemire-neon.c
+  - external/protobuf/third_party/utf8_range/lemire-sse.c
+  - external/protobuf/third_party/utf8_range/lookup.c
+  - external/protobuf/third_party/utf8_range/main.c
+  - external/protobuf/third_party/utf8_range/range-avx2.c
+  - external/protobuf/third_party/utf8_range/range-neon.c
+  - external/protobuf/third_party/utf8_range/range-sse.c
+  - external/protobuf/third_party/utf8_range/range2-neon.c
+  - external/protobuf/third_party/utf8_range/range2-sse.c
+  - external/protobuf/third_party/utf8_range/utf8_validity_test.cc
+  - external/protobuf/src/google/protobuf/compiler/annotation_test_util.cc
+  - external/protobuf/src/google/protobuf/compiler/code_generator_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/command_line_interface_tester.cc
+  - external/protobuf/src/google/protobuf/compiler/command_line_interface_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/fake_plugin.cc
+  - external/protobuf/src/google/protobuf/compiler/importer_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/main.cc
+  - external/protobuf/src/google/protobuf/compiler/main_no_generators.cc
+  - external/protobuf/src/google/protobuf/compiler/mock_code_generator.cc
+  - external/protobuf/src/google/protobuf/compiler/parser_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/retention_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/test_plugin.cc
+  - external/protobuf/src/google/protobuf/compiler/versions_test.cc
+  - external/protobuf/src/google/protobuf/json/internal/lexer_test.cc
+  - external/protobuf/src/google/protobuf/json/internal/zero_copy_buffered_stream_test.cc
+  - external/protobuf/src/google/protobuf/json/json_test.cc
+  - external/protobuf/src/google/protobuf/util/delimited_message_util_test.cc
+  - external/protobuf/src/google/protobuf/util/field_comparator_test.cc
+  - external/protobuf/src/google/protobuf/util/field_mask_util_test.cc
+  - external/protobuf/src/google/protobuf/util/message_differencer_unittest.cc
+  - external/protobuf/src/google/protobuf/util/time_util_test.cc
+  - external/protobuf/src/google/protobuf/util/type_resolver_util_test.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/arena_ctor_visibility_test.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/bootstrap_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/copy_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/field_chunk_test.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/file_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/generator_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/ifndef_guard_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/main.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/message_size_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/metadata_test.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/move_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/namespace_printer_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/plugin_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/cpp/unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_bootstrap_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/csharp/csharp_generator_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/java/doc_comment_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/java/generator_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/java/message_serialization_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/java/name_resolver_test.cc
+  - external/protobuf/src/google/protobuf/compiler/java/plugin_main.cc
+  - external/protobuf/src/google/protobuf/compiler/java/plugin_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/line_consumer_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/names_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/objectivec/text_format_decode_data_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/php/generator_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/python/plugin_main.cc
+  - external/protobuf/src/google/protobuf/compiler/python/plugin_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/ruby/ruby_generator_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/crate_mapping_unittest.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/enum_test.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/main.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/naming_test.cc
+  - external/protobuf/src/google/protobuf/compiler/rust/relative_path_test.cc
+  - external/protobuf/src/google/protobuf/testing/googletest.cc
+  - external/protobuf/upb/base/string_view_test.cc
+  - external/protobuf/upb/hash/test.cc
+  - external/protobuf/upb/mem/arena_test.cc
+  - external/protobuf/upb/message/accessors_test.cc
+  - external/protobuf/upb/message/array_test.cc
+  - external/protobuf/upb/message/compare.c
+  - external/protobuf/upb/message/copy_test.cc
+  - external/protobuf/upb/message/map_test.cc
+  - external/protobuf/upb/message/merge.c
+  - external/protobuf/upb/message/merge_test.cc
+  - external/protobuf/upb/message/promote.c
+  - external/protobuf/upb/message/promote_test.cc
+  - external/protobuf/upb/message/test.cc
+  - external/protobuf/upb/message/utf8_test.cc
+  - external/protobuf/upb/message/internal/compare_unknown.c
+  - external/protobuf/upb/message/internal/compare_unknown_test.cc
+  - external/protobuf/upb/mini_descriptor/internal/encode_test.cc
+  - external/protobuf/upb/mini_table/compat.c
+  - external/protobuf/upb/mini_table/compat_test.cc
+  - external/protobuf/upb/mini_table/message_benchmark.cc
+  - external/protobuf/upb/reflection/internal/def_builder_test.cc
+  - external/protobuf/upb/util/def_to_proto_fuzz_test.cc
+  - external/protobuf/upb/util/def_to_proto_test.cc
+  - external/protobuf/upb/util/required_fields.c
+  - external/protobuf/upb/util/required_fields_test.cc
+  - external/protobuf/upb/wire/byte_size.c
+  - external/protobuf/upb/wire/byte_size_test.cc
+  - external/protobuf/upb/wire/decode_benchmark.cc
+  - external/protobuf/upb/wire/decode_test.cc
+  - external/protobuf/upb/wire/eps_copy_input_stream_test.cc
+  - external/protobuf/upb_generator/c/generator.cc
+  - external/protobuf/upb_generator/minitable/generator.cc
+  - external/protobuf/upb_generator/minitable/main.cc
+  - external/protobuf/upb_generator/reflection/generator.cc
+  - external/protobuf/vendor_suffix_test.cpp
+  - external/zlib/adler32.c
+  - external/zlib/adler32_simd.c
+  - external/zlib/compress.c
+  - external/zlib/cpu_features.c
+  - external/zlib/crc32.c
+  - external/zlib/crc32_simd.c
+  - external/zlib/crc_folding.c
+  - external/zlib/deflate.c
+  - external/zlib/gzclose.c
+  - external/zlib/gzlib.c
+  - external/zlib/gzread.c
+  - external/zlib/gzwrite.c
+  - external/zlib/infback.c
+  - external/zlib/inffast.c
+  - external/zlib/inflate.c
+  - external/zlib/inftrees.c
+  - external/zlib/trees.c
+  - external/zlib/uncompr.c
+  - external/zlib/zutil.c
+
+config:
+  ninja-file: linux_glibc_x86_64_static.ninja
+  output: out/soong/.intermediates/external/protobuf/libprotoc/linux_glibc_x86_64_static

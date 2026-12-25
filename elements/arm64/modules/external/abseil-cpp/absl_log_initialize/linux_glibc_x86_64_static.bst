@@ -1,0 +1,184 @@
+kind: aosp_ninja
+
+build-depends:
+- android-tools/base.bst
+- android-tools/clang.bst
+- arm64/modules/external/abseil-cpp/absl_base_log_severity/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_raw_logging_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_spinlock_wait/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_hash_city/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_throw_delegate/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_numeric_int128/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_types_source_location/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_hash/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_fnmatch/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_malloc_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_graphcycles_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_time_internal_cctz_civil_time/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_time_internal_cctz_time_zone/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_time/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_kernel_timeout_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_tracing_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_debugging_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_stacktrace/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_utf8_for_code_point/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_decode_rust_punycode/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_demangle_rust/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_demangle_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_symbolize/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_vlog_config/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_globals/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_globals/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_atomic_hook/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_config/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_core_headers/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_errno_saver/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_base_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_meta_type_traits/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_cycleclock_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_nullability/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_hash_weakly_mixed_integer/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_prefetch/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_container_compressed_tuple/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_utility/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_algorithm/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_dynamic_annotations/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_hardening/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_iterator_traits_internal/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_memory/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_functional_function_ref/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_functional_any_invocable/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_types_compare/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_charset/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_strings_string_view/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_types_optional/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_types_variant/linux_glibc_x86_64_static.bst
+- arm64/modules/external/abseil-cpp/absl_base_no_destructor/linux_glibc_x86_64_static.bst
+- android-tools/host-sysroot.bst
+- arm64/headers/external/abseil-cpp.bst
+- arm64/modules/external/abseil-cpp/absl_base_config_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_core_headers_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_atomic_hook_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_log_severity_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_errno_saver_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_raw_logging_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_meta_type_traits_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_base_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_cycleclock_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_nullability_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_spinlock_wait_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_endian_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_numeric_bits_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_hash_city_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_hash_weakly_mixed_integer_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_prefetch_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_utility_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_compressed_tuple_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_algorithm_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_dynamic_annotations_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_hardening_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_iterator_traits_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_throw_delegate_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_memory_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_container_fixed_array_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_functional_any_invocable_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_functional_function_ref_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_compare_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_numeric_int128_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_resize_and_overwrite_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_append_and_overwrite_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_string_view_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_charset_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_source_location_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_strings_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_optional_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_types_variant_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_hash_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_fnmatch_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_no_destructor_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_malloc_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_graphcycles_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_time_internal_cctz_civil_time_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_time_internal_cctz_time_zone_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_time_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_kernel_timeout_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_base_tracing_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_debugging_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_stacktrace_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_bounded_utf8_length_sequence_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_utf8_for_code_point_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_decode_rust_punycode_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_demangle_rust_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_demangle_internal_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_debugging_symbolize_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_synchronization_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_vlog_config_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_globals_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_internal_globals_hdrs.bst
+- arm64/modules/external/abseil-cpp/absl_log_initialize_hdrs.bst
+- arm64/headers/system/core/include.bst
+- arm64/headers/system/core/libcutils/include/cutils.bst
+- arm64/headers/system/core/libsystem/include/system.bst
+- arm64/headers/system/core/libutils/include/utils.bst
+- arm64/headers/system/core/libutils/binder/include/utils.bst
+- arm64/headers/system/core/libcutils/include/private.bst
+- arm64/headers/system/logging/liblog/include.bst
+- arm64/headers/system/media/audio/include.bst
+- arm64/headers/hardware/libhardware/include.bst
+- arm64/headers/hardware/libhardware/include_all/hardware.bst
+- arm64/headers/hardware/libhardware_legacy/include.bst
+- arm64/headers/hardware/ril/include.bst
+- arm64/headers/frameworks/native/include.bst
+- arm64/headers/frameworks/native/libs/binder/include/binder.bst
+- arm64/headers/frameworks/native/libs/gui/include/gui.bst
+- arm64/headers/frameworks/native/services/surfaceflinger/layerproto/include/layerproto.bst
+- arm64/headers/frameworks/native/headers/media_plugin/media.bst
+- arm64/headers/frameworks/native/libs/gui/include/private/gui.bst
+- arm64/headers/frameworks/native/libs/ui/include/ui.bst
+- arm64/headers/frameworks/native/opengl/include.bst
+- arm64/headers/frameworks/av/include.bst
+- arm64/headers/frameworks/av/media/libaudioprocessing/include/media.bst
+- arm64/headers/frameworks/av/media/libeffects/factory/include/media.bst
+- arm64/headers/frameworks/av/media/libmediaplayerservice/include.bst
+- arm64/headers/external/abseil-cpp/absl/log.bst
+
+sources:
+- kind: local
+  path: elements/arm64/modules/external/abseil-cpp/absl_log_initialize/linux_glibc_x86_64_static.ninja
+- kind: aosp_tree
+  files:
+  - external/abseil-cpp/absl/log/initialize.cc
+  - external/abseil-cpp/absl/log/absl_check_test.cc
+  - external/abseil-cpp/absl/log/absl_log_basic_test.cc
+  - external/abseil-cpp/absl/log/check_test.cc
+  - external/abseil-cpp/absl/log/die_if_null.cc
+  - external/abseil-cpp/absl/log/die_if_null_test.cc
+  - external/abseil-cpp/absl/log/flags.cc
+  - external/abseil-cpp/absl/log/flags_test.cc
+  - external/abseil-cpp/absl/log/globals.cc
+  - external/abseil-cpp/absl/log/globals_test.cc
+  - external/abseil-cpp/absl/log/log_basic_test.cc
+  - external/abseil-cpp/absl/log/log_benchmark.cc
+  - external/abseil-cpp/absl/log/log_entry.cc
+  - external/abseil-cpp/absl/log/log_entry_test.cc
+  - external/abseil-cpp/absl/log/log_format_test.cc
+  - external/abseil-cpp/absl/log/log_macro_hygiene_test.cc
+  - external/abseil-cpp/absl/log/log_modifier_methods_test.cc
+  - external/abseil-cpp/absl/log/log_sink.cc
+  - external/abseil-cpp/absl/log/log_sink_test.cc
+  - external/abseil-cpp/absl/log/log_streamer_test.cc
+  - external/abseil-cpp/absl/log/scoped_mock_log.cc
+  - external/abseil-cpp/absl/log/scoped_mock_log_test.cc
+  - external/abseil-cpp/absl/log/stripping_test.cc
+  - external/abseil-cpp/absl/log/structured_test.cc
+  - external/abseil-cpp/absl/log/vlog_is_on_test.cc
+
+config:
+  ninja-file: linux_glibc_x86_64_static.ninja
+  output: out/soong/.intermediates/external/abseil-cpp/absl_log_initialize/linux_glibc_x86_64_static

@@ -4,6 +4,14 @@ kind: stack
 
 depends:
 - system.bst
-- runtime/bionic-x86_64.bst
-- runtime/malloc-shim.bst
-- runtime/runtime-apex.bst
+
+(?):
+- target_arch == "x86_64":
+    depends:
+      (>):
+      - runtime/bionic-x86_64.bst
+      - runtime/malloc-shim.bst
+- target_arch == "arm64":
+    depends:
+      (>):
+      - runtime/bionic-arm64.bst

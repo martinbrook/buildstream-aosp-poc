@@ -76,7 +76,8 @@ def main():
             files.add_local(path, directory)
         failed = 0
         for args.group, args.product_dir in selection["products"].items():
-            args.modules = selection["modules"]
+            args.modules = {group: modules for group, modules in selection["modules"].items()
+                            if args.group in selection["only"].get(group, [args.group])}
             failed |= generate(args, files, parser)
         return failed
     args.group = "android"

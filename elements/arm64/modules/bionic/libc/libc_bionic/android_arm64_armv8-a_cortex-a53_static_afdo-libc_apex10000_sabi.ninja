@@ -1,0 +1,930 @@
+builddir = /tmp/ninja
+
+rule run
+  command = $cmd
+  description = $out
+
+rule run_rsp
+  command = $cmd
+  description = $out
+  rspfile = $out$suffix
+  rspfile_content = $response
+
+rule cc
+  command = PWD=/proc/self/cwd prebuilts/clang/host/linux-x86/clang-r596125/bin/$compiler -c @$out.flags -o $out $in
+  description = $in
+  rspfile = $out.flags
+  rspfile_content = $flags
+
+flags_cxx = -nostdlibinc -D__ANDROID_APEX__ -Werror=implicit-function-declaration -fstack-clash-protection -D__BIONIC_NO_PAGE_SIZE_MACRO -O2 -Wall -Wextra -Wpointer-arith -Wunguarded-availability -Werror=bool-operation -Werror=date-time -Werror=format-security -Werror=int-conversion -Werror=multichar -Werror=pragma-pack -Werror=pragma-pack-suspicious-include -Werror=sizeof-array-div -Werror=sizeof-pointer-memaccess -Werror=string-plus-int -Werror=unreachable-code-loop-increment -Wno-error=deprecated-declarations -Wno-c23-extensions -Wno-c99-designator -Wno-gnu-folding-constant -Wno-inconsistent-missing-override -Wno-error=reorder-init-list -Wno-reorder-init-list -Wno-sign-compare -Wno-unused -DANDROID -DNDEBUG -UDEBUG -D__compiler_offsetof=__builtin_offsetof -D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ -faddrsig -fdebug-default-version=5 -fcolor-diagnostics -ffp-contract=off -fno-exceptions -fno-strict-aliasing -fmessage-length=0 -gsimple-template-names -gz=zstd -no-canonical-prefixes -fdebug-prefix-map=/proc/self/cwd= -ftrivial-auto-var-init=zero -g -ffunction-sections -fdata-sections -fno-short-enums -funwind-tables -Wa,--noexecstack -D_FORTIFY_SOURCE=3 -fstack-protector-strong -Werror=non-virtual-dtor -Werror=address -Werror=sequence-point -march=armv8-a -mcpu=cortex-a53 -fstack-protector-strong -mbranch-protection=standard -target aarch64-linux-android10000 -DANDROID_STRICT -fPIC -Wimplicit-fallthrough -D_LIBCPP_ENABLE_THREAD_SAFETY_ANNOTATIONS -Wno-gnu-include-next -fvisibility-inlines-hidden -Ibionic/libc/stdio -Ibionic/libc/async_safe/include -Ibionic/libc/platform -Isystem/core/libcutils/include -Ibionic/libc -Isystem/logging/liblog/include -Ibionic/libstdc++/include -Ibionic/libc/system_properties/include -Isystem/core/property_service/libpropertyinfoparser/include -Iout/soong/.intermediates/bionic/libc/generated_android_ids/gen -isystem bionic/libc/include -isystem bionic/libc/kernel/uapi/asm-arm64 -isystem bionic/libc/kernel/uapi -isystem bionic/libc/kernel/android/scsi -isystem bionic/libc/kernel/android/uapi -mllvm -improved-fs-discriminator=true -mllvm -enable-fs-discriminator=true -funique-internal-linkage-names -fdebug-info-for-profiling -Werror -D_LIBC=1 -Wunused -Wno-char-subscripts -Wno-deprecated-declarations -Wno-gcc-compat -Wframe-larger-than=2048 -Wno-reorder-init-list -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast -Werror=type-limits -Wexit-time-destructors -fno-builtin -DUSE_SCUDO -DSCUDO_ZERO_CONTENTS -std=gnu++23 -Wold-style-cast -fno-rtti -Isystem/core/include -Isystem/logging/liblog/include -Isystem/media/audio/include -Ihardware/libhardware/include -Ihardware/libhardware_legacy/include -Ihardware/ril/include -Iframeworks/native/include -Iframeworks/native/opengl/include -Iframeworks/av/include -Werror=address-of-temporary -Werror=dangling -Werror=format-insufficient-args -Werror=fortify-source -Werror=incompatible-function-pointer-types -Werror=int-in-bool-context -Werror=int-to-pointer-cast -Werror=null-dereference -Werror=return-type -Werror=xor-used-as-pow -Wno-missing-field-initializers -Wno-packed-non-pod -Wno-error=tautological-constant-compare -Wno-implicit-int-float-conversion -Wno-tautological-overlap-compare -Wno-deprecated-copy -Wno-zero-as-null-pointer-constant -Wno-deprecated-anon-enum-enum-conversion -Wno-deprecated-enum-enum-conversion -Wno-error=pessimizing-move -Wno-non-c-typedef-for-linkage -Wno-align-mismatch -Wno-error=unused-but-set-parameter -Wno-error=deprecated -Wno-error=invalid-offsetof -Wno-error=nontrivial-memcall -Wno-invalid-specialization -Wno-unterminated-string-initialization -Wno-implicit-int-conversion-on-negation -Wno-default-const-init-field-unsafe -Wno-default-const-init-var-unsafe -Wno-preferred-type-bitfield-enum-conversion -Wno-implicit-enum-enum-cast -Wno-character-conversion -Wno-error=uninitialized-const-pointer -Wno-incompatible-pointer-types -Wno-c2y-extensions -Wno-vla-cxx-extension -Wno-cast-function-type-mismatch
+flags_c = -nostdlibinc -D__ANDROID_APEX__ -Werror=implicit-function-declaration -fstack-clash-protection -D__BIONIC_NO_PAGE_SIZE_MACRO -O2 -Wall -Wextra -Wpointer-arith -Wunguarded-availability -Werror=bool-operation -Werror=date-time -Werror=format-security -Werror=int-conversion -Werror=multichar -Werror=pragma-pack -Werror=pragma-pack-suspicious-include -Werror=sizeof-array-div -Werror=sizeof-pointer-memaccess -Werror=string-plus-int -Werror=unreachable-code-loop-increment -Wno-error=deprecated-declarations -Wno-c23-extensions -Wno-c99-designator -Wno-gnu-folding-constant -Wno-inconsistent-missing-override -Wno-error=reorder-init-list -Wno-reorder-init-list -Wno-sign-compare -Wno-unused -DANDROID -DNDEBUG -UDEBUG -D__compiler_offsetof=__builtin_offsetof -D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ -faddrsig -fdebug-default-version=5 -fcolor-diagnostics -ffp-contract=off -fno-exceptions -fno-strict-aliasing -fmessage-length=0 -gsimple-template-names -gz=zstd -no-canonical-prefixes -fdebug-prefix-map=/proc/self/cwd= -ftrivial-auto-var-init=zero -g -ffunction-sections -fdata-sections -fno-short-enums -funwind-tables -Wa,--noexecstack -D_FORTIFY_SOURCE=3 -fstack-protector-strong -Werror=non-virtual-dtor -Werror=address -Werror=sequence-point -march=armv8-a -mcpu=cortex-a53 -fstack-protector-strong -mbranch-protection=standard -target aarch64-linux-android10000 -DANDROID_STRICT -fPIC -Ibionic/libc/stdio -Ibionic/libc/async_safe/include -Ibionic/libc/platform -Isystem/core/libcutils/include -Ibionic/libc -Isystem/logging/liblog/include -Ibionic/libstdc++/include -Ibionic/libc/system_properties/include -Isystem/core/property_service/libpropertyinfoparser/include -Iout/soong/.intermediates/bionic/libc/generated_android_ids/gen -isystem bionic/libc/include -isystem bionic/libc/kernel/uapi/asm-arm64 -isystem bionic/libc/kernel/uapi -isystem bionic/libc/kernel/android/scsi -isystem bionic/libc/kernel/android/uapi -mllvm -improved-fs-discriminator=true -mllvm -enable-fs-discriminator=true -funique-internal-linkage-names -fdebug-info-for-profiling -Werror -D_LIBC=1 -Wunused -Wno-char-subscripts -Wno-deprecated-declarations -Wno-gcc-compat -Wframe-larger-than=2048 -Wno-reorder-init-list -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast -Werror=type-limits -Wexit-time-destructors -fno-builtin -DUSE_SCUDO -DSCUDO_ZERO_CONTENTS -std=gnu23 -std=gnu99 -Isystem/core/include -Isystem/logging/liblog/include -Isystem/media/audio/include -Ihardware/libhardware/include -Ihardware/libhardware_legacy/include -Ihardware/ril/include -Iframeworks/native/include -Iframeworks/native/opengl/include -Iframeworks/av/include -Werror=address-of-temporary -Werror=dangling -Werror=format-insufficient-args -Werror=fortify-source -Werror=incompatible-function-pointer-types -Werror=int-in-bool-context -Werror=int-to-pointer-cast -Werror=null-dereference -Werror=return-type -Werror=xor-used-as-pow -Wno-missing-field-initializers -Wno-packed-non-pod -Wno-error=tautological-constant-compare -Wno-implicit-int-float-conversion -Wno-tautological-overlap-compare -Wno-deprecated-copy -Wno-zero-as-null-pointer-constant -Wno-deprecated-anon-enum-enum-conversion -Wno-deprecated-enum-enum-conversion -Wno-error=pessimizing-move -Wno-non-c-typedef-for-linkage -Wno-align-mismatch -Wno-error=unused-but-set-parameter -Wno-error=deprecated -Wno-error=invalid-offsetof -Wno-error=nontrivial-memcall -Wno-invalid-specialization -Wno-unterminated-string-initialization -Wno-implicit-int-conversion-on-negation -Wno-default-const-init-field-unsafe -Wno-default-const-init-var-unsafe -Wno-preferred-type-bitfield-enum-conversion -Wno-implicit-enum-enum-cast -Wno-character-conversion -Wno-error=uninitialized-const-pointer -Wno-incompatible-pointer-types -Wno-c2y-extensions -Wno-vla-cxx-extension -Wno-cast-function-type-mismatch
+flags_asm = -nostdlibinc -D__ANDROID_APEX__ -Werror=implicit-function-declaration -fstack-clash-protection -D__BIONIC_NO_PAGE_SIZE_MACRO -O2 -Wall -Wextra -Wpointer-arith -Wunguarded-availability -Werror=bool-operation -Werror=date-time -Werror=format-security -Werror=int-conversion -Werror=multichar -Werror=pragma-pack -Werror=pragma-pack-suspicious-include -Werror=sizeof-array-div -Werror=sizeof-pointer-memaccess -Werror=string-plus-int -Werror=unreachable-code-loop-increment -Wno-error=deprecated-declarations -Wno-c23-extensions -Wno-c99-designator -Wno-gnu-folding-constant -Wno-inconsistent-missing-override -Wno-error=reorder-init-list -Wno-reorder-init-list -Wno-sign-compare -Wno-unused -DANDROID -DNDEBUG -UDEBUG -D__compiler_offsetof=__builtin_offsetof -D__ANDROID_UNAVAILABLE_SYMBOLS_ARE_WEAK__ -faddrsig -fdebug-default-version=5 -fcolor-diagnostics -ffp-contract=off -fno-exceptions -fno-strict-aliasing -fmessage-length=0 -gsimple-template-names -gz=zstd -no-canonical-prefixes -fdebug-prefix-map=/proc/self/cwd= -ftrivial-auto-var-init=zero -g -ffunction-sections -fdata-sections -fno-short-enums -funwind-tables -Wa,--noexecstack -D_FORTIFY_SOURCE=3 -fstack-protector-strong -Werror=non-virtual-dtor -Werror=address -Werror=sequence-point -march=armv8-a -mcpu=cortex-a53 -target aarch64-linux-android10000 -D__ASSEMBLY__ -fdebug-default-version=4 -Ibionic/libc/stdio -Ibionic/libc/async_safe/include -Ibionic/libc/platform -Isystem/core/libcutils/include -Ibionic/libc -Isystem/logging/liblog/include -Ibionic/libstdc++/include -Ibionic/libc/system_properties/include -Isystem/core/property_service/libpropertyinfoparser/include -Iout/soong/.intermediates/bionic/libc/generated_android_ids/gen -isystem bionic/libc/include -isystem bionic/libc/kernel/uapi/asm-arm64 -isystem bionic/libc/kernel/uapi -isystem bionic/libc/kernel/android/scsi -isystem bionic/libc/kernel/android/uapi -D_LIBC=1 -Wunused -Wno-char-subscripts -Wno-deprecated-declarations -Wno-gcc-compat -Wframe-larger-than=2048 -Wno-reorder-init-list -Werror=pointer-to-int-cast -Werror=int-to-pointer-cast -Werror=type-limits -Wexit-time-destructors -fno-builtin -Isystem/core/include -Isystem/logging/liblog/include -Isystem/media/audio/include -Ihardware/libhardware/include -Ihardware/libhardware_legacy/include -Ihardware/ril/include -Iframeworks/native/include -Iframeworks/native/opengl/include -Iframeworks/av/include
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/NetdClientDispatch.o: cc bionic/libc/bionic/NetdClientDispatch.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__bionic_get_shell_path.o: cc bionic/libc/bionic/__bionic_get_shell_path.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__cmsg_nxthdr.o: cc bionic/libc/bionic/__cmsg_nxthdr.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__cxa_thread_atexit_impl.o: cc bionic/libc/bionic/__cxa_thread_atexit_impl.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__errno.o: cc bionic/libc/bionic/__errno.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__gnu_basename.o: cc bionic/libc/bionic/__gnu_basename.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__libc_current_sigrtmax.o: cc bionic/libc/bionic/__libc_current_sigrtmax.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__libc_current_sigrtmin.o: cc bionic/libc/bionic/__libc_current_sigrtmin.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__progname.o: cc bionic/libc/bionic/__progname.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/abort.o: cc bionic/libc/bionic/abort.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/abs.o: cc bionic/libc/bionic/abs.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/accept.o: cc bionic/libc/bionic/accept.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/access.o: cc bionic/libc/bionic/access.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/android_crash_detail.o: cc bionic/libc/bionic/android_crash_detail.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/android_set_abort_message.o: cc bionic/libc/bionic/android_set_abort_message.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/android_unsafe_frame_pointer_chase.o: cc bionic/libc/bionic/android_unsafe_frame_pointer_chase.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/arpa_inet.o: cc bionic/libc/bionic/arpa_inet.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/assert.o: cc bionic/libc/bionic/assert.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/atexit.o: cc bionic/libc/bionic/atexit.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/atof.o: cc bionic/libc/bionic/atof.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_allocator.o: cc bionic/libc/bionic/bionic_allocator.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_arc4random.o: cc bionic/libc/bionic/bionic_arc4random.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_elf_tls.o: cc bionic/libc/bionic/bionic_elf_tls.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_futex.o: cc bionic/libc/bionic/bionic_futex.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_netlink.o: cc bionic/libc/bionic/bionic_netlink.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_systrace.o: cc bionic/libc/bionic/bionic_systrace.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_time_conversions.o: cc bionic/libc/bionic/bionic_time_conversions.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/brk.o: cc bionic/libc/bionic/brk.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/c16rtomb.o: cc bionic/libc/bionic/c16rtomb.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/c32rtomb.o: cc bionic/libc/bionic/c32rtomb.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/casecmp.o: cc bionic/libc/bionic/casecmp.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/chmod.o: cc bionic/libc/bionic/chmod.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/chown.o: cc bionic/libc/bionic/chown.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/clock.o: cc bionic/libc/bionic/clock.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/clock_getcpuclockid.o: cc bionic/libc/bionic/clock_getcpuclockid.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/clock_nanosleep.o: cc bionic/libc/bionic/clock_nanosleep.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/clone.o: cc bionic/libc/bionic/clone.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ctype.o: cc bionic/libc/bionic/ctype.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/dirent.o: cc bionic/libc/bionic/dirent.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/div.o: cc bionic/libc/bionic/div.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/dup.o: cc bionic/libc/bionic/dup.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/endian.o: cc bionic/libc/bionic/endian.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/env.o: cc bionic/libc/bionic/env.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/environ.o: cc bionic/libc/bionic/environ.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/err.o: cc bionic/libc/bionic/err.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/error.o: cc bionic/libc/bionic/error.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/eventfd.o: cc bionic/libc/bionic/eventfd.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/exec.o: cc bionic/libc/bionic/exec.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/execinfo.o: cc bionic/libc/bionic/execinfo.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/exit.o: cc bionic/libc/bionic/exit.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/faccessat.o: cc bionic/libc/bionic/faccessat.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fchmod.o: cc bionic/libc/bionic/fchmod.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fchmodat.o: cc bionic/libc/bionic/fchmodat.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fcntl.o: cc bionic/libc/bionic/fcntl.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fdsan.o: cc bionic/libc/bionic/fdsan.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fdtrack.o: cc bionic/libc/bionic/fdtrack.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ffs.o: cc bionic/libc/bionic/ffs.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fgetxattr.o: cc bionic/libc/bionic/fgetxattr.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/flistxattr.o: cc bionic/libc/bionic/flistxattr.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fork.o: cc bionic/libc/bionic/fork.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fpclassify.o: cc bionic/libc/bionic/fpclassify.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fsetxattr.o: cc bionic/libc/bionic/fsetxattr.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ftruncate.o: cc bionic/libc/bionic/ftruncate.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ftw.o: cc bionic/libc/bionic/ftw.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/futimens.o: cc bionic/libc/bionic/futimens.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getcwd.o: cc bionic/libc/bionic/getcwd.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getentropy.o: cc bionic/libc/bionic/getentropy.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/gethostname.o: cc bionic/libc/bionic/gethostname.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getloadavg.o: cc bionic/libc/bionic/getloadavg.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getpagesize.o: cc bionic/libc/bionic/getpagesize.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getpgrp.o: cc bionic/libc/bionic/getpgrp.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getpid.o: cc bionic/libc/bionic/getpid.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getpriority.o: cc bionic/libc/bionic/getpriority.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/gettid.o: cc bionic/libc/bionic/gettid.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/get_device_api_level.o: cc bionic/libc/bionic/get_device_api_level.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/grp_pwd.o: cc bionic/libc/bionic/grp_pwd.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/grp_pwd_file.o: cc bionic/libc/bionic/grp_pwd_file.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/heap_zero_init.o: cc bionic/libc/bionic/heap_zero_init.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/iconv.o: cc bionic/libc/bionic/iconv.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ifaddrs.o: cc bionic/libc/bionic/ifaddrs.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/inotify_init.o: cc bionic/libc/bionic/inotify_init.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ioctl.o: cc bionic/libc/bionic/ioctl.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/isatty.o: cc bionic/libc/bionic/isatty.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/killpg.o: cc bionic/libc/bionic/killpg.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/langinfo.o: cc bionic/libc/bionic/langinfo.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lchmod.o: cc bionic/libc/bionic/lchmod.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lchown.o: cc bionic/libc/bionic/lchown.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lfs64_support.o: cc bionic/libc/bionic/lfs64_support.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/libc_init_common.o: cc bionic/libc/bionic/libc_init_common.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/libgen.o: cc bionic/libc/bionic/libgen.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/link.o: cc bionic/libc/bionic/link.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/locale.o: cc bionic/libc/bionic/locale.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lockf.o: cc bionic/libc/bionic/lockf.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lstat.o: cc bionic/libc/bionic/lstat.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mblen.o: cc bionic/libc/bionic/mblen.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mbrtoc16.o: cc bionic/libc/bionic/mbrtoc16.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mbrtoc32.o: cc bionic/libc/bionic/mbrtoc32.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/memset_explicit.o: cc bionic/libc/bionic/memset_explicit.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mkdir.o: cc bionic/libc/bionic/mkdir.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mkfifo.o: cc bionic/libc/bionic/mkfifo.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mknod.o: cc bionic/libc/bionic/mknod.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mntent.o: cc bionic/libc/bionic/mntent.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/netdb.o: cc bionic/libc/bionic/netdb.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/net_if.o: cc bionic/libc/bionic/net_if.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/netinet_ether.o: cc bionic/libc/bionic/netinet_ether.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/netinet_in.o: cc bionic/libc/bionic/netinet_in.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/nl_types.o: cc bionic/libc/bionic/nl_types.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/open.o: cc bionic/libc/bionic/open.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pathconf.o: cc bionic/libc/bionic/pathconf.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pause.o: cc bionic/libc/bionic/pause.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pidfd.o: cc bionic/libc/bionic/pidfd.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pipe.o: cc bionic/libc/bionic/pipe.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/poll.o: cc bionic/libc/bionic/poll.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/posix_fadvise.o: cc bionic/libc/bionic/posix_fadvise.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/posix_fallocate.o: cc bionic/libc/bionic/posix_fallocate.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/posix_madvise.o: cc bionic/libc/bionic/posix_madvise.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/posix_timers.o: cc bionic/libc/bionic/posix_timers.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/preadv_pwritev.o: cc bionic/libc/bionic/preadv_pwritev.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_atfork.o: cc bionic/libc/bionic/pthread_atfork.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_attr.o: cc bionic/libc/bionic/pthread_attr.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_barrier.o: cc bionic/libc/bionic/pthread_barrier.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_cond.o: cc bionic/libc/bionic/pthread_cond.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_create.o: cc bionic/libc/bionic/pthread_create.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_detach.o: cc bionic/libc/bionic/pthread_detach.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_equal.o: cc bionic/libc/bionic/pthread_equal.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_exit.o: cc bionic/libc/bionic/pthread_exit.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_getaffinity.o: cc bionic/libc/bionic/pthread_getaffinity.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_getcpuclockid.o: cc bionic/libc/bionic/pthread_getcpuclockid.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_getschedparam.o: cc bionic/libc/bionic/pthread_getschedparam.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_gettid_np.o: cc bionic/libc/bionic/pthread_gettid_np.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_internal.o: cc bionic/libc/bionic/pthread_internal.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_join.o: cc bionic/libc/bionic/pthread_join.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_key.o: cc bionic/libc/bionic/pthread_key.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_kill.o: cc bionic/libc/bionic/pthread_kill.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_mutex.o: cc bionic/libc/bionic/pthread_mutex.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_once.o: cc bionic/libc/bionic/pthread_once.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_rwlock.o: cc bionic/libc/bionic/pthread_rwlock.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_sigqueue.o: cc bionic/libc/bionic/pthread_sigqueue.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_self.o: cc bionic/libc/bionic/pthread_self.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_setname_np.o: cc bionic/libc/bionic/pthread_setname_np.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_setaffinity.o: cc bionic/libc/bionic/pthread_setaffinity.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_setschedparam.o: cc bionic/libc/bionic/pthread_setschedparam.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_spinlock.o: cc bionic/libc/bionic/pthread_spinlock.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ptrace.o: cc bionic/libc/bionic/ptrace.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pty.o: cc bionic/libc/bionic/pty.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/raise.o: cc bionic/libc/bionic/raise.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/rand.o: cc bionic/libc/bionic/rand.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/readlink.o: cc bionic/libc/bionic/readlink.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/realpath.o: cc bionic/libc/bionic/realpath.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/reboot.o: cc bionic/libc/bionic/reboot.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/recv.o: cc bionic/libc/bionic/recv.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/recvmsg.o: cc bionic/libc/bionic/recvmsg.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/rename.o: cc bionic/libc/bionic/rename.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/rmdir.o: cc bionic/libc/bionic/rmdir.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/scandir.o: cc bionic/libc/bionic/scandir.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sched_cpualloc.o: cc bionic/libc/bionic/sched_cpualloc.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sched_cpucount.o: cc bionic/libc/bionic/sched_cpucount.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sched_getaffinity.o: cc bionic/libc/bionic/sched_getaffinity.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sched_getcpu.o: cc bionic/libc/bionic/sched_getcpu.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/semaphore.o: cc bionic/libc/bionic/semaphore.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/send.o: cc bionic/libc/bionic/send.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/setegid.o: cc bionic/libc/bionic/setegid.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/seteuid.o: cc bionic/libc/bionic/seteuid.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/setjmp_cookie.o: cc bionic/libc/bionic/setjmp_cookie.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/setpgrp.o: cc bionic/libc/bionic/setpgrp.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sigaction.o: cc bionic/libc/bionic/sigaction.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/signal.o: cc bionic/libc/bionic/signal.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sigprocmask.o: cc bionic/libc/bionic/sigprocmask.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sleep.o: cc bionic/libc/bionic/sleep.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/socketpair.o: cc bionic/libc/bionic/socketpair.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/spawn.o: cc bionic/libc/bionic/spawn.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/stat.o: cc bionic/libc/bionic/stat.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strerror.o: cc bionic/libc/bionic/strerror.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/string.o: cc bionic/libc/bionic/string.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strsignal.o: cc bionic/libc/bionic/strsignal.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strtod.o: cc bionic/libc/bionic/strtod.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strtol.o: cc bionic/libc/bionic/strtol.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strtold.o: cc bionic/libc/bionic/strtold.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/swab.o: cc bionic/libc/bionic/swab.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/symlink.o: cc bionic/libc/bionic/symlink.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sync_file_range.o: cc bionic/libc/bionic/sync_file_range.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sysconf.o: cc bionic/libc/bionic/sysconf.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_epoll.o: cc bionic/libc/bionic/sys_epoll.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_msg.o: cc bionic/libc/bionic/sys_msg.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_sem.o: cc bionic/libc/bionic/sys_sem.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_shm.o: cc bionic/libc/bionic/sys_shm.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_signalfd.o: cc bionic/libc/bionic/sys_signalfd.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_statfs.o: cc bionic/libc/bionic/sys_statfs.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_statvfs.o: cc bionic/libc/bionic/sys_statvfs.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_thread_properties.o: cc bionic/libc/bionic/sys_thread_properties.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_time.o: cc bionic/libc/bionic/sys_time.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sysinfo.o: cc bionic/libc/bionic/sysinfo.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/syslog.o: cc bionic/libc/bionic/syslog.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sysprop_helpers.o: cc bionic/libc/bionic/sysprop_helpers.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/system.o: cc bionic/libc/bionic/system.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/system_property_api.o: cc bionic/libc/bionic/system_property_api.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/system_property_set.o: cc bionic/libc/bionic/system_property_set.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/tdestroy.o: cc bionic/libc/bionic/tdestroy.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/termios.o: cc bionic/libc/bionic/termios.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/threads.o: cc bionic/libc/bionic/threads.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/time.o: cc bionic/libc/bionic/time.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/tmpfile.o: cc bionic/libc/bionic/tmpfile.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/umount.o: cc bionic/libc/bionic/umount.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/unlink.o: cc bionic/libc/bionic/unlink.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/usleep.o: cc bionic/libc/bionic/usleep.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/utime.o: cc bionic/libc/bionic/utime.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/utmp.o: cc bionic/libc/bionic/utmp.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/vdso.o: cc bionic/libc/bionic/vdso.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wait.o: cc bionic/libc/bionic/wait.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wchar.o: cc bionic/libc/bionic/wchar.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wcstod.o: cc bionic/libc/bionic/wcstod.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wctype.o: cc bionic/libc/bionic/wctype.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wcwidth.o: cc bionic/libc/bionic/wcwidth.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/fmemopen.o: cc bionic/libc/stdio/fmemopen.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/parsefloat.o: cc bionic/libc/stdio/parsefloat.c
+  compiler = clang
+  flags = $flags_c
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/stdio.o: cc bionic/libc/stdio/stdio.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/stdio_ext.o: cc bionic/libc/stdio/stdio_ext.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/vfscanf.o: cc bionic/libc/stdio/vfscanf.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/vfwscanf.o: cc bionic/libc/stdio/vfwscanf.cpp
+  compiler = clang++
+  flags = $flags_cxx
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/__bionic_clone.o: cc bionic/libc/arch-arm64/bionic/__bionic_clone.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/_exit_with_stack_teardown.o: cc bionic/libc/arch-arm64/bionic/_exit_with_stack_teardown.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/setjmp.o: cc bionic/libc/arch-arm64/bionic/setjmp.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/syscall.o: cc bionic/libc/arch-arm64/bionic/syscall.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/vfork.o: cc bionic/libc/arch-arm64/bionic/vfork.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/oryon/memcpy-nt.o: cc bionic/libc/arch-arm64/oryon/memcpy-nt.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/oryon/memset-nt.o: cc bionic/libc/arch-arm64/oryon/memset-nt.S
+  compiler = clang
+  flags = $flags_asm
+
+build out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/libc_bionic.a: run_rsp out/soong/.intermediates/bionic/libc/libc_bionic_portable_simd_arm64_neon_no_mte/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/portable-simd/memchr.o out/soong/.intermediates/bionic/libc/libc_bionic_portable_simd_arm64_neon_no_mte/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/portable-simd/strchr.o out/soong/.intermediates/bionic/libc/libc_bionic_portable_simd_arm64_neon_no_mte/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/portable-simd/strlen.o out/soong/.intermediates/bionic/libc/libc_bionic_portable_simd_arm64_neon_no_mte/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/portable-simd/strspn.o out/soong/.intermediates/bionic/libc/libc_bionic_portable_simd_arm64_neon_mte/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/portable-simd/memchr.o out/soong/.intermediates/bionic/libc/libc_bionic_portable_simd_arm64_neon_mte/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/portable-simd/strchr.o out/soong/.intermediates/bionic/libc/libc_bionic_portable_simd_arm64_neon_mte/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/portable-simd/strlen.o out/soong/.intermediates/system/core/property_service/libpropertyinfoparser/libpropertyinfoparser/android_arm64_armv8-a_cortex-a53_static_afdo-libc_lto-none_apex10000_sabi/obj/system/core/property_service/libpropertyinfoparser/property_info_parser.o out/soong/.intermediates/bionic/libc/system_properties/libsystemproperties/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/system_properties/context_node.o out/soong/.intermediates/bionic/libc/system_properties/libsystemproperties/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/system_properties/contexts_split.o out/soong/.intermediates/bionic/libc/system_properties/libsystemproperties/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/system_properties/contexts_serialized.o out/soong/.intermediates/bionic/libc/system_properties/libsystemproperties/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/system_properties/prop_area.o out/soong/.intermediates/bionic/libc/system_properties/libsystemproperties/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/system_properties/prop_info.o out/soong/.intermediates/bionic/libc/system_properties/libsystemproperties/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/system_properties/system_properties.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/NetdClientDispatch.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__bionic_get_shell_path.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__cmsg_nxthdr.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__cxa_thread_atexit_impl.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__errno.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__gnu_basename.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__libc_current_sigrtmax.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__libc_current_sigrtmin.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__progname.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/abort.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/abs.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/accept.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/access.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/android_crash_detail.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/android_set_abort_message.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/android_unsafe_frame_pointer_chase.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/arpa_inet.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/assert.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/atexit.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/atof.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_allocator.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_arc4random.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_elf_tls.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_futex.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_netlink.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_systrace.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_time_conversions.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/brk.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/c16rtomb.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/c32rtomb.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/casecmp.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/chmod.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/chown.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/clock.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/clock_getcpuclockid.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/clock_nanosleep.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/clone.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ctype.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/dirent.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/div.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/dup.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/endian.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/env.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/environ.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/err.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/error.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/eventfd.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/exec.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/execinfo.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/exit.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/faccessat.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fchmod.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fchmodat.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fcntl.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fdsan.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fdtrack.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ffs.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fgetxattr.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/flistxattr.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fork.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fpclassify.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fsetxattr.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ftruncate.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ftw.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/futimens.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getcwd.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getentropy.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/gethostname.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getloadavg.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getpagesize.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getpgrp.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getpid.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getpriority.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/gettid.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/get_device_api_level.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/grp_pwd.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/grp_pwd_file.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/heap_zero_init.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/iconv.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ifaddrs.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/inotify_init.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ioctl.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/isatty.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/killpg.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/langinfo.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lchmod.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lchown.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lfs64_support.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/libc_init_common.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/libgen.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/link.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/locale.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lockf.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lstat.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mblen.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mbrtoc16.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mbrtoc32.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/memset_explicit.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mkdir.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mkfifo.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mknod.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mntent.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/netdb.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/net_if.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/netinet_ether.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/netinet_in.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/nl_types.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/open.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pathconf.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pause.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pidfd.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pipe.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/poll.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/posix_fadvise.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/posix_fallocate.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/posix_madvise.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/posix_timers.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/preadv_pwritev.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_atfork.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_attr.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_barrier.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_cond.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_create.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_detach.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_equal.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_exit.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_getaffinity.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_getcpuclockid.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_getschedparam.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_gettid_np.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_internal.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_join.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_key.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_kill.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_mutex.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_once.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_rwlock.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_sigqueue.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_self.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_setname_np.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_setaffinity.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_setschedparam.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_spinlock.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ptrace.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pty.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/raise.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/rand.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/readlink.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/realpath.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/reboot.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/recv.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/recvmsg.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/rename.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/rmdir.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/scandir.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sched_cpualloc.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sched_cpucount.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sched_getaffinity.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sched_getcpu.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/semaphore.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/send.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/setegid.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/seteuid.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/setjmp_cookie.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/setpgrp.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sigaction.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/signal.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sigprocmask.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sleep.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/socketpair.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/spawn.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/stat.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strerror.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/string.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strsignal.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strtod.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strtol.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strtold.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/swab.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/symlink.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sync_file_range.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sysconf.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_epoll.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_msg.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_sem.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_shm.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_signalfd.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_statfs.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_statvfs.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_thread_properties.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_time.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sysinfo.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/syslog.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sysprop_helpers.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/system.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/system_property_api.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/system_property_set.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/tdestroy.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/termios.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/threads.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/time.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/tmpfile.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/umount.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/unlink.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/usleep.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/utime.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/utmp.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/vdso.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wait.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wchar.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wcstod.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wctype.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wcwidth.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/fmemopen.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/parsefloat.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/stdio.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/stdio_ext.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/vfscanf.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/vfwscanf.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/__bionic_clone.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/_exit_with_stack_teardown.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/setjmp.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/syscall.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/vfork.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/oryon/memcpy-nt.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/oryon/memset-nt.o out/soong/.intermediates/external/llvm-libc/llvmlibc/android_arm64_armv8-a_cortex-a53_static_afdo-libc_lto-none_apex10000_sabi/llvmlibc.a
+  cmd = rm -f out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/libc_bionic.a && prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-ar crsPD --format=gnu out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/libc_bionic.a @out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/libc_bionic.a.rsp && prebuilts/clang/host/linux-x86/clang-r596125/bin/llvm-ar cqsL --format=gnu out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/libc_bionic.a out/soong/.intermediates/external/llvm-libc/llvmlibc/android_arm64_armv8-a_cortex-a53_static_afdo-libc_lto-none_apex10000_sabi/llvmlibc.a
+  response = out/soong/.intermediates/bionic/libc/libc_bionic_portable_simd_arm64_neon_no_mte/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/portable-simd/memchr.o out/soong/.intermediates/bionic/libc/libc_bionic_portable_simd_arm64_neon_no_mte/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/portable-simd/strchr.o out/soong/.intermediates/bionic/libc/libc_bionic_portable_simd_arm64_neon_no_mte/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/portable-simd/strlen.o out/soong/.intermediates/bionic/libc/libc_bionic_portable_simd_arm64_neon_no_mte/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/portable-simd/strspn.o out/soong/.intermediates/bionic/libc/libc_bionic_portable_simd_arm64_neon_mte/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/portable-simd/memchr.o out/soong/.intermediates/bionic/libc/libc_bionic_portable_simd_arm64_neon_mte/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/portable-simd/strchr.o out/soong/.intermediates/bionic/libc/libc_bionic_portable_simd_arm64_neon_mte/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/portable-simd/strlen.o out/soong/.intermediates/system/core/property_service/libpropertyinfoparser/libpropertyinfoparser/android_arm64_armv8-a_cortex-a53_static_afdo-libc_lto-none_apex10000_sabi/obj/system/core/property_service/libpropertyinfoparser/property_info_parser.o out/soong/.intermediates/bionic/libc/system_properties/libsystemproperties/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/system_properties/context_node.o out/soong/.intermediates/bionic/libc/system_properties/libsystemproperties/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/system_properties/contexts_split.o out/soong/.intermediates/bionic/libc/system_properties/libsystemproperties/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/system_properties/contexts_serialized.o out/soong/.intermediates/bionic/libc/system_properties/libsystemproperties/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/system_properties/prop_area.o out/soong/.intermediates/bionic/libc/system_properties/libsystemproperties/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/system_properties/prop_info.o out/soong/.intermediates/bionic/libc/system_properties/libsystemproperties/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/system_properties/system_properties.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/NetdClientDispatch.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__bionic_get_shell_path.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__cmsg_nxthdr.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__cxa_thread_atexit_impl.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__errno.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__gnu_basename.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__libc_current_sigrtmax.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__libc_current_sigrtmin.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/__progname.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/abort.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/abs.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/accept.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/access.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/android_crash_detail.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/android_set_abort_message.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/android_unsafe_frame_pointer_chase.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/arpa_inet.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/assert.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/atexit.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/atof.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_allocator.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_arc4random.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_elf_tls.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_futex.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_netlink.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_systrace.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/bionic_time_conversions.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/brk.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/c16rtomb.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/c32rtomb.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/casecmp.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/chmod.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/chown.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/clock.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/clock_getcpuclockid.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/clock_nanosleep.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/clone.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ctype.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/dirent.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/div.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/dup.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/endian.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/env.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/environ.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/err.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/error.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/eventfd.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/exec.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/execinfo.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/exit.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/faccessat.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fchmod.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fchmodat.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fcntl.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fdsan.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fdtrack.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ffs.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fgetxattr.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/flistxattr.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fork.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fpclassify.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/fsetxattr.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ftruncate.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ftw.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/futimens.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getcwd.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getentropy.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/gethostname.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getloadavg.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getpagesize.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getpgrp.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getpid.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/getpriority.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/gettid.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/get_device_api_level.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/grp_pwd.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/grp_pwd_file.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/heap_zero_init.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/iconv.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ifaddrs.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/inotify_init.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ioctl.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/isatty.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/killpg.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/langinfo.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lchmod.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lchown.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lfs64_support.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/libc_init_common.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/libgen.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/link.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/locale.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lockf.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/lstat.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mblen.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mbrtoc16.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mbrtoc32.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/memset_explicit.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mkdir.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mkfifo.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mknod.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/mntent.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/netdb.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/net_if.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/netinet_ether.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/netinet_in.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/nl_types.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/open.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pathconf.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pause.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pidfd.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pipe.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/poll.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/posix_fadvise.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/posix_fallocate.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/posix_madvise.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/posix_timers.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/preadv_pwritev.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_atfork.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_attr.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_barrier.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_cond.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_create.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_detach.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_equal.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_exit.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_getaffinity.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_getcpuclockid.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_getschedparam.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_gettid_np.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_internal.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_join.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_key.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_kill.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_mutex.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_once.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_rwlock.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_sigqueue.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_self.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_setname_np.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_setaffinity.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_setschedparam.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pthread_spinlock.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/ptrace.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/pty.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/raise.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/rand.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/readlink.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/realpath.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/reboot.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/recv.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/recvmsg.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/rename.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/rmdir.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/scandir.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sched_cpualloc.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sched_cpucount.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sched_getaffinity.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sched_getcpu.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/semaphore.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/send.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/setegid.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/seteuid.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/setjmp_cookie.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/setpgrp.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sigaction.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/signal.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sigprocmask.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sleep.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/socketpair.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/spawn.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/stat.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strerror.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/string.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strsignal.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strtod.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strtol.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/strtold.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/swab.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/symlink.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sync_file_range.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sysconf.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_epoll.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_msg.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_sem.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_shm.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_signalfd.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_statfs.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_statvfs.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_thread_properties.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sys_time.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sysinfo.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/syslog.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/sysprop_helpers.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/system.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/system_property_api.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/system_property_set.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/tdestroy.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/termios.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/threads.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/time.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/tmpfile.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/umount.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/unlink.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/usleep.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/utime.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/utmp.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/vdso.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wait.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wchar.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wcstod.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wctype.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/bionic/wcwidth.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/fmemopen.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/parsefloat.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/stdio.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/stdio_ext.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/vfscanf.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/stdio/vfwscanf.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/__bionic_clone.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/_exit_with_stack_teardown.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/setjmp.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/syscall.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/bionic/vfork.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/oryon/memcpy-nt.o out/soong/.intermediates/bionic/libc/libc_bionic/android_arm64_armv8-a_cortex-a53_static_afdo-libc_apex10000_sabi/obj/bionic/libc/arch-arm64/oryon/memset-nt.o
+  suffix = .rsp

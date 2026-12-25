@@ -13,14 +13,14 @@ The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`). 
 
 ### What was run
 
-A small part of Android is kept in this repository as generated elements, for x86_64 and arm64: seven libraries, a benchmark, and the programs in `examples/`.
+A small part of Android is kept in this repository as generated elements, for x86_64 and arm64: seven libraries, a benchmark, and the programs in `examples/`. For arm64 also Android's C library (`libc`, `libm`, `libdl`) and dynamic linker.
 
 | | x86_64 | arm64 (on an x86_64 machine) |
 |---|---|---|
 | `bst build all.bst` | builds | builds |
-| C library used to run the examples | Android 17's, in its workstation build | API level 34, under QEMU |
+| C library used to run the examples | Android 17's, in its workstation build | Android 17's, built here, under QEMU |
 | `hello`, `greet-app`, `smoke` (calls 9 of Android's libraries) | pass | pass |
-| `api37` (calls `sched_getattr()`, new in API level 37) | passes | fails to link, as expected with that C library |
+| `api37` (calls `sched_getattr()`, new in API level 37) | passes | passes |
 
 An earlier version of these programs, with simpler compiler options, also passed on Android 17 emulators (x86_64, with 4 KB and 16 KB pages). Nothing was run on a physical device, and the whole native code of the phone was only built and compared, not run.
 
@@ -49,10 +49,10 @@ tools/run-on-bionic.sh smoke
 
 On a device or emulator, push `system.bst`'s binaries and libraries to `/data/local/tmp` and set `LD_LIBRARY_PATH`.
 
-`tools/run-on-bionic.sh [x86_64|arm64] COMMAND` runs them without a device, using a bionic from Android's prebuilts:
+`tools/run-on-bionic.sh [x86_64|arm64] COMMAND` runs them without a device, on Android 17's C library and dynamic linker:
 
-- **x86_64** uses the workstation build (`linux_bionic`) from the Android 17 runtime SDK. Its memory allocator recurses endlessly when started this way, so `runtime/malloc-shim.bst` replaces `malloc()`. The shim is only for this script and is not in `system.bst`.
-- **arm64** uses the runtime APEX that is checked in at the Android 17 tag. That file is old: its symbols stop at API level 34. This also needs `unzip`, `debugfs` (e2fsprogs) and, on an x86_64 machine, `qemu-aarch64-static`.
+- **x86_64** uses the prebuilt workstation build (`linux_bionic`) from the Android 17 runtime SDK. Its memory allocator recurses endlessly when started this way, so `runtime/malloc-shim.bst` replaces `malloc()`. The shim is only for this script and is not in `system.bst`.
+- **arm64** uses the one for devices, built from source as `runtime/bionic-arm64.bst`. The prebuilt one in the Android 17 tag is of API level 34 and lacks newer functions. On an x86_64 machine this needs `qemu-aarch64-static`.
 
 ## How it fits together
 
@@ -88,7 +88,7 @@ python3 -m tools.bp2bst.android AOSP libz@android_x86_64_silvermont_shared    # 
 pytest tools
 ```
 
-To keep another module in this repository, add it to `android-modules.yaml` and run it with `--selection`. A program of our own goes into `examples/Android.bp` first.
+To keep another module in this repository, add it to a group in `android-modules.yaml` and run it with `--selection`. A program of our own goes into `examples/Android.bp` first.
 
 There is an element for each variant of a module, one for each directory with headers that others include, and one for the sources of each Rust crate. The first kind has a ninja file next to it with the commands for its files. Outputs are at the same paths as Soong's (`out/soong/.intermediates/...`), since some of these paths end up in the files.
 
