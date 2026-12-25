@@ -21,6 +21,7 @@ import sys
 from typing import Dict, Iterable, Iterator, List, Tuple
 
 _HEADER = re.compile(r"# (Module|Variant|Type|Defined):\s*(.*)")
+_ANY_HEADER = re.compile(r"# (Module|Variant|Type|Factory|Defined):")
 _MODULE_VARIABLE = re.compile(r"\$\{m\.[^}]*?\.([^.}]+)\}")
 _SEPARATORS = {"|": "implicit", "||": "order_only", "|@": "validations"}
 
@@ -40,6 +41,25 @@ def logical_lines(lines: Iterable[str]) -> Iterator[str]:
         parts = []
     if parts:
         yield "".join(parts)
+
+
+def join_headers(lines: Iterable[str]) -> Iterator[str]:
+    """The lines, with the headers joined whose value Soong puts on the next line because it is long."""
+    header = None
+    for line in lines:
+        if header is not None:
+            if line.startswith("# ") and not _ANY_HEADER.match(line):
+                yield f"{header} {line[2:]}"
+                header = None
+                continue
+            yield header
+            header = None
+        if line.startswith("#") and _ANY_HEADER.fullmatch(line.rstrip()):
+            header = line.rstrip()
+        else:
+            yield line
+    if header is not None:
+        yield header
 
 
 def _split_words(text: str) -> List[str]:
@@ -90,7 +110,7 @@ def read(paths: Iterable[str], needed: set, on_module) -> Dict[str, Dict]:
         target: Dict[str, str] = {}
         wanted = in_module = False
         with open(path, encoding="utf-8", errors="surrogateescape") as f:
-            for line in logical_lines(f):
+            for line in join_headers(logical_lines(f)):
                 if line.startswith("#"):
                     match = _HEADER.match(line)
                     if match is None:
@@ -111,7 +131,7 @@ def read(paths: Iterable[str], needed: set, on_module) -> Dict[str, Dict]:
                 if in_module and not wanted:
                     continue
                 if line.startswith(" "):
-                    key, _, value = line.strip().partition(" = ")
+                    key, _, value = line.lstrip(" ").partition(" = ")
                     target[key] = _MODULE_VARIABLE.sub(r"${m.\1}", value)
                 elif line.startswith("build "):
                     if module is None:
