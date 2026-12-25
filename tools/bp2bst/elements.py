@@ -36,6 +36,7 @@ PROVIDED = {
     "prebuilts/clang/host/linux-x86/clang-r596125/lib/libclang.so": "android-tools/libclang.bst",
     "prebuilts/clang/host/linux-x86/": "android-tools/clang.bst",
     "prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8/": "android-tools/host-sysroot.bst",
+    "prebuilts/build-tools/common/flex/": "android-tools/flex-headers.bst",
     "prebuilts/build-tools/": "android-tools/base.bst",
     "build/soong/scripts/": "android-tools/base.bst",
     "build/soong/cc/config/": "android-tools/base.bst",
@@ -80,6 +81,13 @@ OTHER_INCLUDES = {
     "external/eigen/blas": ["external/eigen/Eigen/**/*"],
     "external/eigen/lapack": ["external/eigen/Eigen/**/*"],
     "external/flac/src/libFLAC": ["external/flac/src/libFLAC/deduplication/*.c"],
+    "external/libaom": ["external/libaom/**/*.asm"],
+    "external/mksh/src": ["external/mksh/src/*.gen"],
+    "external/strace/linux/x86_64": ["external/strace/linux/i386/*.c"],
+    "external/swiftshader/third_party/SPIRV-Headers/include": [
+        "external/swiftshader/third_party/SPIRV-Headers/include/**/*.hpp11"],
+    "frameworks/av/media/module/codecs/amrwb/enc/inc": ["frameworks/av/media/module/codecs/amrwb/enc/inc/*.tab"],
+    "libcore/ojluni/src/main/native": ["external/fdlibm/fdlibm.h"],
     "external/libvpx": ["external/libvpx/third_party/x86inc/*.asm"],
     "external/skia": ["external/skia/src/sksl/generated/*.sksl"],
     "hardware/interfaces/biometrics/common/config/include": ["hardware/interfaces/biometrics/common/util/include/util/Util.h"],
@@ -540,7 +548,7 @@ class Elements:
             labels[name] = self._genrule_sources(module, properties, variant, [name])
         for path in outs:
             labels[path.relative] = [path]
-        gen_dir = self.flags.gen_dir(module, variant)
+        gen_dir = self.flags.gen_dir(module, variant, *(["gensrcs"] if module.type == "gensrcs" else []))
 
         def replacement(match):
             name = match[1] or match[2]
@@ -801,6 +809,7 @@ class Elements:
             for path in self.files.find(f"{directory_}/*"):
                 if INCLUDED.search(path):
                     need(path, depends)
+        has_asm = any(p.endswith(".asm") for s in recipe.steps for p in s.ins)
         for path in unique(recipe.include_dirs + self._source_dirs(recipe)):
             if path == os.path.join(os.path.dirname(self.clang), "include"):
                 depends[LLVM_HEADERS] = None
@@ -814,7 +823,8 @@ class Elements:
                 depends[self.headers_name(other)] = None
             staged = tuple(d + "/" for d in reached)
             for other in reached:
-                others = [p for pattern in OTHER_INCLUDES.get(other, []) for p in self.files.find(pattern)]
+                others = [p for pattern in OTHER_INCLUDES.get(other, []) for p in self.files.find(pattern)
+                          if has_asm or not p.endswith(".asm")]
                 for extra in self._extra_includes(other) + others:
                     if not extra.startswith(staged) or not HEADER.search(extra):
                         need(extra, depends)
