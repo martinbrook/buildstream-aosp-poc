@@ -581,11 +581,11 @@ class JavaResolver(NativeResolver):
         if found is None:
             return None, variant
         if found.type in CC_TYPES | RUST_TYPES | {"ndk_library"}:
-            if module.type not in JAVA_TYPES:
+            if module.type in CC_TYPES | RUST_TYPES | {"ndk_library"}:
                 return super().resolve(module, variant, dep)
             target = dep.target or self.first_target(variant.target.is_device)
             apex = variant.apex if dep.kind in SAME_APEX else ""
-            native = CcVariant(target, sdk=dep.sdk, apex=self.shared_apex_variation(module, apex))
+            native = CcVariant(target, variant.image, sdk=dep.sdk, apex=self.shared_apex_variation(module, apex))
             return super().resolve(module, native, dep)
         if found.type in ("apex", "apex_test", "prebuilt_apex", "apex_set"):
             return found, CcVariant(common(variant.target), apex=found.name)

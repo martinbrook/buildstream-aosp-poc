@@ -306,7 +306,7 @@ class Tree:
 
     def _insert(self, entry: TreeModule) -> bool:
         modules = self.modules[entry.namespace]
-        key = self._key(entry)
+        key = self.unique_name(entry)
         if key in modules:
             self.problems.append(f"{entry} is defined by {modules[key]} already")
             return False
@@ -314,7 +314,7 @@ class Tree:
         return True
 
     @staticmethod
-    def _key(module: TreeModule) -> str:
+    def unique_name(module: TreeModule) -> str:
         """The name that Soong gives to a module, to tell apart those with the same name."""
         if module.is_prebuilt:
             return f"prebuilt_{module.name}"

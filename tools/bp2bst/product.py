@@ -67,6 +67,9 @@ def from_soong_variables(variables: Dict[str, Any]) -> Product:
         cfi_exclude_paths=variables.get("CFIExcludePaths") or [],
         sanitize_device=variables.get("SanitizeDevice") or [],
         afdo_profiles=dict(p.split(":", 1) for p in variables.get("AfdoProfiles") or []),
+        aconfig_value_sets=(variables.get("ReleaseAconfigValueSets") or []) + [
+            name for release in flags.get("RELEASE_ACONFIG_EXTRA_RELEASE_CONFIGS", "").split()
+            for name in flags.get(f"RELEASE_ACONFIG_VALUE_SETS_{release}", "").split()],
         boot_jars=variables.get("BootJars") or [],
         apex_boot_jars=variables.get("ApexBootJars") or [],
         nonpublic_framework_api=bool(soong_config.get("ANDROID", {}).get("include_nonpublic_framework_api")),

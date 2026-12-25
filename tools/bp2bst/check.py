@@ -12,7 +12,7 @@ REFERENCE is a directory with data from a Soong build:
     deps.tsv.gz       name, variant, dependency, its variant, tag
 
 "variants" compares operating systems, partitions and architectures, "deps" what each
-variant of a C, C++, Rust or Java module needs of other modules, and how that is linked. "reachable"
+variant of a module needs of other modules, and how that is linked. "reachable"
 counts what a module, by default the device, needs directly or indirectly.
 """
 
@@ -28,7 +28,8 @@ import sys
 
 from .cc_deps import CC_TYPES, SYSTEM_LIBRARIES, CcVariant
 from .evaluator import EvalError
-from .java_deps import JAVA_TYPES, OVERRIDE_TYPES, JavaResolver, common
+from .java_deps import JAVA_TYPES, OVERRIDE_TYPES, common
+from .other_deps import OtherResolver
 from .product import load_soong_variables
 from .rust_deps import RUST_TYPES
 from .tree import NAME_SUFFIXES, Tree
@@ -135,8 +136,8 @@ def check_deps(args):
     targets = {(t.os, t.variation): t for t in product.targets}
     arches = sorted({t.variation for t in product.targets}, key=len, reverse=True)
     tree = load_tree(args, product)
-    resolver = JavaResolver(tree, product.config, product.settings, product.targets)
-    linkable = CC_TYPES | RUST_TYPES | JAVA_TYPES
+    resolver = OtherResolver(tree, product.config, product.settings, product.targets)
+    code = CC_TYPES | RUST_TYPES | {"ndk_library"}
     targets.update({(t.os, COMMON): common(t) for t in product.targets if not t.native_bridge})
     overrides = sorted((m.name for m in tree.all_modules() if m.type in OVERRIDE_TYPES), key=len, reverse=True)
     modules = {}
@@ -155,7 +156,7 @@ def check_deps(args):
     for name, _, directory, variant in read_tsv(os.path.join(args.reference, "variants.tsv.gz")):
         # The types in the reference do not tell what the modules that others create are
         module = modules.get((name, directory))
-        if module is not None and module.type in linkable | {"ndk_library"} \
+        if module is not None and not INFORMATION.match(module.type) \
                 and (only is None or (name, variant) in only):
             variants[name, variant].append(module)
     edges = collections.defaultdict(list)
@@ -163,7 +164,7 @@ def check_deps(args):
         if (name, variant) in variants and tag not in OTHER_TAGS and dep != "all_apex_contributions":
             edges[name, variant].append((plain(dep), dep_variant, tag))
 
-    results = {"C, C++ and Rust": collections.Counter(), "Java": collections.Counter()}
+    results = {"C, C++ and Rust": collections.Counter(), "Java": collections.Counter(), "Others": collections.Counter()}
     problems = collections.defaultdict(list)
     counts = collections.Counter()
 
@@ -178,7 +179,7 @@ def check_deps(args):
         if others:
             continue
         java = module.type in JAVA_TYPES
-        common_code = java and (not variant or f"_{COMMON}" in variant)
+        common_code = module.type not in code and (not variant or f"_{COMMON}" in variant)
         parsed = (parse_java_variant(variant, targets, overrides) if common_code
                   else parse_variant(variant, targets, arches))
         if parsed is None or parsed.name != variant:
@@ -191,7 +192,7 @@ def check_deps(args):
             record("error", f"{label}: {error}")
             continue
         theirs = collections.defaultdict(set)
-        if not java and resolver.properties(module, parsed.target).bool("static_executable"):
+        if module.type in code and resolver.properties(module, parsed.target).bool("static_executable"):
             # Soong also names the shared libraries, without using them
             edges[name, variant] = [e for e in edges[name, variant]
                                     if e[0] not in SYSTEM_LIBRARIES or "_shared" not in e[1]]
@@ -207,7 +208,7 @@ def check_deps(args):
                 bad = bad or dep.kind != "required"
             elif dep.kind == "profile":
                 exact.add((dep_name, f"android_{parsed.target.variation}"))
-            elif found is None or found.type not in linkable or module.type == "ndk_library" or dep.kind == "required":
+            elif found is None or INFORMATION.match(found.type) or module.type == "ndk_library" or dep.kind == "required":
                 exact |= {(dep_name, v) for v in theirs[dep_name]}
             elif resolved.name in theirs[dep_name]:
                 exact.add((dep_name, resolved.name))
@@ -222,7 +223,7 @@ def check_deps(args):
             elif (dep, dep_variant) not in exact:
                 bad = True
                 record(f"variant only in reference: {tag}", f"{label}: {dep} {dep_variant}")
-        results["Java" if java else "C, C++ and Rust"]["different" if bad else "same"] += 1
+        results["Java" if java else "C, C++ and Rust" if module.type in code else "Others"]["different" if bad else "same"] += 1
     for language, result in results.items():
         print(f"Variants of {language}:", dict(result))
     for result, count in counts.most_common():
