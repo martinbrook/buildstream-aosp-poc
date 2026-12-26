@@ -470,10 +470,16 @@ class Elements:
 
     def _java(self, module: TreeModule, properties: Properties, variant: CcVariant) -> Recipe:
         recipe, info = Recipe(), self.java.info(module, variant)
+        needed, unused = set(), set()
+        for action in reversed(info.actions):
+            if action.rule in UNUSED and not needed.intersection(action.outs):
+                unused.update(action.outs)
+            else:
+                needed.update(action.ins, action.implicits)
         for action in info.actions:
             if action.rule == "writeFile":
                 recipe.texts[action.outs[0]] = action.vars["content"] + "\n"
-            elif action.rule not in UNUSED and (action.rule != R8_RULES or variant.target.is_device):
+            elif not unused.intersection(action.outs) and (action.rule != R8_RULES or variant.target.is_device):
                 recipe.steps.append(self._java_step(action, module))
         if not variant.target.is_device and (module.type in JAVA_BINARY_TYPES or module.name in JAVA_TOOLS):
             self._install_java(module, properties, variant, info.output, recipe)
@@ -1070,7 +1076,7 @@ class Elements:
             for path in step.ins:
                 need(path, depends)
                 owner = self._owner(path) if path.startswith("out/") else None
-                if owner in self.recipes and owner != directory and not self._makes(owner, path):
+                if owner in self.recipes and not self._makes(owner, path):
                     self.missing.setdefault(name, set()).add(path)
         for path in recipe.uses:
             need(path, depends)

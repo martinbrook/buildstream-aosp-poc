@@ -6,6 +6,7 @@ import unittest
 
 import yaml
 
+from tools.bp2bst.cc_actions import Action
 from tools.bp2bst.cc_deps import CcVariant
 from tools.bp2bst.cc_flags import CcFlags
 from tools.bp2bst.elements import Elements, response_escape
@@ -14,6 +15,7 @@ from tools.bp2bst.generate import Settings
 from tools.bp2bst.generators import Recipe, Step, one_line
 from tools.bp2bst.git_tree import GitTree
 from tools.bp2bst.java_actions import JavaActions
+from tools.bp2bst.java_module import JavaInfo
 from tools.bp2bst.other_deps import OtherResolver
 from tools.bp2bst.parser import parse_string
 from tools.bp2bst.tests.test_cc_actions import PLAIN
@@ -228,6 +230,20 @@ class ElementsTest(ProjectsTest):
             self._write(f'genrule {{ name: "x", out: ["o"], cmd: "{command}touch $(out)" }}', CcVariant(HOST))
             element = self._element("android/modules/d/x/linux_glibc_x86_64.bst")
             self.assertEqual(expected, element["config"].get("directories"))
+
+    def test_unused_steps(self):
+        """These are only made when another step of the module reads their files."""
+        elements = self._write("""
+            genrule { name: "x", out: ["o"], cmd: "touch $(out)" }
+            java_library { name: "j", srcs: ["A.java"], sdk_version: "none", system_modules: "none" }""", CcVariant(HOST))
+        module, used = elements.resolver.tree.find("j"), Action("Cp", ["out/b"], ["out/a"])
+        for actions, expected in (([], []), ([used], ["out/a", "out/b"])):
+            info = JavaInfo()
+            info.actions = [Action("aapt2Convert", ["out/a"], ["d/a.c"], {"format": "proto", "flags": ""})] + actions
+            elements.java.info = lambda *_, info=info: info
+            elements._tool = lambda *_: "tool"
+            steps = elements._java(module, elements.resolver.properties(module, HOST), CcVariant(DEVICE)).steps
+            self.assertEqual(expected, [o for s in steps for o in s.outs])
 
     def test_library_with_only_headers(self):
         for name, expected in (("j", True), ("http_engine_java_classes_stub", False)):

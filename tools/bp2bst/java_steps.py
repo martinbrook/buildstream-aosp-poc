@@ -189,8 +189,9 @@ RULES: Dict[str, Tuple[str, Optional[str]]] = {
     "zipalign": (f"if ! {BIN}/zipalign -c -p 4 $in > /dev/null; then {BIN}/zipalign -f -p 4 $in $out; "
                  "else cp -f $in $out; fi", None),
 }
-# Files that no other module and no image needs: libraries for other build systems, parts of app bundles, and lists for
-# checking APEXes that also run on Android 11, of which there are none. The one of the virt APEX can't be made.
+# Steps for files that no other module and no image needs, unless another step reads them: libraries for other build
+# systems, parts of app bundles, and lists for checking APEXes that also run on Android 11, of which there are none. The
+# list of the virt APEX can't be made.
 UNUSED = {"aapt2Convert", "aapt2ExtractExtraPackages", "buildAAR", "buildBundleModule", "bundleMungeDexJar",
           "bundleMungePackage", "hiddenAPISignaturePatterns"}
 # Tools with other files that they need, and those that are not made by the module of the same name
