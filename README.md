@@ -217,4 +217,7 @@ Buildbarn and remote execution were **not revisited** for Android 17. The earlie
 - [ ] Booting the phone
 - [ ] Remote execution
 
-Possible after that: a second output of the generator, for Bazel.
+Possible after that, see [PLAN.md](PLAN.md):
+
+- a second output of the generator, for Bazel
+- the prebuilt compilers and tools, built with BuildStream too
