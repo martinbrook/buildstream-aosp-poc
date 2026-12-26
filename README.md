@@ -127,6 +127,8 @@ The planning can be checked without building anything, against lists from a Soon
 
 `tools/bp2bst/java_actions.py` works out the steps, and `java_steps.py` has a command for each kind of step. `python3 -m tools.bp2bst.check java-commands` compares them with Soong's.
 
+The notice of licences in libcore (`gen_notice`) is a stand-in: it joins the licence texts of libcore only. Soong's covers everything the libraries are made from. So `libcore-NOTICES.txt`, and the stubs of the ART module that contain it, differ from Soong's until there is metadata about licences.
+
 ## Comparing with Soong
 
 ```bash

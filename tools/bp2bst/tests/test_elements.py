@@ -202,6 +202,16 @@ class ElementsTest(ProjectsTest):
         step, = elements._others[f"{top}/f/aconfig-flags"]().steps
         self.assertEqual((step.outs, step.ins[0]), ([text], f"{top}/f/f.aconfig.pb"))
 
+    def test_notice(self):
+        elements = self._write("""
+            license { name: "l", license_text: ["LICENSE", "NOTICE"] }
+            genrule { name: "x", out: ["o"], cmd: "touch $(out)" }
+            java_library { name: "j", srcs: ["A.java"] }
+            gen_notice { name: "n", for: ["j"], stem: "N", suffix: ".txt" }""", CcVariant(HOST))
+        step, = elements.generators.notice(elements.resolver.tree.find("n")).steps
+        self.assertEqual(step.outs, ["out/soong/.intermediates/d/n/android_common/N.txt"])
+        self.assertEqual(step.ins, ["d/LICENSE", "d/NOTICE"])
+
     def test_one_line(self):
         command = "printf '%s\\n' a | tr -d '\n' && echo \"$0\""
         self.assertEqual(one_line("a b"), "a b")
