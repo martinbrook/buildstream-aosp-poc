@@ -46,6 +46,7 @@ def chunks(items: List[str], size: int) -> List[List[str]]:
 @dataclass
 class Contents:
     files: Dict[str, Installed] = field(default_factory=dict)  # by their paths in the partition
+    makers: Dict[str, Node] = field(default_factory=dict)  # where each of these is from
     modules: List[Node] = field(default_factory=list)  # all that are on it, and that these need
     owners: Set[str] = field(default_factory=set)  # those that have files on it
 
@@ -58,6 +59,7 @@ class Filesystems:
         self.variables = self.resolver.settings.variables
         flags.file_types.update(dict.fromkeys(FILESYSTEM_TYPES, self.outputs))
         self._contents: Dict[Tuple[str, bool], Contents] = {}
+        self._recipes: Dict[str, Tuple[Recipe, List[str]]] = {}
 
     def _own(self, module: TreeModule, variant: CcVariant) -> Properties:
         return self.resolver._packaging(module, variant.target)
@@ -126,6 +128,8 @@ class Filesystems:
                         path = os.path.join(below, file.path)
                         result.owners.add(file.owner)
                         file = replace(file, path=path)
+                        if path not in found:
+                            result.makers[path] = node
                         before = found.setdefault(path, file)
                         if (before.source, before.link) != (file.source, file.link):
                             raise Unsupported(f"{module.name}: {path} of {before.owner} and {file.owner}")
@@ -140,6 +144,19 @@ class Filesystems:
     # ---- How to make one -----------------------------------------------------------
 
     def recipe(self, module: TreeModule, variant: CcVariant) -> Recipe:
+        return self._made(module, variant)[0]
+
+    def generated(self, module: TreeModule, variant: CcVariant) -> List[str]:
+        """The files that are only made for the image, with their partition."""
+        return self._made(module, variant)[1]
+
+    def _made(self, module: TreeModule, variant: CcVariant) -> Tuple[Recipe, List[str]]:
+        key = self.flags.out_dir(module, variant)
+        if key not in self._recipes:
+            self._recipes[key] = self._make(module, variant)
+        return self._recipes[key]
+
+    def _make(self, module: TreeModule, variant: CcVariant) -> Tuple[Recipe, List[str]]:
         """See GenerateAndroidBuildActions()."""
         own, steps = self._own(module, variant), []
         name, kind = own.string("partition_name") or module.name, own.string("type") or "ext4"
@@ -181,7 +198,10 @@ class Filesystems:
             steps += self._image(module, variant, own, name, partition, kind, root, stamp, out)
         if own.string("avb_private_key"):
             steps.append(self.public_key(module, variant, own.string("avb_private_key"), out(f"{name}.avbpubkey")))
-        return Recipe(steps)
+        inside = f"{staging.base}/"
+        generated = [f"{partition}/{p.removeprefix(inside)}" if p.startswith(inside) else f"root/{os.path.relpath(p, staging.root)}"
+                     for p in staging.added]
+        return Recipe(steps), generated
 
     @staticmethod
     def staging_step(staging: "Staging", stamp: str) -> Step:
@@ -231,6 +251,7 @@ class Filesystems:
         staging.commands += [f"mkdir -p {staging.root}/{d}" for d in own.strings("dirs")]
         for link in own.maps("symlinks"):
             path = f"{staging.root}/{link.string('name').strip()}"
+            staging.added.append(path)
             staging.commands += [
                 f'(! [ -e {path} -o -L {path} ] || (echo "{path} already exists from an earlier stage of the build" && exit 1))',
                 f"mkdir -p {os.path.dirname(path)}", f"ln -sf {shell_escape(link.string('target').strip())} {path}"]
@@ -477,6 +498,7 @@ class Staging:
         self.root, self.base = root, base  # the files of the partition go below base, which can be root itself
         self.commands: List[str] = [f"rm -rf {root}", f"mkdir -p {root}"]
         self.sources: List[str] = []
+        self.added: List[str] = []  # the files that are only made for the image
         self.unpacks = False
 
     def copy(self, files: Dict[str, Installed]):
@@ -504,3 +526,4 @@ class Staging:
         place = os.path.join(self.base, path)
         self.commands += [f"mkdir -p {os.path.dirname(place)}", f"{command} {source} {place}"]
         self.sources.append(source)
+        self.added.append(place)

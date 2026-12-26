@@ -119,7 +119,7 @@ def generate(args, files: GitTree, parser: argparse.ArgumentParser) -> int:
     for argument in () if args.selection else args.modules:
         name, _, variant = argument.partition("@")
         module = tree.find(name)
-        java = module is not None and module.type in JAVA_TYPES
+        java = module is not None and (module.type in JAVA_TYPES or variant.endswith("_common"))
         common = {(t.os, "common"): t for t in map(resolver.common_target, (True, False))}
         variant = parse_java_variant(variant, common, []) if java else parse_variant(variant, targets, arches)
         if module is None or variant is None:
@@ -131,7 +131,7 @@ def generate(args, files: GitTree, parser: argparse.ArgumentParser) -> int:
         graph = walk(resolver, [(m, CcVariant(target)) for m in tree.all_modules() if m.type == "android_device"])
         kinds = [("native", CC_TYPES | RUST_TYPES | BPF_TYPES | {"ndk_library"})] * args.native
         kinds += [("java", JAVA_TYPES)] * args.java
-        kinds += [("packaging", POLICY_TYPES | elements.small_files.makers.keys()), ("apexes", {"apex", "apex_vndk"}),
+        kinds += [("packaging", POLICY_TYPES | {"notice_xml"} | elements.small_files.makers.keys()), ("apexes", {"apex", "apex_vndk"}),
                   ("images", FILESYSTEM_TYPES | elements.images.makers.keys())] * args.packaging
         for group, types in kinds:
             groups[group] = []

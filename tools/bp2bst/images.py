@@ -5,6 +5,7 @@ build/soong/filesystem.
 """
 
 import os
+import shlex
 from typing import Callable, Dict, List, Optional, Tuple
 
 from .cc_actions import unique
@@ -162,7 +163,7 @@ class Images:
                         f" --os_patch_level {self.variables['Platform_security_patch']}")
         add("dtb", own.string("dtb_prebuilt"))
         if own.strings("cmdline"):
-            command += f" --{'vendor_' * (kind == 'vendor_boot')}cmdline {shell_escape(' '.join(own.strings('cmdline')))}"
+            command += f" --{'vendor_' * (kind == 'vendor_boot')}cmdline {shlex.quote(' '.join(own.strings('cmdline')))}"
         command += f" --header_version {own.string('header_version')}"
         if own.string("ramdisk_module"):
             ramdisk = self._image_of(*self._other(module, variant, own.string("ramdisk_module")))

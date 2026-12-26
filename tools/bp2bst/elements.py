@@ -32,6 +32,7 @@ from .java_module import FRAMEWORK_AIDL, HIDDEN_API_FLAGS, NON_UPDATABLE_FRAMEWO
 from .licenses import Licenses
 from .java_preopt import ASSUMED, COLLECTOR, EMPTY, KERNEL, OPTIONS, PROFILE_CODE, SERVER_JARS
 from .java_steps import UNUSED, step_of, tools_of
+from .notices import Notices
 from .other_deps import FILESYSTEM_TYPES, GENRULE_TYPES
 from .properties import Properties
 from .rust_actions import Actions
@@ -177,6 +178,7 @@ class Elements:
         self.apexes = Apexes(self.flags, java, actions.build, self._tool, self.licenses, self._java_step)
         installs = Installs(self.flags, java, self.small_files, self.apexes, self.licenses)
         self.filesystems = Filesystems(self.flags, installs, self.apexes, self.small_files, self._tool)
+        self.notices = Notices(self.flags, self.filesystems, java, actions, self.licenses, self._tool)
         self.images = Images(self.flags, self.filesystems, self.small_files, self._tool)
         self.flags.file_types.update(dict.fromkeys(BINARY_TYPES | RUST_BINARY_TYPES, self._program))
         self.clang = f"{clang_dir}/bin"
@@ -298,6 +300,8 @@ class Elements:
             return self.apexes.recipe(module, variant)
         if module.type in FILESYSTEM_TYPES:
             return self.filesystems.recipe(module, variant)
+        if module.type == "notice_xml":
+            return self.notices.recipe(module, variant)
         if module.type in self.images.makers:
             return self.images.recipe(module, variant)
         if module.type == "gensrcs":
