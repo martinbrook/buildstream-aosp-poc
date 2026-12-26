@@ -222,6 +222,13 @@ class ElementsTest(ProjectsTest):
             self.assertEqual(expected, "prebuilts/build-tools/path/linux-x86/unzip" in step.ins)
         self.assertEqual("android-tools/unzip.bst", elements._provider("prebuilts/build-tools/path/linux-x86/unzip"))
 
+    def test_other_directories(self):
+        """Commands can only write to the directories that an element names."""
+        for command, expected in (("mkdir -p out/empty && ", ["out/empty"]), ("", None)):
+            self._write(f'genrule {{ name: "x", out: ["o"], cmd: "{command}touch $(out)" }}', CcVariant(HOST))
+            element = self._element("android/modules/d/x/linux_glibc_x86_64.bst")
+            self.assertEqual(expected, element["config"].get("directories"))
+
     def test_library_with_only_headers(self):
         for name, expected in (("j", True), ("http_engine_java_classes_stub", False)):
             elements = self._write("""

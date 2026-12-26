@@ -3,7 +3,7 @@
 What the element depends on, and its sources, are staged at their places in the
 tree, below %{aosp-root}. The only places that can be written to are the
 directory for the output, as given with ``output``, and those of files made
-elsewhere, as given with ``installs``.
+elsewhere, as given with ``installs`` and ``directories``.
 
 .. code:: yaml
 
@@ -19,6 +19,10 @@ elsewhere, as given with ``installs``.
      # Copies of files of the output, relative to the top of the tree. A file that is made elsewhere is its own copy.
      installs:
        out/host/linux-x86/bin/x: out/soong/.intermediates/system/x/x/linux_glibc_x86_64/x
+
+     # Other directories that commands need, relative to the top of the tree. What is written there is not kept.
+     directories:
+     - out/empty
 """
 
 import os
@@ -33,10 +37,11 @@ class AospNinjaElement(Element):
     BST_FORBID_RDEPENDS = False
 
     def configure(self, node):
-        node.validate_keys(["ninja-file", "output", "installs"])
+        node.validate_keys(["ninja-file", "output", "installs", "directories"])
         self.ninja_file = node.get_str("ninja-file")
         self.output = node.get_str("output")
         installs = node.get_mapping("installs", {})
+        self.directories = node.get_str_list("directories", [])
         self.installs = {target: installs.get_str(target) for target in installs.keys()}
 
     def preflight(self):
@@ -44,13 +49,16 @@ class AospNinjaElement(Element):
 
     def get_unique_key(self):
         # Changed with the commands below
-        return {"version": 1, "ninja-file": self.ninja_file, "output": self.output, "installs": self.installs}
+        key = {"version": 1, "ninja-file": self.ninja_file, "output": self.output, "installs": self.installs}
+        if self.directories:  # not in the key of all others, which would build them again
+            key["directories"] = self.directories
+        return key
 
     def configure_sandbox(self, sandbox):
         self.root = self.get_variable("aosp-root")
         self.install_root = self.get_variable("install-root")
         sandbox.set_work_directory(self.root)
-        for directory in self._writable():
+        for directory in self._writable() + self.directories:
             sandbox.mark_directory(os.path.join(self.root, directory))
         sandbox.mark_directory(self.install_root)
         sandbox.set_environment(self.get_environment())

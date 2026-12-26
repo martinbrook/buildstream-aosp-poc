@@ -25,7 +25,7 @@ from .java_actions import JavaActions
 from .java_classpath import HIDDEN_API_FILES
 from .java_deps import BINARY_TYPES as JAVA_BINARY_TYPES, JAVA_TYPES
 from .java_module import FRAMEWORK_AIDL, HIDDEN_API_FLAGS, NON_UPDATABLE_FRAMEWORK_AIDL
-from .java_preopt import ASSUMED, COLLECTOR, KERNEL, OPTIONS, PROFILE_CODE, SERVER_JARS
+from .java_preopt import ASSUMED, COLLECTOR, EMPTY, KERNEL, OPTIONS, PROFILE_CODE, SERVER_JARS
 from .java_steps import UNUSED, step_of, tools_of
 from .other_deps import GENRULE_TYPES
 from .properties import Properties
@@ -1119,6 +1119,8 @@ class Elements:
         if files:
             lines += ["- kind: aosp_tree", "  files:"] + [f"  - {_quote(p)}" for p in files]
         lines += ["", "config:", f"  ninja-file: {_quote(os.path.basename(ninja))}", f"  output: {_quote(directory)}"]
+        if any(f" {EMPTY}" in s.command for s in recipe.steps):
+            lines += ["  directories:", f"  - {EMPTY}"]
         elsewhere = {p: p for p in made if not p.startswith(directory + "/")}
         if elsewhere.keys() - recipe.installs.keys():
             recipe.installs.update(sorted(elsewhere.items()))
