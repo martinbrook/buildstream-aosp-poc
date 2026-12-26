@@ -178,8 +178,12 @@ class Licenses:
         if compiler is not None:
             direct.append((compiler, CcVariant(self.resolver.first_target(device=False))))
         listed = self._closure(direct, lambda m, v: self._deps_of(m, v)[1])
+        return self._made_of(listed)
+
+    def _made_of(self, nodes: Iterable[Node]) -> List[Part]:
+        """The licences of modules, and of what these are made from."""
         result: Set[Part] = set()
-        for module, theirs in self._closure(listed, lambda m, v: self._deps_of(m, v)[0]):
+        for module, theirs in self._closure(nodes, lambda m, v: self._deps_of(m, v)[0]):
             if self.of(module).texts:
                 result.add(self._part(module, theirs))
         return sorted(result, key=lambda p: (p.licence.texts, p.licence.package, p.project, p.name, p.licence.kinds))
@@ -196,27 +200,37 @@ class Licenses:
     def notice(self, module: TreeModule, variant: CcVariant, installed: List[str], strip: List[str]) -> Step:
         """The page with all licences, for the package that these files are installed for."""
         output, directory = self.flags.out_dir(module, variant, "NOTICE.html.gz"), self.flags.out_dir(module, variant, "licenses")
-        writer, reader = (self._tool(t, module) for t in ("build_license_metadata", "htmlnotice"))
         parts, own = self.parts(module, variant), self._part(module, variant)
-        paths = [f"{directory}/{number}/{part.name}/meta_lic" for number, part in enumerate(parts)]
+        paths = self._paths(directory, parts)
         root = self.flags.out_dir(module, variant, "meta_lic")
-
-        def write(path: str, part: Part, more: Iterable[str] = ()) -> str:
-            values = [("-r", part.project), ("-p", part.licence.package), *(("-k", k) for k in part.licence.kinds),
-                      *(("-c", c) for c in part.licence.conditions), *(("-n", t) for t in part.licence.texts)]
-            options = [f"{name} {shlex.quote(value)}" for name, value in values if value]
-            return f"mkdir -p {os.path.dirname(path)} && {HOST_OUT}/bin/build_license_metadata -o {path} " + " ".join(
-                [*options, *more])
-
-        # The programs find the project of a file by these directories
-        projects = sorted({p for part in [own, *parts] for p in (
-            part.project, *(self.files.project_of(f) or "" for f in part.licence.files)) if p})
-        lines = [f"mkdir -p {' '.join(f'{p}/.git' for p in projects)}", *map(write, paths, parts)]
-        lines.append(write(root, own, [*(f"-d {p}" for p in paths), *(f"-i {shlex.quote(p)}" for p in installed),
-                                       "--is_container"]))
+        lines = [*map(self._write, paths, parts), self._write(
+            root, own, [*(f"-d {p}" for p in paths), *(f"-i {shlex.quote(p)}" for p in installed), "--is_container"])]
         prefixes = " ".join(f"--strip_prefix {p}" for p in strip)
-        needed = sorted({f for part in [own, *parts] for f in part.licence.files} | {
-            f for p in projects for f in self._metadata(p)})
-        return Step(f"rm -rf {directory} && . {output}.commands && {HOST_OUT}/bin/htmlnotice -o {output} "
-                    f"--product {module.name} {prefixes} {root}", [output], [*needed, writer, reader],
-                    response=" && ".join(lines), suffix=".commands")
+        return self._read(module, "htmlnotice", directory, output, [own, *parts], lines,
+                          f"--product {module.name} {prefixes} {root}")
+
+    @staticmethod
+    def _paths(directory: str, parts: List[Part]) -> List[str]:
+        return [f"{directory}/{number}/{part.name}/meta_lic" for number, part in enumerate(parts)]
+
+    @staticmethod
+    def _write(path: str, part: Part, more: Iterable[str] = ()) -> str:
+        """The command that writes the file about one licence."""
+        values = [("-r", part.project), ("-p", part.licence.package), *(("-k", k) for k in part.licence.kinds),
+                  *(("-c", c) for c in part.licence.conditions), *(("-n", t) for t in part.licence.texts)]
+        options = [f"{name} {shlex.quote(value)}" for name, value in values if value]
+        return f"mkdir -p {os.path.dirname(path)} && {HOST_OUT}/bin/build_license_metadata -o {path} " + " ".join(
+            [*options, *more])
+
+    def _read(self, module: TreeModule, tool: str, directory: str, output: str, parts: List[Part], lines: List[str],
+              options: str) -> Step:
+        """Writes the files about licences, and has a program read them."""
+        # The programs find the project of a file by these directories
+        projects = sorted({p for part in parts for p in (
+            part.project, *(self.files.project_of(f) or "" for f in part.licence.files)) if p})
+        marks = tuple(f"{p}/.git" for p in projects)
+        lines = [f"mkdir -p {' '.join(marks)}", *lines]
+        needed = sorted({f for part in parts for f in part.licence.files} | {f for p in projects for f in self._metadata(p)})
+        return Step(f"rm -rf {directory} && . {output}.commands && {HOST_OUT}/bin/{tool} -o {output} {options}", [output],
+                    [*needed, self._tool("build_license_metadata", module), self._tool(tool, module)],
+                    response=" && ".join(lines), suffix=".commands", directories=marks)

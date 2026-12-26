@@ -7,11 +7,11 @@ import fnmatch
 import os
 import re
 from dataclasses import dataclass, field, replace
-from typing import Callable, Dict, List, Optional, Set, Tuple
+from typing import Callable, Dict, List, Set, Tuple
 
 from .apex import ACONFIG_FILES, Apexes
 from .cc_actions import unique
-from .cc_deps import CC_TYPES, CcVariant, _is_llndk
+from .cc_deps import CC_TYPES, CcVariant
 from .cc_flags import CcFlags, Source, shell_escape
 from .generators import HOST_OUT, JDK, Recipe, Step, Unsupported
 from .installs import Installed, Installs, Node

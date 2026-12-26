@@ -7,7 +7,7 @@ gen_notice_xml reads that. Here every partition has a database of its own, with 
 import csv
 import io
 import os
-from typing import Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Callable, Dict, Iterable, List, Tuple
 
 from .cc_actions import unique
 from .cc_deps import CC_TYPES

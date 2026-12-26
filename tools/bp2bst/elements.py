@@ -1200,8 +1200,9 @@ class Elements:
         if files:
             lines += ["- kind: aosp_tree", "  files:"] + [f"  - {_quote(p)}" for p in files]
         lines += ["", "config:", f"  ninja-file: {_quote(os.path.basename(ninja))}", f"  output: {_quote(directory)}"]
-        if any(f" {EMPTY}" in s.command for s in recipe.steps):
-            lines += ["  directories:", f"  - {EMPTY}"]
+        more = [EMPTY] * any(f" {EMPTY}" in s.command for s in recipe.steps) + [d for s in recipe.steps for d in s.directories]
+        if more:
+            lines += ["  directories:"] + [f"  - {_quote(d)}" for d in unique(more)]
         elsewhere = {p: p for p in made if not p.startswith(directory + "/")}
         if elsewhere.keys() - recipe.installs.keys():
             recipe.installs.update(sorted(elsewhere.items()))
