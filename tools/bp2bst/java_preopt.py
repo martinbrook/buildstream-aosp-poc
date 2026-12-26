@@ -78,13 +78,6 @@ class BootImage:
         return [f"{self.directory()}/{n}.{e}" for n in self.compiled for e in extensions]
 
 
-@dataclass
-class Compiled:
-    """What there is for a jar or an app, with the paths on the device."""
-
-    installs: List[Tuple[str, str]] = field(default_factory=list)
-
-
 class Preopt:
     """What all modules have in common."""
 

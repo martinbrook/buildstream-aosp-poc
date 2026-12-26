@@ -94,6 +94,7 @@ class Compile(JavaModule):
         sources = self.files(names, own.strings("exclude_srcs"))
         extensions = {os.path.splitext(p)[1] for p in sources}
         sources = self._generate(sources, collected, extensions)
+        self._room(flags)
         flags.javac = self._javac_flags(flags, sources)
         flags.classpath = self.extra_classpath + flags.classpath
         source_jars = [p for p in sources if p.endswith(".srcjar")] + self.extra_source_jars + generated
@@ -442,6 +443,18 @@ class Compile(JavaModule):
             result.append(Source(jar, os.path.basename(jar)))
         return result
 
+    def _room(self, flags: JavaFlags):
+        """The descriptions of databases, for the annotation processor of Room: see setupRoomSchemaProcessing()."""
+        own, directory = self.properties, self.out("room_schemas")
+        self.processor_options = own.strings("annotation_processor_flags")
+        source = own.string("room_schema_dir")
+        if source or own.bool("export_room_schema"):
+            self.processor_options.append(f"room.schemaLocation={directory}")
+        for path in self.flags.glob(f"{self.module.path}/{source}/**/*.json") if source else []:
+            copy = self.add("Cp", f"{directory}/{os.path.relpath(path, f'{self.module.path}/{source}')}", [path])
+            flags.processor_path.append(copy)
+            flags.javac_files.append(copy)
+
     def _javac_flags(self, flags: JavaFlags, sources: List[str]) -> str:
         """See collectJavacFlags()."""
         own = self.properties
@@ -458,7 +471,7 @@ class Compile(JavaModule):
                 options.append(f"@{path}")
                 flags.javac_files.append(path)
         if not any(p.endswith(".kt") for p in sources) or not own.bool("enable_ksp"):
-            options += [f"-A{o}" for o in own.strings("annotation_processor_flags")]
+            options += [f"-A{o}" for o in self.processor_options]
         return " ".join(options)
 
     # ---- Kotlin ------------------------------------------------------------------
@@ -541,7 +554,7 @@ class Compile(JavaModule):
             "friendArg": ":".join(friends), "commonSrcRootArg": ":".join(common), "friendPathsArg": "",
             "kotlinJvmTarget": {"1.9": "9"}.get(flags.version, flags.version), "srcJars": " ".join(source_jars),
             "srcJarDir": self.out("ksp", "srcJars"), "kspDir": self.out("ksp"),
-            "processorOptions": ":".join(self.properties.strings("annotation_processor_flags")),
+            "processorOptions": ":".join(self.processor_options),
             "kspProcessorPath": " ".join(flags.processor_path), "kotlinSrcJarOutputFile": kotlin,
             "resJarOutputFile": resources, "classJarOutputFile": classes},
             needed + classpath + source_jars + flags.processor_path + [response])

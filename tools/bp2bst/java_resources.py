@@ -184,9 +184,8 @@ class ResourceModule(JavaModule):
         return own.bool("use_resource_processor", True) and "--shared-lib" not in own.strings("aaptflags")
 
     def _optional_dirs(self, name: str, default: str) -> List[str]:
-        names = self.properties.strings(name)
-        if names:
-            return self.directories(names)
+        if self.properties.map.get(name) is not None:  # also an empty list
+            return self.directories(self.properties.strings(name))
         path = os.path.normpath(os.path.join(self.module.path, default))
         return [path] if self._below(path) else []
 

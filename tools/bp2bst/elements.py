@@ -767,7 +767,8 @@ class Elements:
                     command, target = f"{PYTHON} -c '{PY_COMPILE}' {target} {source}", f"{target}c"
                 recipe.steps.append(Step(f"{command} {out_dir}/{target}", [f"{out_dir}/{target}"], [source]))
                 recipe.installs[f"{root}/{target}"] = f"{out_dir}/{target}"
-            for name in own.strings("libs"):
+            protos = library.name != "libprotobuf-python" and any(p.endswith(".proto") for p in files)
+            for name in own.strings("libs") + ["libprotobuf-python"] * protos:
                 found = self.resolver.find(name, library)
                 if found is None:
                     raise Unsupported(f"Python library {name}")
