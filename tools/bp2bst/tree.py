@@ -118,9 +118,8 @@ INSTALLABLE_TYPES = {
     "java_test_import",
 }
 
-# Where Soong has the modules that it makes for the images of a product. In our file for these,
-# the paths start at the top of the tree.
-PRODUCT_DIRECTORY = "build/soong/fsgen"
+# Where Soong has the modules that it makes for the images of a product: at the top of the tree
+PRODUCT_DIRECTORY = ""
 
 # The Rust standard library, for C and C++ that links Rust. See ccDefaultsRustStaticStdHook()
 RUST_STATIC_STD = ast.MapExpr([ast.Property("target", ast.MapExpr([
@@ -201,6 +200,8 @@ class Tree:
         # namespace -> name -> module. Prebuilts are kept apart, as "prebuilt_NAME"
         self.modules: Dict[str, Dict[str, TreeModule]] = {"": {}}
         self.imports: Dict[str, List[str]] = {}
+        # The licences of the modules in a directory that name none themselves
+        self.default_licenses: Dict[str, List[str]] = {}
         self.problems: List[str] = []
         # The architectures that ART generates code for, by default only that of the device
         self.codegen_arches: List[str] = []
@@ -244,6 +245,9 @@ class Tree:
                     evaluated = Evaluator(variables[path]).evaluate_module(module)
                     self.imports[path] = extract_string_list(evaluated.get("imports"))
                     self.modules.setdefault(path, {})
+                elif module.type == "package":
+                    evaluated = Evaluator(variables[path]).evaluate_module(module)
+                    self.default_licenses[path] = extract_string_list(evaluated.get("default_applicable_licenses"))
 
         string_variables = self._string_variables(files)
         types = {

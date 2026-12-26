@@ -183,6 +183,10 @@ COMMON = "common"
 COMMON_OS = "common_os"
 
 
+def supports_device(module_type: str) -> bool:
+    return module_type not in MODULE_TYPES or MODULE_TYPES[module_type].device
+
+
 def base_variants(tree: Tree, module: TreeModule, targets: List[Target], config: BuildConfig) -> List[Variant]:
     """What a module is built for. The result is empty if there is nothing it supports."""
     module_type = MODULE_TYPES.get(module.type)

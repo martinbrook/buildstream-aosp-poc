@@ -57,6 +57,16 @@ class CcDepsTest(unittest.TestCase):
         self.assertIn("ndk_libc++_static", deps["static"])
         self.assertEqual(self._deps(text, CcVariant(DEVICE, link="shared"))["shared"], ["liblog", "libc", "libm", "libdl"])
 
+    def test_denylists(self):
+        text = """all_artless_denylists { name: "x" }
+            artless_denylist { name: "libb_denylist", symbol_file: "b.map.txt" } artless_denylist { name: "liba_denylist" }"""
+        deps = self._deps(text, CcVariant(DEVICE, link="shared"))
+        self.assertEqual(deps["whole static"], ["liba_denylist", "libb_denylist"])
+        self.assertEqual(deps["shared"], ["liblog", "libc", "libm", "libdl"])
+        header = [self._deps(text, CcVariant(DEVICE, link="static"), name).get("header")
+                  for name in ("liba_denylist", "libb_denylist")]
+        self.assertEqual(header, [None, ["liblog_headers"]])
+
     def test_static_binary(self):
         deps = self._deps("""cc_binary { name: "x", static_executable: true }""", CcVariant(DEVICE))
         self.assertEqual(deps["shared"], ["libc", "libm", "libdl"])  # not linked, but used for their macros
