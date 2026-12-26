@@ -118,9 +118,8 @@ INSTALLABLE_TYPES = {
     "java_test_import",
 }
 
-# Where Soong has the modules that it makes for the images of a product. In our file for these,
-# the paths start at the top of the tree.
-PRODUCT_DIRECTORY = "build/soong/fsgen"
+# Where Soong has the modules that it makes for the images of a product: at the top of the tree
+PRODUCT_DIRECTORY = ""
 
 # The Rust standard library, for C and C++ that links Rust. See ccDefaultsRustStaticStdHook()
 RUST_STATIC_STD = ast.MapExpr([ast.Property("target", ast.MapExpr([

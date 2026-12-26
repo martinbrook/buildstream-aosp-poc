@@ -340,12 +340,18 @@ class CcFlags:
         """For properties such as "device_common_srcs", which can be of a module for the build machine."""
         return CcVariant(self.resolver.common_target(device=True))
 
+    @functools.cached_property
+    def device_first(self) -> CcVariant:
+        """The same for the first architecture of the device."""
+        return CcVariant(next(t for t in self.resolver.targets if t.is_device and not t.native_bridge))
+
     def outputs(self, module: TreeModule, variant: CcVariant) -> List[str]:
         properties = self.resolver.properties(module, variant.target)
         if module.type == "filegroup":
             root = os.path.join(module.path, properties.string("path"))
             return [Source(p, os.path.relpath(p, root) if properties.string("path") else p.relative) for p in
                     self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))
+                    + self.expand(module, self.device_first, properties.strings("device_first_srcs"), [])
                     + self.expand(module, self.device_common, properties.strings("device_common_srcs"), [])]
         if module.type == "cc_preprocess_no_configuration":
             source, = self.expand(module, variant, properties.strings("srcs"), [])
@@ -384,6 +390,11 @@ class CcFlags:
         if module.type == "java_system_features_srcs":
             name = properties.string("full_class_name").rpartition(".")[2] + ".java"
             return [Source(self.gen_dir(module, variant, name), name)]
+        if module.type == "aidl_interfaces_metadata":
+            return [Source(self.out_dir(module, NO_VARIANT, "aidl_metadata.json"), "aidl_metadata.json")]
+        if module.type == "target_fs_config_gen_filegroup":
+            return [Source(p, p) for p in self.settings.variables.get("TargetFSConfigGen") or [
+                self.gen_dir(module, NO_VARIANT, "empty")]]
         if module.type == "xsd_config":
             return self.xsd_outputs(module, properties)
         if module.type in ("llvm_tblgen", "clang_tblgen"):

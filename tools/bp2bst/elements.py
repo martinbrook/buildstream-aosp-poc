@@ -32,6 +32,7 @@ from .properties import Properties
 from .rust_actions import Actions
 from .rust_deps import BINARY_TYPES as RUST_BINARY_TYPES, RUST_TYPES, SOURCE_TYPES
 from .sepolicy import POLICY_TYPES, SePolicy
+from .small_files import BUILD_INFO, BUILD_NUMBER, SmallFiles
 from .tree import TreeModule
 
 PYTHON = "prebuilts/build-tools/linux-x86/bin/py3-cmd"
@@ -53,7 +54,6 @@ LATE, PREOPT = "with-hidden-api", "dexpreopt"
 R8_RULES = "extractR8Rules"
 # Libraries that others only compile against. The compiler does not accept their source, and Soong never gives it to it.
 HEADERS_ONLY = {"framework-telecom-pre-jarjar", "http_engine_java_classes_stub"}
-BUILD_NUMBER = "out/soong/build_number.txt"  # goes into some of the programs
 
 UNZIP = "prebuilts/build-tools/path/linux-x86/unzip"
 
@@ -72,6 +72,7 @@ PROVIDED = {
         "symbol_inject")},
     **{f"{HOST_OUT}/bin/{name}": "android-tools/zip-tools.bst" for name in (
         "extract_jar_packages", "merge_zips", "package_check", "soong_zip", "split_zips", "zip2zip", "zipsync")},
+    f"{HOST_OUT}/bin/kernel_modules_builder": "android-tools/packaging-tools.bst",
     API_LEVELS: "android-tools/base.bst",
     BUILD_NUMBER: "android-tools/base.bst",
     f"{JDK}/": "android-tools/jdk.bst",
@@ -165,6 +166,7 @@ class Elements:
         self.files = files
         self.generators = Generators(self.flags, self._tool)
         self.sepolicy = SePolicy(self.flags, self._tool)
+        self.small_files = SmallFiles(self.flags, self._tool)
         self.clang = f"{clang_dir}/bin"
         self._owners: Dict[str, Tuple[Optional[TreeModule], CcVariant]] = {}
         self._elsewhere: Dict[str, str] = {}  # files outside of the directory of what makes them
@@ -179,6 +181,7 @@ class Elements:
             self._others[f"{SERVER_JARS}/{name}"] = functools.partial(self._server_jar, apex, name)
         self._others[self.java.preopt.boot.top] = self._boot_images
         self._others[OPTIONS] = self._preopt_options
+        self._others[BUILD_INFO] = self.small_files.build_info
         boot = self.resolver.tree.find("platform-bootclasspath")
         if boot is not None:
             directory = self.flags.out_dir(boot, self.flags.device_common)
@@ -275,12 +278,16 @@ class Elements:
             return self.generators.bpf(module, properties, variant)
         if module.type in POLICY_TYPES:
             return self.sepolicy.recipe(module, variant)
+        if module.type in self.small_files.makers:
+            return self.small_files.recipe(module, variant)
         if module.type == "gensrcs":
             return self.generators.gensrcs(module, properties, variant, lambda srcs, outs: self._command(
                 module, properties, variant, srcs, outs))
         if module.type == "aconfig_declarations":
             return self.generators.aconfig_declarations(module, properties, variant)
-        simple = {"aidl_interface": self.generators.aidl_interface, "aidl_gen_rule": self.generators.aidl_gen_rule,
+        if module.type == "target_fs_config_gen_filegroup":
+            return Recipe(texts={p: "" for p in self.flags.outputs(module, variant) if p.startswith("out/")})
+        simple = {"aidl_interfaces_metadata": self.generators.aidl_metadata, "aidl_interface": self.generators.aidl_interface, "aidl_gen_rule": self.generators.aidl_gen_rule,
                   "hidl_gen_rule": self.generators.hidl_gen_rule, "xsd_config": self.generators.xsd_config,
                   "sysprop_java_gen_rule": self.generators.sysprop_java,
                   "java_system_features_srcs": self.generators.system_features,
@@ -735,10 +742,10 @@ class Elements:
         return self.flags.out_dir(found, CcVariant(target), name)
 
     def _genrule(self, module, properties: Properties, variant: CcVariant) -> Recipe:
-        for name in ("device_first_srcs", "common_os_srcs"):
-            if properties.strings(name):
-                raise Unsupported(f"genrule with {name}")
+        if properties.strings("common_os_srcs"):
+            raise Unsupported("genrule with common_os_srcs")
         srcs = self._genrule_sources(module, properties, variant, properties.strings("srcs"))
+        srcs += self._genrule_sources(module, properties, self.flags.device_first, properties.strings("device_first_srcs"))
         srcs += self._genrule_sources(module, properties, self.flags.device_common, properties.strings("device_common_srcs"))
         outs = self.flags.outputs(module, variant)
         command, tools = self._command(module, properties, variant, srcs, outs)
@@ -769,7 +776,7 @@ class Elements:
                 found, resolved = self.resolver.resolve(module, variant, Dep("source", name[1:]))
                 if found is not None and found.type in CC_TYPES:
                     paths = [self.actions.build(found, resolved).output]
-                elif found is not None and found.type not in GENRULE_TYPES | {"filegroup", "cc_preprocess_no_configuration"}:
+                elif found is not None and found.type not in GENRULE_TYPES | {"filegroup", "cc_preprocess_no_configuration"} | self.flags.file_types.keys():
                     raise Unsupported(f"genrule with {name}, of type {found.type}")
             result += paths
         return result
@@ -798,6 +805,8 @@ class Elements:
             first = first or name
         for name in properties.strings("srcs"):
             labels[name] = self._genrule_sources(module, properties, variant, [name])
+        for name in properties.strings("device_first_srcs"):
+            labels[name] = self._genrule_sources(module, properties, self.flags.device_first, [name])
         for name in properties.strings("device_common_srcs"):
             labels[name] = self._genrule_sources(module, properties, self.flags.device_common, [name])
         for path in outs:

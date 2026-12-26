@@ -12,7 +12,7 @@ import json
 import os
 import sys
 from dataclasses import dataclass, field, replace
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 import yaml
 
@@ -63,7 +63,7 @@ VARIABLES = [
     "VendorImageFileSystemType", "UsesProductImage", "BoardSepolicyM4Defs", "BoardOdmSepolicyDirs",
     "ProductPublicSepolicyDirs", "SystemExtSepolicyPrebuiltApiDirs", "ProductSepolicyPrebuiltApiDirs",
     "BuildBrokenTrebleSyspropNeverallow", "BuildBrokenEnforceSyspropOwner", "BuildBrokenVendorPropertyNamespace",
-    "ClangCoverage", "GcovCoverage", "RestrictsAshmemUsage",
+    "TargetFSConfigGen", "NamespacesToExport", "ClangCoverage", "GcovCoverage", "RestrictsAshmemUsage",
 ]
 
 ARCHES_64_BIT = {"arm64", "riscv64", "x86_64"}
@@ -81,12 +81,16 @@ def load_product(directory: str, aosp: str) -> Product:
     """A product of ours, for a checkout of AOSP."""
     with open(os.path.join(directory, "settings.yaml"), encoding="utf-8") as f:
         settings = yaml.safe_load(f)
+    changed: Set[str] = set()
     flags = release_config.load(os.path.join(aosp, "build", "release"), settings.pop("release_config"),
-                                settings.pop("build_variant", ""))
+                                settings.pop("build_variant", ""), changed)
     unknown = settings.keys() - set(VARIABLES)
     if unknown:
         raise ValueError(f"settings that nothing uses: {', '.join(sorted(unknown))}")
-    return from_soong_variables(settings, flags)
+    product = from_soong_variables(settings, flags)
+    product.settings.partition_flags = release_config.partition_flags(
+        os.path.join(aosp, "build", "release"), flags, changed, product.settings.variables.get("ReleaseAconfigValueSets") or [])
+    return product
 
 
 def load_soong_variables(paths: List[str]) -> Product:

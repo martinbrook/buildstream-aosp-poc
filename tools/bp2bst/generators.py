@@ -1,5 +1,6 @@
 """How to generate sources from declarations: AIDL, HIDL, feature flags, system properties, XML schemas and so on."""
 
+import json
 import os
 import re
 import shlex
@@ -19,6 +20,7 @@ SBOX_OUT = "./out"  # where a command in a sandbox of Soong writes to
 BUILD_TOOLS = "prebuilts/build-tools/linux-x86/bin"
 JDK = "prebuilts/jdk/jdk25/linux-x86"
 RUST_TOOLCHAIN = "prebuilts/rust-toolchain/linux-x86/1.96.0"
+HASHES = "@HASHES@"
 VERSION_SUFFIX = re.compile(r"-V(\d+)$")
 
 
@@ -370,6 +372,41 @@ class Generators:
             recipe.steps.append(Step(f"{HOST_OUT}/bin/aidl --preprocess {out} {' '.join(options)} {' '.join(sources)}",
                                      [out], [*sources, *imports, *near, self._tool("aidl", module)]))
         return recipe
+
+    def aidl_metadata(self, module: TreeModule) -> Recipe:
+        """A list of all interfaces with their versions, which goes into some programs.
+
+        Whether an interface has changes since its last version is known without looking at its sources if it says that it
+        is frozen or that it is not. Soong compares the few others, and here they count as changed.
+        """
+        out, = self.flags.outputs(module, NO_VARIANT)
+        commands, inputs = ["echo '['"], []
+        settings = self.resolver.settings
+        namespaces = ["", *(settings.variables.get("NamespacesToExport") or [])]
+        interfaces = sorted((m for m in self.resolver.tree.all_modules() if m.type == "aidl_interface"
+                             and m.namespace in namespaces), key=lambda m: m.name)
+        for interface in interfaces:
+            own = self._interface(interface)
+            if not own.bool("enabled", True):
+                continue
+            versions = self._aidl_versions(own)[0]
+            sources = self.flags.aidl_sources(interface, own.strings("srcs"), own.string("local_include_dir"))[0]
+            types = ", ".join(json.dumps(os.path.splitext(p.relative)[0].replace("/", ".")) for p in sources)
+            hashes = [] if own.bool("unstable") else [
+                p for v in versions for p in settings.files(f"{interface.path}/aidl_api/{interface.name}/{v}/.hash")]
+            changed = own.bool("unstable") or not versions or not own.bool("frozen")
+            unfrozen = own.bool("always_use_unfrozen") or bool(
+                self.resolver.config.release_flags.get("RELEASE_AIDL_USE_UNFROZEN"))
+            read = f"$(sed 's/.*/\"&\",/' {' '.join(hashes)} | tr '\\n' ' ' | sed 's/, $//')" if hashes else ""
+            lines = [f'"name": "{interface.name}",', f'"stability": "{own.string("stability")}",', f'"types": [{types}],',
+                     f'"hashes": [{HASHES}],', f'"has_development": {self._yes(changed)},',
+                     f'"use_unfrozen": {self._yes(unfrozen)},', f'"versions": [{", ".join(versions)}]']
+            commands += ["echo ','"] * (len(commands) > 1) + ["echo '{'"]
+            commands += [f"echo '{line}'".replace(HASHES, f"'\"{read}\"'") for line in lines] + ["echo '}'"]
+            inputs += hashes
+        script = self.flags.out_dir(module, NO_VARIANT, "aidl_metadata.sh")
+        return Recipe([Step(f"sh -e {script} > {out}", [out], [script, *inputs])],
+                      texts={script: "\n".join([*commands, "echo ']'"]) + "\n"})
 
     def aidl_gen_rule(self, module: TreeModule) -> Recipe:
         own, recipe = self._interface(module), Recipe()

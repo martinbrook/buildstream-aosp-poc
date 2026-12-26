@@ -64,7 +64,7 @@ def main():
     parser.add_argument("--java", action="store_true",
                         help="all modules in Java and Kotlin, and apps, that the device needs, as android/java.bst")
     parser.add_argument("--packaging", action="store_true",
-                        help="the SELinux policy, and later the packages and images, as android/packaging.bst")
+                        help="the SELinux policy and small files, and later the packages and images, as android/packaging.bst")
     parser.add_argument("--selection", action="store_true", help="those of android-modules.yaml")
     parser.add_argument("--checkout", action="store_true", help="get the files of AOSP first")
     parser.add_argument("--product-dir", default="products/aosp_cf_x86_64_only_phone")
@@ -129,7 +129,7 @@ def generate(args, files: GitTree, parser: argparse.ArgumentParser) -> int:
         target = resolver.common_target(device=True)
         graph = walk(resolver, [(m, CcVariant(target)) for m in tree.all_modules() if m.type == "android_device"])
         kinds = [("native", CC_TYPES | RUST_TYPES | BPF_TYPES | {"ndk_library"})] * args.native
-        kinds += [("java", JAVA_TYPES)] * args.java + [("packaging", POLICY_TYPES)] * args.packaging
+        kinds += [("java", JAVA_TYPES)] * args.java + [("packaging", POLICY_TYPES | elements.small_files.makers.keys())] * args.packaging
         for group, types in kinds:
             groups[group] = []
             for node in graph.deps:
