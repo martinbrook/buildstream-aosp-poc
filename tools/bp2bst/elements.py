@@ -14,6 +14,7 @@ import os
 import re
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
+from .apex import Apexes
 from .cc_actions import Action, unique
 from .cc_deps import BINARY_TYPES, CC_TYPES, CcVariant, Dep, _is_llndk, _is_public_stub, native_api_level
 from .cc_flags import BPF_TYPES, INTERMEDIATES, NO_VARIANT, CcFlags, Source, shell_escape
@@ -167,6 +168,7 @@ class Elements:
         self.generators = Generators(self.flags, self._tool)
         self.sepolicy = SePolicy(self.flags, self._tool)
         self.small_files = SmallFiles(self.flags, self._tool)
+        self.apexes = Apexes(self.flags, java, actions.build, self._tool, self._java_step)
         self.clang = f"{clang_dir}/bin"
         self._owners: Dict[str, Tuple[Optional[TreeModule], CcVariant]] = {}
         self._elsewhere: Dict[str, str] = {}  # files outside of the directory of what makes them
@@ -280,6 +282,8 @@ class Elements:
             return self.sepolicy.recipe(module, variant)
         if module.type in self.small_files.makers:
             return self.small_files.recipe(module, variant)
+        if module.type == "apex":
+            return self.apexes.recipe(module, variant)
         if module.type == "gensrcs":
             return self.generators.gensrcs(module, properties, variant, lambda srcs, outs: self._command(
                 module, properties, variant, srcs, outs))

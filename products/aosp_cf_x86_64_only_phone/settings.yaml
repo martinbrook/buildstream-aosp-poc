@@ -965,3 +965,11 @@ UseDynamicPartitions: true
 VendorSecurityPatch: '2026-12-05'
 VendorImageFileSystemType: erofs
 UsesProductImage: true
+NamespacesToExport:
+- device/google/cuttlefish/shared/telephony/satellite
+- device/google/cuttlefish/apex/com.google.cf.rild
+- device/google/cuttlefish/shared/sensors/multihal
+- device/generic/goldfish
+- device/google/cuttlefish/guest/services/wifi/regdb
+- vendor/google_devices/common/proprietary/confirmatioui_hal
+- hardware/google/camera/devices/EmulatedCamera
