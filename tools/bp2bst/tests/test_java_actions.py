@@ -1,0 +1,89 @@
+import unittest
+
+from tools.bp2bst.cc_deps import CcVariant
+from tools.bp2bst.cc_flags import CcFlags
+from tools.bp2bst.evaluator import BuildConfig
+from tools.bp2bst.generate import Settings
+from tools.bp2bst.java_actions import JavaActions
+from tools.bp2bst.java_deps import common
+from tools.bp2bst.java_steps import step_of
+from tools.bp2bst.other_deps import OtherResolver
+from tools.bp2bst.parser import parse_string
+from tools.bp2bst.tests.test_cc_flags import DEVICE, HOST, NoDefaults
+from tools.bp2bst.tree import Tree
+
+PLATFORM, APEX = CcVariant(common(DEVICE)), CcVariant(common(DEVICE), apex="apex31")
+PLAIN = 'sdk_version: "none", system_modules: "none", patch_module: "java.base"'
+
+
+class Java(JavaActions):
+    unrepackaged = frozenset()
+    error_prone = {}
+
+
+class JavaActionsTest(unittest.TestCase):
+
+    def _info(self, text, variant=PLATFORM, name="x", **settings):
+        tree = Tree()
+        tree.add_files({"d": parse_string(text.replace("PLAIN", PLAIN))})
+        settings = Settings(platform_sdk_version_full="37.2", **settings)
+        resolver = OtherResolver(tree, BuildConfig(), settings, [HOST, DEVICE])
+        return Java(CcFlags(resolver, NoDefaults()), "").info(tree.find(name), variant)
+
+    def _actions(self, *arguments, **named):
+        def short(path):
+            return path.replace("out/soong/.intermediates/d/", "")
+
+        return {short(a.outs[0]): (a.rule, [short(p) for p in a.ins], {k: short(v) for k, v in a.vars.items()})
+                for a in self._info(*arguments, **named).actions}
+
+    def test_library(self):
+        actions = self._actions("""java_library { name: "x", srcs: ["A.java"], static_libs: ["y"], PLAIN }
+            java_library { name: "y", srcs: ["B.java"], PLAIN }""")
+        rules = [rule for rule, _, _ in actions.values()]
+        self.assertIn("javac", rules)
+        self.assertIn("turbine", rules)
+        sources = next(ins for rule, ins, _ in actions.values() if rule == "javac")
+        self.assertEqual(["d/A.java"], sources)
+        self.assertTrue(any(ins[1:] and "y/android_common" in ins[-1] for rule, ins, _ in actions.values()
+                            if rule.startswith("combineJar")))
+
+    def _encoded(self, text, variant, boot_jars, name="x"):
+        actions = self._actions(text, variant, name=name, boot_jars=["platform:first"] + boot_jars,
+                                apex_boot_jars=["com.android.media:other"])
+        return any(rule == "hiddenAPIEncodeDex" for rule, _, _ in actions.values())
+
+    def test_hidden_api_only_in_variant_of_boot_class_path(self):
+        text = 'java_library { name: "x", srcs: ["A.java"], installable: true, PLAIN }'
+        for boot_jars, variant, expected in (
+                (["platform:x"], PLATFORM, True), (["platform:x"], APEX, False),
+                (["com.android.art:x"], PLATFORM, False), (["com.android.art:x"], APEX, True), ([], PLATFORM, False)):
+            with self.subTest(boot_jars=boot_jars, variant=variant.name):
+                self.assertEqual(expected, self._encoded(text, variant, boot_jars))
+
+    def test_hidden_api_of_implementation(self):
+        text = 'java_library { name: "x.impl", srcs: ["A.java"], installable: true, PLAIN }'
+        self.assertTrue(self._encoded(text, PLATFORM, ["platform:x"], "x.impl"))
+
+    def test_libraries_are_not_part_of_others(self):
+        text = """java_library { name: "x", srcs: ["A.java"], libs: ["y"], PLAIN }
+            java_library { name: "y", srcs: ["B.java"], PLAIN }"""
+        actions = self._actions(text)
+        variables = next(values for rule, _, values in actions.values() if rule == "javac")
+        self.assertIn("y/android_common", " ".join(variables.values()))
+        self.assertFalse([out for out, (rule, ins, _) in actions.items() if rule.startswith("combineJar")
+                          and any("y/android_common" in p for p in ins)])
+
+    def test_response_file_of_stubs(self):
+        text = """droidstubs { name: "x", srcs: ["A.java", "B.java"], sdk_version: "none", system_modules: "none" }
+            filegroup { name: "metalava-config-files" }"""
+        actions = [a for a in self._info(text).actions if "metalava" in a.rule and "command" in a.vars]
+        self.assertTrue(actions)
+        for action in actions:
+            self.assertEqual(["d/A.java", "d/B.java"], action.ins)
+            self.assertIn(f"@{action.vars['response_file']} ", action.vars["command"])
+            self.assertIn(action.vars["response_file"], step_of(action).response_file)
+
+
+if __name__ == "__main__":
+    unittest.main()
