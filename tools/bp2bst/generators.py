@@ -106,15 +106,17 @@ def one_line(command: str) -> str:
     return f'bash -c "$(printf {shlex.quote(command)})"'
 
 
-def in_sbox(command: str, directory: str, outs: List[str]) -> str:
+def in_sbox(command: str, directory: str, outs: List[str], copied: Iterable[str] = ()) -> str:
     """Have the outputs written where Soong's sandbox has them, as generated files quote their own names.
 
-    The command runs in a directory with links to the tree, but with an out/ that it can write to.
+    The command runs in a directory with links to the tree, but with an out/ that it can write to. If it also writes
+    next to its input, only copies of the files in "copied" are in out/soong.
     """
     made = [out.replace(directory, SBOX_OUT, 1) for out in outs]
     folders = " ".join(unique(map(os.path.dirname, made)))
+    copy = f"rm $T/out/soong && cp --parents {' '.join(copied)} $T && " if copied else ""
     return ('T=$(mktemp -d) && ln -s "$PWD"/* $T && rm $T/out && mkdir $T/out && ln -s "$PWD"/out/* $T/out && '
-            f"(cd $T && mkdir -p {folders} && {command.replace(directory, SBOX_OUT)}) && "
+            f"{copy}(cd $T && mkdir -p {folders} && {command.replace(directory, SBOX_OUT)}) && "
             + " && ".join(f"mv $T/{a} {b}" for a, b in zip(made, outs)) + " && rm -r $T")
 
 
@@ -630,7 +632,7 @@ class Generators:
         options = features + ["--readonly=true"] + [f"--unavailable-feature-xml-files={','.join(files)}"] * bool(files)
         name = "systemfeatures-gen-tool"
         return Recipe([Step(
-            f"{HOST_OUT}/bin/{name} {self._interface(module).string('full_class_name')} {' '.join(options)} "
+            f"PATH={JDK}/bin:$PATH {HOST_OUT}/bin/{name} {self._interface(module).string('full_class_name')} {' '.join(options)} "
             f"--output={out} --output-proguard-rules={rules}", [out, rules], [*files, self._tool(name, module)])])
 
     def _aidl_rust(self, module: TreeModule, properties: Properties, outs: List[Source]) -> Recipe:

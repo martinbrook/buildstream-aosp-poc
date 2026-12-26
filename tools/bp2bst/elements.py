@@ -76,6 +76,7 @@ PROVIDED = {
 }
 # Libraries that are run with "java -jar"
 JAVA_TOOLS = {"jarjar", "turbine"}
+WRITES_NEXT_TO_INPUT = {"remote-color-resources-arsc-zip"}
 MAX_COMMAND = 100000  # Linux allows 128 KB
 JAR_WRAPPER = "build/soong/scripts/jar-wrapper.sh"
 MAX_NAME = 220
@@ -438,12 +439,19 @@ class Elements:
                 step = step_of(action)
                 programs, files = tools_of(step.command)
                 step.ins = unique(step.ins + [self._tool(name, module) for name in programs] + files)
+                if f"{JDK}/bin:$PATH" not in step.command and any(self._is_java(name, module) for name in programs):
+                    step.command = f"export PATH={JDK}/bin:$PATH && {step.command}"
                 recipe.steps.append(step)
         if not variant.target.is_device and (module.type in JAVA_BINARY_TYPES or module.name in JAVA_TOOLS):
             self._install_java(module, properties, variant, info.output, recipe)
         if module.name != "platform-bootclasspath":
             self._split(self.flags.out_dir(module, variant), recipe)
         return recipe
+
+    def _is_java(self, name: str, module: TreeModule) -> bool:
+        """Whether a program is a script that looks for Java."""
+        found = self.resolver.find(name, module)
+        return found is not None and found.type in JAVA_BINARY_TYPES
 
     def _split(self, directory: str, recipe: Recipe):
         """Have elements of their own for what needs others that are made from this one.
@@ -670,7 +678,9 @@ class Elements:
             command = (f"CC_ARCH={target.arch} CC_NATIVE_BRIDGE= CC_MULTILIB={'lib64' if target.is_64_bit else 'lib32'} "
                        f"CC_OS={target.os} && {command}")
         # Many write the name of the output into it, and some write files that they do not list
-        command = in_sbox(f"{{ {one_line(command.rstrip('; '))}; }}", self.flags.gen_dir(module, variant), list(map(str, outs)))
+        copied = [p for p in srcs if p.startswith("out/soong/")] if module.name in WRITES_NEXT_TO_INPUT else []
+        command = in_sbox(f"{{ {one_line(command.rstrip('; '))}; }}", self.flags.gen_dir(module, variant),
+                          list(map(str, outs)), copied)
         if any(t.endswith(".jar") for t in tools):
             command = f'export PATH="$PWD/{JDK}/bin:$PATH" && {command}'
         if properties.bool("uses_order_only_build_number_file"):

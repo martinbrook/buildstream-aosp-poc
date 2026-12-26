@@ -217,10 +217,17 @@ def _aidl_interface(parent: Parent):
             extract_bool(backend(kind, "platform_apis")) or parent.flag("gen_trace"))
         own_trace = extract_bool(backend(kind, "gen_trace"))
         gen_trace = lang != "cpp-analyzer" and (gen_trace if own_trace is None else own_trace)
+        sdk_version, level = None, min_sdk_version
+        if lang == "java":
+            sdk_version = backend("java", "sdk_version")
+            if sdk_version is None and not extract_bool(backend("java", "platform_apis")):
+                sdk_version = "system_current"
+            if level is None and sdk_version is not None:
+                level = (sdk_version if isinstance(sdk_version, str) else extract_string(sdk_version)).rpartition("_")[2]
         parent.create(
             "aidl_gen_rule", source_name,
             srcs=srcs, aidl_root=aidl_root, imports=imports, headers=parent.raw("headers"),
-            stability=parent.raw("stability"), min_sdk_version=min_sdk_version, lang=lang, base_name=name,
+            stability=parent.raw("stability"), min_sdk_version=level, lang=lang, base_name=name,
             version=version if versions or lang == "java" else "", unstable=unstable, gen_trace=gen_trace,
             gen_log=backend(kind, "gen_log"), gen_rpc=backend(kind, "gen_rpc"),
             gen_mockall=backend(kind, "gen_mockall"), platform_apis=backend(kind, "platform_apis"),
@@ -232,9 +239,6 @@ def _aidl_interface(parent: Parent):
         if lang in ("cpp", "ndk", "cpp-analyzer"):
             _aidl_cc(parent, lang, module_name, source_name, common, backend, min_sdk_version, gen_trace, interface)
         elif lang == "java":
-            sdk_version = backend("java", "sdk_version")
-            if sdk_version is None and not extract_bool(backend("java", "platform_apis")):
-                sdk_version = "system_current"
             parent.create(
                 # The version of Java in aidl-java-module-defaults has no effect in Soong
                 "java_library", module_name, installable=True,
