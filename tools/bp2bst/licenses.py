@@ -33,8 +33,8 @@ TOOLCHAIN = {"tool", "plugin", "exported plugin", "errorprone plugin", "kotlin p
              "java strict plugin", "kotlin strict plugin"}
 # These know which prebuilts are used instead of the sources, and depend on the list of those
 COMPILER, CONTRIBUTIONS = "dex2oatd", "all_apex_contributions"
-# Installed along with the module, or not a dependency in Soong
-UNRELATED = {"required", "own static", "own stubs"}
+# Installed along with the module
+UNRELATED = {"required"}
 # What is installed along with the module, and so is listed for packages as if it were in them
 INSTALLED = {"sanitizer", "runtime", "jni", "permissions", "rustlib", "std", "proc macro"}
 # Projects in these directories are named after the directory: see safePathPrefixes in policy_policy.go
