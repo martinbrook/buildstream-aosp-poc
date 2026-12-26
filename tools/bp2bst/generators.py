@@ -14,6 +14,8 @@ from .generate import SDK_CODENAMES
 from .properties import Properties
 from .tree import TreeModule
 
+# The programs that make file systems prefer this time of BuildStream's sandbox to the one that they are told
+OWN_TIME = "unset SOURCE_DATE_EPOCH && "
 HOST_OUT = "out/host/linux-x86"
 HOST_SYSROOT = "prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8/sysroot"
 SBOX_OUT = "./out"  # where a command in a sandbox of Soong writes to

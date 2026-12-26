@@ -10,7 +10,7 @@ from typing import Callable, Dict, FrozenSet, Iterable, List, Optional, Set, Tup
 from .cc_actions import Action, unique
 from .cc_deps import CC_TYPES, CcVariant, _is_llndk
 from .cc_flags import CcFlags, Source, shell_escape
-from .generators import HOST_OUT, Recipe, Step, Unsupported
+from .generators import HOST_OUT, OWN_TIME, Recipe, Step, Unsupported
 from .java_actions import JavaActions
 from .java_deps import JAVA_TYPES
 from .licenses import Licenses
@@ -482,7 +482,7 @@ class Apexes:
         needed += [self._tool(t, module) for t in APEXER_TOOLS]
         unsigned, archive = f"{package}.unsigned", out("image.zip")
         steps.append(Step(
-            f"rm -rf {directory} && mkdir -p {directory} && (. {unsigned}.copy_commands) && APEXER_TOOL_PATH={tools} "
+            f"{OWN_TIME}rm -rf {directory} && mkdir -p {directory} && (. {unsigned}.copy_commands) && APEXER_TOOL_PATH={tools} "
             f"{BIN}/apexer --force --manifest {manifest} --file_contexts {contexts} --canned_fs_config {modes} "
             f"--include_build_info --payload_type image --key {key} {' '.join(options)} {directory} {unsigned} && "
             f"{BIN}/soong_zip -d -C {directory} -D {directory} -o {archive}",

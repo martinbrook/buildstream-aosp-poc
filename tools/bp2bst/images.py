@@ -12,7 +12,7 @@ from .cc_actions import unique
 from .cc_deps import CcVariant, Dep
 from .cc_flags import CcFlags, Source, shell_escape
 from .filesystems import AVB_ALGORITHM, BIN, Filesystems, Staging
-from .generators import Recipe, Step, Unsupported
+from .generators import OWN_TIME, Recipe, Step, Unsupported
 from .other_deps import FILESYSTEM_TYPES, OtherResolver
 from .properties import Properties
 from .small_files import FINGERPRINT, SmallFiles
@@ -250,7 +250,7 @@ class Images:
             f"'s@^partition_name=system$@partition_name=system_other@g' {theirs} > {prop}", [prop], [theirs])]
         needed = next(s for s in self.filesystems.recipe(*system).steps if s.outs == [self._image_of(*system)]).ins
         needed = [p for p in needed if not p.startswith(self.flags.out_dir(*system) + "/") or p.endswith("/file_contexts.bin")]
-        steps.append(Step(f"PATH={BIN}:$PATH {BIN}/build_image {staging.root} {prop} {output} {staging.root}", [output],
+        steps.append(Step(f"{OWN_TIME}PATH={BIN}:$PATH {BIN}/build_image {staging.root} {prop} {output} {staging.root}", [output],
                           [prop, steps[0].outs[0], *needed]))
         return steps
 

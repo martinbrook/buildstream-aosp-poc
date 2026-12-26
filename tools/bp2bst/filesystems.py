@@ -13,7 +13,7 @@ from .apex import ACONFIG_FILES, Apexes
 from .cc_actions import unique
 from .cc_deps import CC_TYPES, CcVariant
 from .cc_flags import CcFlags, Source, shell_escape
-from .generators import HOST_OUT, JDK, Recipe, Step, Unsupported
+from .generators import HOST_OUT, JDK, OWN_TIME, Recipe, Step, Unsupported
 from .installs import Installed, Installs, Node
 from .java_deps import DROIDDOC_TYPES, JAVA_TYPES
 from .other_deps import FILESYSTEM_TYPES, OtherResolver
@@ -441,7 +441,8 @@ class Filesystems:
             lines.append(f"selinux_fc={contexts}")
         if own.string("fake_timestamp"):
             lines.append(f"timestamp={own.string('fake_timestamp')}")
-        elif not own.bool("no_use_fixed_timestamp"):
+        else:
+            # Soong has the time of the build in images with no_use_fixed_timestamp, so that they differ every time
             lines.append("use_fixed_timestamp=true")
         if own.string("uuid"):
             lines += [f"uuid={own.string('uuid')}", f"hash_seed={own.string('uuid')}"]
@@ -470,7 +471,7 @@ class Filesystems:
         steps.append(Step(f"{BIN}/soong_text_file_processor {first} {properties}", [properties],
                           [*texts, self._tool("soong_text_file_processor", module)],
                           response="\n".join(sorted(lines)) + "\n", response_file=first))
-        command = f"PATH={BIN}:$PATH {BIN}/build_image {root} {properties} {output} {root}"
+        command = f"{OWN_TIME}PATH={BIN}:$PATH {BIN}/build_image {root} {properties} {output} {root}"
         if own.bool("enable_host_init_verifier_check"):
             command = f"{BIN}/host_init_verifier --out_system={root} && {command}"
             tools.append(self._tool("host_init_verifier", module))

@@ -29,7 +29,8 @@ from .rust_actions import Actions
 # What only differs in how it is written
 NOISE = [(re.compile(p), r) for p, r in (
     (r"export JAVA_HOME=\S+; ", ""), (r" # hash of input list: \w+", ""), (r"\( ?echo", "( echo"),
-    (r"\$\(dirname (\S+)/[^/ ]+\)", r"\1"), (r"\brm -r?f \S+ && ", ""), (r"\brm -r?f \S+; ", ""), (r"export PATH=\S+ && ", ""),
+    (r"\$\(dirname (\S+)/[^/ ]+\)", r"\1"), (r"\brm -r?f \S+ && ", ""), (r"\brm -r?f \S+; ", ""),
+    (r"unset SOURCE_DATE_EPOCH && ", ""), (r"export PATH=\S+ && ", ""),
     (r"prebuilts/build-tools/path/linux-x86/", ""), (r"prebuilts/build-tools/linux-x86/bin/", ""), (r"'|\\|\"", ""), (r"\s+", " "))]
 
 
