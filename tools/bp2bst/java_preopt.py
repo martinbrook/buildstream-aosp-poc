@@ -290,7 +290,7 @@ def context_flag(contexts: Dict[int, List[Context]], module: JavaModule) -> str:
 
 def device_path(module: JavaModule, context: Context) -> str:
     properties = module.resolver.properties(context.module, context.variant.target)
-    name = properties.string("stem") or context.module.name.removesuffix(".impl")
+    name = properties.string("stem") or context.module.name
     return f"/{module.java.partition(properties)}/framework/{name}.jar"
 
 
@@ -429,9 +429,10 @@ class Dexpreopt:
             self.needed.append(self.manifest)
         else:
             self.command.append(f"target_sdk_version={ANY_VERSION}")
-        contexts = self._contexts()
+        contexts, left_out = self._contexts()
         used = [c for items in contexts.values() for c in flatten(items)]
-        names = sorted({c.name for c in used})
+        # Soong lists the packages before it leaves out libraries
+        names = sorted({c.name for c in used + flatten(left_out)})
         packages = module.write(self.out("product_packages.txt"),
                                 "\n".join(n for n in names if n in self.preopt.packages))
         self.needed += [packages] + [module.java.info(c.module, c.variant).dex_jar for c in used]
@@ -439,9 +440,12 @@ class Dexpreopt:
             f'eval "$( {BIN}/construct_context --target-sdk-version ${{target_sdk_version}} '
             f'--context-json={context_flag(contexts, module)} --product-packages={packages} )"')
 
-    def _contexts(self) -> Dict[int, List[Context]]:
-        """The libraries by the version of Android: see classLoaderContextForUsesLibDeps() and fixClassLoaderContext()."""
-        module, result = self.module, {}
+    def _contexts(self) -> Tuple[Dict[int, List[Context]], List[Context]]:
+        """The libraries by the version of Android, and those left out.
+
+        See classLoaderContextForUsesLibDeps() and fixClassLoaderContext().
+        """
+        module, result, left_out = self.module, {}, []
         always = module.java.contexts.of(module.module, module.variant)
         names = {c.name for c in always}
         for dep in module.resolver.deps(module.module, module.variant):
@@ -451,11 +455,12 @@ class Dexpreopt:
             if found is None:
                 continue
             items = result.setdefault(COMPATIBILITY[dep.name], [])
-            if dep.name in names or dep.name == "android.test.mock" and "android.test.runner" not in names:
+            if dep.name in names:
                 continue
-            items.append(Context(dep.name, COMPATIBILITY[dep.name] != 29, found, variant,
-                                 module.java.contexts.of(found, variant)))
+            needed = dep.name != "android.test.mock" or "android.test.runner" in names
+            (items if needed else left_out).append(Context(
+                dep.name, COMPATIBILITY[dep.name] != 29, found, variant, module.java.contexts.of(found, variant)))
         result = dict(sorted(result.items()))
         if always:
             result[ANY_VERSION] = always
-        return result
+        return result, left_out

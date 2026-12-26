@@ -2,11 +2,13 @@ import unittest
 
 from tools.bp2bst.cc_deps import CcVariant
 from tools.bp2bst.cc_flags import CcFlags
+from tools.bp2bst.class_loader import Context
 from tools.bp2bst.evaluator import BuildConfig
 from tools.bp2bst.generate import Settings
 from tools.bp2bst.java_actions import JavaActions
 from tools.bp2bst.java_apps import AndroidLibrary
 from tools.bp2bst.java_deps import common
+from tools.bp2bst.java_preopt import device_path
 from tools.bp2bst.java_steps import step_of
 from tools.bp2bst.other_deps import OtherResolver
 from tools.bp2bst.parser import parse_string
@@ -102,6 +104,17 @@ class JavaActionsTest(unittest.TestCase):
         module = tree.find("x")
         library = AndroidLibrary(java, module, java.resolver.properties(module, PLATFORM.target), PLATFORM)
         self.assertEqual(["d/res/values-b/y.xml", "d/res/values/x.xml"], library._below("d/res"))
+
+    def test_device_path(self):
+        """A name can end as those of the implementations of SDK libraries do."""
+        java, tree = self._java("""java_library { name: "x.impl", vendor: true, PLAIN }
+            java_library { name: "y.impl", stem: "y", sdk_library: "y", PLAIN }""")
+        module = tree.find("x.impl")
+        library = AndroidLibrary(java, module, java.resolver.properties(module, PLATFORM.target), PLATFORM)
+        for name, expected in (("x.impl", "/vendor/framework/x.impl.jar"), ("y.impl", "/system/framework/y.jar")):
+            with self.subTest(name=name):
+                context = Context(name, False, tree.find(name), PLATFORM, [])
+                self.assertEqual(expected, device_path(library, context))
 
     def test_test_libraries_are_plain(self):
         """They are not compiled ahead of time, so that their code can be compressed."""
