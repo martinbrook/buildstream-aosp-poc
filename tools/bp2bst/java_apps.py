@@ -87,6 +87,7 @@ class LibraryImport(ResourceModule):
                              [node.assets for node in static if node.assets][::-1])
         r_jar = self.make_r_jar(r_txt, manifest, [])
         self.add("aapt2ExtractExtraPackages", self.out("extra_packages"), [r_jar])
+        self.info.local_r_jars = [r_jar]
         self.write(self.out("transitive-res-packages"), "\n".join(p for p in packages if p != output))
         self.info.resources = Resources(
             output, manifest, manifest, r_txt, r_jar, proguard=rules,
@@ -129,7 +130,6 @@ class AppModule(ResourceModule):
     """What apps have in common, also those that are not built from sources."""
 
     merged_manifest = ""
-    rewritten_profile = ""
 
     @property
     def checks_libraries(self) -> bool:
@@ -227,6 +227,7 @@ class App(AppModule, Compile):
             ".aapt.proguardOptionsFile": [resources.proguard], ".aapt.srcjar": [resources.source_jar],
             ".aapt.jar": [resources.r_jar], ".apk": signed[:1], ".pcc.apk": signed[1:2],
             ".export-package.apk": [resources.package], ".manifest.xml": [resources.manifest]})
+        info.proguard = Proguard()  # only libraries pass theirs on
         return info
 
     @property
@@ -270,6 +271,8 @@ class App(AppModule, Compile):
                 for dep in self.resolver.deps(module, variant):
                     if dep.kind in ("shared", "sanitizer") and dep.link == "shared":
                         other, theirs = self.resolver.resolve(module, variant, dep)
+                        if other is not None and self.variant.apex:  # libraries of other APEXes are not included
+                            theirs = self.flags.stubs_of(module, variant, other, theirs)
                         if other is not None:
                             visit(other, theirs)
 
@@ -310,6 +313,7 @@ class App(AppModule, Compile):
 class AppImport(AppModule):
     """An android_app_import, which is an app in the source tree: see app_import.go."""
 
+    rewritten_profile = ""
     default_installable = True
 
     def run(self) -> JavaInfo:

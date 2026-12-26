@@ -305,9 +305,10 @@ class CcFlags:
         return self._globs[pattern]
 
     def expand(self, module: TreeModule, variant: CcVariant, names: List[str], excluded: List[str]) -> List[str]:
-        """The files that a list like srcs stands for."""
+        """The files that a list like srcs stands for, each once. See PathsForModuleSrc()."""
         left_out = {p for name in excluded for p in self._expand_name(module, variant, name)}
-        return [p for name in names for p in self._expand_name(module, variant, name) if p not in left_out]
+        return list(dict.fromkeys(
+            p for name in names for p in self._expand_name(module, variant, name) if p not in left_out))
 
     def _expand_name(self, module: TreeModule, variant: CcVariant, name: str) -> List[str]:
         match = re.match(r"((?://[^:]*)?):([^:{}]+)(?:\{(.*)\})?$", name)
@@ -543,6 +544,10 @@ class CcFlags:
                 ranks.append(5)  # a static program has the C library on its own and in the group at the end
             found += [(r, order.get((r, dep.name), index), Edge(dep, other, resolved, reexport, r in (5, 6))) for r in ranks]
         return [edge for _, _, edge in sorted(found, key=lambda e: e[:2])]
+
+    def stubs_of(self, module: TreeModule, variant: CcVariant, other: TreeModule, resolved: CcVariant) -> CcVariant:
+        """The variant of a shared library that another one uses."""
+        return self._stubs(module, self.resolver.properties(module, variant.target), variant, other, resolved)
 
     def _stubs(self, module: TreeModule, properties: Properties, variant: CcVariant, other: TreeModule,
                resolved: CcVariant) -> CcVariant:

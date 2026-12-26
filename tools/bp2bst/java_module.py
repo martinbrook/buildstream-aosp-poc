@@ -93,6 +93,7 @@ class JavaInfo:
     local_repackaged_header_jars: List[str] = field(default_factory=list)
     kotlin_header_jars: List[str] = field(default_factory=list)
     exported_header_jars: List[str] = field(default_factory=list)  # of exported_static_libs
+    local_r_jars: List[str] = field(default_factory=list)  # its class R, for resources
     jars: List[str] = field(default_factory=list)
     jars_with_resources: List[str] = field(default_factory=list)
     resource_jars: List[str] = field(default_factory=list)
@@ -440,7 +441,7 @@ class JavaModule:
         if not stable or self.sdk_version[0] == "system-server":
             first = [p for kind, _, _, info, _ in self.deps if kind == "proguard" and info
                      for p in info.repackaged_header_jars]
-        packaged = set(self.info.r8_static_libs.to_list())
+        packaged, given = set(self.info.r8_static_libs.to_list()), list(dict.fromkeys(libraries))
         libraries = list(dict.fromkeys(
             first + libraries + [p for p in self.info.r8_libs.to_list() if p not in packaged]))
         files = [f"build/make/core/{n}.flags" for n in ("proguard", "proguard/checknotnull")]
@@ -452,7 +453,7 @@ class JavaModule:
         if sources:
             files.append(self.add("traceReferences", self.out("proguard", "trace_references.flags"), [jar], {
                 "sources": " ".join(f"--source {p}" for p in sources),
-                "libs": " ".join(f"--lib {p}" for p in libraries)}, sources + libraries))
+                "libs": " ".join(f"--lib {p}" for p in given)}, sources + given))
         files = list(dict.fromkeys(files))
         needed = libraries + files + self.info.proguard.included.to_list() + self.files(
             own.strings("included_proguard_flags_files")) + [

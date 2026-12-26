@@ -78,6 +78,7 @@ class Compile(JavaModule):
 
     def run(self) -> JavaInfo:
         own, info = self.properties, self.info
+        info.local_r_jars = [self.r_jar] if self.r_jar else []
         # Soong doesn't note it for libraries made from source, so the kind of dependency decides. See _renames().
         info.is_stub = False if self.module.type == "java_aconfig_library" else None
         self.manifest = self.jar_manifest()
@@ -179,7 +180,7 @@ class Compile(JavaModule):
                 repackaged = (kind == "sdk lib" and info.repackaged_header_jars
                               and self.module.name not in self.java.unrepackaged)
                 flags.direct_classpath += (info.local_repackaged_header_jars if repackaged else info.local_header_jars)
-                flags.direct_classpath += info.exported_header_jars
+                flags.direct_classpath += info.exported_header_jars + info.local_r_jars
                 plain += info.repackaged_header_jars if repackaged else info.header_jars
                 flags.dex_classpath += info.header_jars
                 if len(info.repackaged_header_jars) == 1 and info.repackaged_header_jars[0] not in info.header_jars:
@@ -200,7 +201,7 @@ class Compile(JavaModule):
                     info.local_header_jars + info.local_repackaged_header_jars + info.exported_header_jars)
             elif kind == "static lib":
                 plain += info.header_jars
-                flags.direct_classpath += info.local_header_jars + info.exported_header_jars
+                flags.direct_classpath += info.local_header_jars + info.exported_header_jars + info.local_r_jars
                 result.aidl_include_dirs += info.aidl_include_dirs
                 flags.processor_path += info.plugins
                 flags.processors += info.plugin_classes

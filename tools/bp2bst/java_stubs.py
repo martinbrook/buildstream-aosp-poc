@@ -11,6 +11,7 @@ from .generators import HOST_OUT, JDK, Unsupported
 from .java_deps import JAVA_TYPES
 from .java_module import JAVA_VERSIONS, LAMBDA_STUBS, DepSet, JavaFlags, JavaInfo, JavaModule, base_of, join_paths
 from .properties import Properties
+from .tree import TreeModule
 
 # Has the APIs that updatable modules provide, unlike android.jar
 UPDATABLE_JAR = "android-plus-updatable.jar"
@@ -128,6 +129,21 @@ class DroidStubs(JavaModule):
         self.info.tagged = {"": [path], ".exportable": [path]}
         return self.info
 
+    def _source_caches(self, sources: List[str], module: TreeModule) -> List[str]:
+        """The flags whose libraries are among the sources, also in groups of files."""
+        result = []
+        for name in sources:
+            match = re.match(r":([^{}]+)", name)
+            found = self.resolver.find(match[1], module) if match else None
+            if found is None:
+                continue
+            if found.type in ("java_aconfig_library", "aconfig_declarations_group"):
+                result += self.java.aconfig_caches(found)
+            elif found.type == "filegroup":
+                theirs = self.resolver.properties(found, self.variant.target)
+                result += self._source_caches(theirs.strings("srcs") + theirs.strings("device_common_srcs"), found)
+        return result
+
     def _collect(self):
         """The sources and what they need: see Javadoc.collectDeps()."""
         own = self.properties
@@ -146,11 +162,7 @@ class DroidStubs(JavaModule):
         self.classpath = boot + classpath
         self.aconfig += [path for name in own.strings("aconfig_declarations")
                          for path in self.java.aconfig_caches(self.resolver.find(name, self.module))]
-        for name in own.strings("srcs"):
-            match = re.match(r":([^{}]+)", name)
-            found = self.resolver.find(match[1], self.module) if match else None
-            if found is not None and found.type in ("java_aconfig_library", "aconfig_declarations_group"):
-                self.aconfig += self.java.aconfig_caches(found)
+        self.aconfig += self._source_caches(own.strings("srcs"), self.module)
         sources = self.files(own.strings("srcs"), own.strings("exclude_srcs"))
         self.inputs = list(sources)
         packages = own.strings("filter_packages")
@@ -236,7 +248,7 @@ class DroidStubs(JavaModule):
         needed.append(config)
         lint = own.group("check_api").group("api_lint")
         baseline = lint.string("baseline_file")
-        if baseline and not self.flags.glob(f"{self.module.path}/{baseline[:-1]}[{baseline[-1]}]"):
+        if baseline and not baseline.startswith(":") and not self.flags.glob(f"{self.module.path}/{baseline[:-1]}[{baseline[-1]}]"):
             baseline = ""  # a java_sdk_library may have one
         options.append("--format 6.0:style=java")
         if not tag:
@@ -398,10 +410,11 @@ class SdkLibrary(JavaModule):
             found = self.java.info(stubs, self.variant)
             theirs = self.resolver.properties(stubs, self.variant.target).group("check_api").group("current")
             for prefix in ("", ".exportable"):
+                kind = ".exportable" if self.java.release_flag("RELEASE_HIDDEN_API_EXPORTABLE_STUBS") else prefix
                 for tag, component in (("", "stubs.source"), (".api.txt", "api.txt"), (".removed-api.txt", "removed-api.txt"),
                                        (".annotations.zip", "annotations.zip")):
-                    if prefix + tag in found.tagged:
-                        info.tagged[f"{prefix}.{scope.name}.{component}"] = found.tagged[prefix + tag]
+                    if kind + tag in found.tagged:
+                        info.tagged[f"{prefix}.{scope.name}.{component}"] = found.tagged[kind + tag]
                 for key in ("api_file", "removed_api_file"):
                     if theirs.string(key):
                         component = f"checked-in-{'removed-' * key.startswith('removed')}api.txt"
