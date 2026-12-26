@@ -11,6 +11,7 @@ Written on 24 December 2026, before the work began. The estimates and counts are
 | 4. Java and apps | done |
 | 5. Packaging | in progress |
 | 6. Boot | not started |
+| Next: `kw_arm64` | after phase 6 |
 
 ## Summary
 
@@ -115,6 +116,20 @@ Google's own attempt is a warning about scale. It [announced a move to Bazel in 
 - A Linux machine with at least 400 GB of free disk and 64 GB of RAM, [Google's stated minimum](https://source.android.com/docs/setup/requirements). More disk is better, because BuildStream keeps its own copy of the sources and results.
 - Access to hardware virtualization (KVM) on that machine, to boot Cuttlefish in phase 6.
 - A go or no-go after phases 1 and 2.
+
+## Next project: the arm64 phone for unkernel
+
+Once Cuttlefish boots, the next step is to build `kw_arm64` with BuildStream. That is the arm64 Android of the unkernel project, which runs in a browser page with touch and keyboard. It stays on `android-17.0.0_r2`, the version this project builds, so `kw_arm64` moves to that version from `android-latest-release`. There is no time estimate yet.
+
+1. **Move `kw_arm64` to Android 17.** Build it once with Soong at `android-17.0.0_r2` and start it in unkernel. This becomes the reference to compare with, and shows any problem of the move before BuildStream is involved.
+2. **Add its product settings.** They cover its own vendor part, SELinux policy and device manifest. They go next to the two Cuttlefish products in `products/`.
+3. **Build all of it for arm64.** The generator already plans native code for arm64. Java, apps, APEX packages and images have only been done for x86_64.
+4. **Make its images.** They are simpler than Cuttlefish's: uncompressed `system` and `vendor` images and a ramdisk, without verified boot or a combined `super` image.
+5. **Start it in unkernel.** Point the browser page at the new files.
+
+It is done when the files match the Soong build and the home screen comes up in the browser page and reacts to touch. It will be slower than Cuttlefish, because unkernel emulates the processor.
+
+The Android Emulator would be another product of its own. It adds less, because it is x86_64 like Cuttlefish, so it is not planned.
 
 ## Possible follow-up project: Bazel
 

@@ -218,4 +218,4 @@ Buildbarn and remote execution were **not revisited** for Android 17. The earlie
 - [ ] Booting the phone
 - [ ] Remote execution
 
-The [plan](docs/plan.md) has the phases in detail. Possible after that: a second output of the generator, for Bazel, and building the compilers and tools from source too.
+The [plan](docs/plan.md) has the phases in detail. After the phone boots comes `kw_arm64`, an arm64 phone. Possible after that: a second output of the generator, for Bazel, and building the compilers and tools from source too.
