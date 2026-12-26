@@ -139,6 +139,18 @@ class ElementsTest(ProjectsTest):
         self.assertEqual({"out/host/linux-x86/bin/x", "d/gen.sh", "d/a.c"}, set(element["config"]["installs"]))
         self.assertEqual(["android-tools/jdk.bst"], element["runtime-depends"])
 
+    def test_python_extension(self):
+        """It is a file next to the others, and its libraries come along."""
+        elements = self._write("""
+            python_binary_host { name: "x", srcs: ["gen.sh"], libs: ["y"] }
+            python_library_host { name: "y", pkg_path: "p/q", shared_libs: ["z"] }
+            cc_library_host_shared { name: "z", srcs: ["a.c"], PLAIN }""", CcVariant(HOST))
+        element = self._element("android/modules/d/x/linux_glibc_x86_64.bst")
+        self.assertIn("out/host/linux-x86/python/x/p/q/z.so", element["config"]["installs"])
+        self.assertEqual(["android/modules/d/z/linux_glibc_x86_64_shared.bst"], element["runtime-depends"])
+        recipe, = (r for r in elements.recipes.values() if any("/python/x/" in p for p in r.installs))
+        self.assertIn("LD_LIBRARY_PATH=out/host/linux-x86/lib64", "".join(recipe.texts.values()))
+
     def test_response_escape(self):
         options = r"""'-DA="\"/x\""' -Wl,\$O "a\"b'c" 'x' \'d"""
         self.assertEqual(response_escape(options), r"""'-DA="\\"/x\\""' -Wl,\$O "a\"b'c" 'x' \'d""")

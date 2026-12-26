@@ -28,7 +28,7 @@ Node = Tuple[TreeModule, CcVariant]
 EXEMPT = {"license", "license_kind", "gen_notice"}
 # Dependencies that are only used while running or building, so that they are not a part of the module
 DYNAMIC = {"sanitizer", "lib", "sdk lib", "java 9 lib", "bootclasspath", "system modules", "uses library",
-           "compat library", "jni", "boot jar", "fragment"}
+           "compat library", "jni", "boot jar", "fragment", "hidden api annotations"}
 TOOLCHAIN = {"tool", "plugin", "exported plugin", "errorprone plugin", "kotlin plugin", "compose plugin", "lint check",
              "java strict plugin", "kotlin strict plugin"}
 # These know which prebuilts are used instead of the sources, and depend on the list of those

@@ -890,12 +890,24 @@ class Elements:
         root = f"{HOST_OUT}/python/{module.name}"
         out_dir = self.flags.out_dir(module, variant, "python")
         seen: Set[int] = set()
+        libraries = []
+        host = next(t for t in self.resolver.targets if not t.is_device and t.is_64_bit)
 
         def add(library: TreeModule):
             if id(library) in seen:
                 return
             seen.add(id(library))
             own = self.resolver.properties(library, variant.target)
+            for name in own.strings("shared_libs"):
+                found = self.resolver.find(name, library)
+                if found is None:
+                    raise Unsupported(f"Python extension {name}")
+                output = self.actions.build(found, CcVariant(host, link="shared")).output
+                target = os.path.normpath(os.path.join(own.string("pkg_path"), os.path.basename(output)))
+                recipe.steps.append(Step(f"cp {output} {out_dir}/{target}", [f"{out_dir}/{target}"], [output]))
+                recipe.installs[f"{root}/{target}"] = f"{out_dir}/{target}"
+                recipe.runtime.append(output)  # brings the libraries that it needs
+                libraries.append(output)
             files = self.flags.expand(library, variant, own.strings("srcs") + own.strings("data"),
                                       own.strings("exclude_srcs"))
             for path in files:
@@ -921,7 +933,9 @@ class Elements:
             properties.string("pkg_path"), properties.string("main") or f"{module.name}.py"))
         script = self.flags.out_dir(module, variant, module.name)
         main = os.path.splitext(main)[0].replace("/", ".")
-        recipe.texts[script] = (f"#!/bin/sh\nPYTHONPATH={root}${{PYTHONPATH:+:$PYTHONPATH}} "
+        # The extensions are not next to their libraries
+        path = f"export LD_LIBRARY_PATH={HOST_OUT}/lib64\n" if libraries else ""
+        recipe.texts[script] = (f"#!/bin/sh\n{path}PYTHONPATH={root}${{PYTHONPATH:+:$PYTHONPATH}} "
                                 f"exec {PYTHON} -s -c '{PY_RUN}' {main} \"$0\" \"$@\"\n")
         recipe.installs[f"{HOST_OUT}/bin/{module.name}"] = script
         return recipe
