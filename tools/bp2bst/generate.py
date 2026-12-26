@@ -236,7 +236,8 @@ def _aidl_interface(parent: Parent):
             if sdk_version is None and not extract_bool(backend("java", "platform_apis")):
                 sdk_version = "system_current"
             parent.create(
-                "java_library", module_name, installable=True, defaults=["aidl-java-module-defaults"],
+                # The version of Java in aidl-java-module-defaults has no effect in Soong
+                "java_library", module_name, installable=True,
                 sdk_version=sdk_version, srcs=[":" + source_name], apex_available=backend("java", "apex_available"),
                 min_sdk_version=min_sdk_version, libs=["framework-annotations-lib"],
                 static_libs=backend("java", "additional_libs"), is_stubs_module=True, lint=backend("java", "lint"),
@@ -483,6 +484,7 @@ class ApiScope:
     suffix: str = ""
     by_default: str = ""  # what enables it unless other scopes are enabled explicitly
     droidstubs_args: tuple = field(default=())
+    stable: bool = True  # whether it has to stay compatible
 
     @property
     def property(self):
@@ -493,7 +495,7 @@ API_SCOPES = {
     s.name: s for s in (
         ApiScope("public", None, "", "", "always"),
         ApiScope("system", "public", "system-", ".system", "standard_libs"),
-        ApiScope("test", "system", "test-", ".test", "standard_libs"),
+        ApiScope("test", "system", "test-", ".test", "standard_libs", stable=False),
         ApiScope("module-lib", "system", "module-lib-", ".module_lib"),
         ApiScope("system-server", "public", "system-server-", ".system_server",
                  droidstubs_args=("--hide", "InternalClasses")),
@@ -530,6 +532,7 @@ def _java_sdk_library(parent: Parent):
         exportable = f"{name}.stubs.exportable{scope.suffix}"
         source = f"{name}.stubs.source{scope.suffix}"
         api_dir = parent.text("api_dir") or "api"
+        compared = scope.stable and not parent.flag("unsafe_ignore_missing_latest_api")
         parent.create(
             "droidstubs", source, srcs=parent.list("srcs") + parent.list("api_srcs"), installable=False,
             exclude_srcs=parent.raw("exclude_srcs"), sdk_version=parent.raw("sdk_version"),
@@ -543,7 +546,12 @@ def _java_sdk_library(parent: Parent):
             previous_api=f":{_latest_api(parent, scope)}",
             check_api={"current": {"api_file": f"{api_dir}/{scope.file_prefix}current.txt",
                                    "removed_api_file": f"{api_dir}/{scope.file_prefix}removed.txt"},
+                       "api_lint": {
+                           "enabled": True, "new_since": f":{_latest_api(parent, scope)}",
+                           "baseline_file": f"{api_dir}/{scope.file_prefix}lint-baseline.txt",
+                       } if compared and parent.flag("api_lint", "enabled") else {},
                        "last_released": {
+                           "enabled": compared,
                            "api_file": f":{_latest_api(parent, scope)}",
                            "removed_api_file": f":{_latest_api(parent, scope, removed=True)}",
                            "baseline_file": f":{_latest_incompatibilities(parent, scope)}"}}, **common)
@@ -580,7 +588,8 @@ def _java_sdk_library(parent: Parent):
             sdk_version=_stubs_sdk_version(parent, scope), is_stubs_module=True, stub_contributing_api=scope.name,
             compile_dex=parent.raw("compile_dex") if shared else True, **common)
         parent.create("java_library", stubs,
-                      static_libs=[f"{stubs}.from-{'text' if from_text else 'source'}"], **top_level)
+                      static_libs=[f"{stubs}.from-{'text' if from_text else 'source'}"],
+                      exported_static_libs=[f"{stubs}.from-{'text' if from_text else 'source'}"], **top_level)
         parent.create("java_library", exportable, static_libs=[f"{exportable}.from-source"], **top_level)
 
     if not parent.flag("api_only"):
@@ -737,7 +746,8 @@ def _combined_apis(parent: Parent):
     framework = [m for m in updatable if m not in CORE_API_MODULES]
 
     def library(name, libs, sdk_version="module_current", stubs=True):
-        parent.create("java_library", name, static_libs=libs, sdk_version=sdk_version, is_stubs_module=stubs or None)
+        parent.create("java_library", name, static_libs=libs, exported_static_libs=libs, sdk_version=sdk_version,
+                      is_stubs_module=stubs or None)
 
     def with_suffix(names, suffix):
         return [n + suffix for n in names]

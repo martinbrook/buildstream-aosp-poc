@@ -148,10 +148,8 @@ class DroidStubs(JavaModule):
         for name in own.strings("srcs"):
             match = re.match(r":([^{}]+)", name)
             found = self.resolver.find(match[1], self.module) if match else None
-            if found is not None and found.type == "java_aconfig_library":
-                theirs = self.resolver.properties(found, self.variant.target)
-                self.aconfig.append(self.java.aconfig_cache(
-                    self.resolver.find(theirs.string("aconfig_declarations"), found)))
+            if found is not None and found.type in ("java_aconfig_library", "aconfig_declarations_group"):
+                self.aconfig += self.java.aconfig_caches(found)
         sources = self.files(own.strings("srcs"), own.strings("exclude_srcs"))
         self.inputs = list(sources)
         packages = own.strings("filter_packages")
@@ -236,14 +234,17 @@ class DroidStubs(JavaModule):
         options.append(f"--config-file {config}")
         needed.append(config)
         lint = own.group("check_api").group("api_lint")
+        baseline = lint.string("baseline_file")
+        if baseline and not self.flags.glob(f"{self.module.path}/{baseline[:-1]}[{baseline[-1]}]"):
+            baseline = ""  # a java_sdk_library may have one
         options.append("--format 6.0:style=java")
         if not tag:
             options.append("--format-defaults overloaded-method-order=source,add-additional-overrides=yes")
-            self._lint(lint, options, needed, extra)
+            self._lint(lint, baseline, options, needed, extra)
             if current.string("api_file"):
                 self._option_file(options, needed, "--use-same-format-as", current.string("api_file"))
         elif lint.bool("enabled"):
-            self._option_file(options, needed, "--baseline:api-lint", lint.string("baseline_file"))
+            self._option_file(options, needed, "--baseline:api-lint", baseline)
         if tag or not lint.bool("enabled"):
             options.append(DOCUMENTATION)
         jars = self.out(kind, "srcjars")
@@ -355,7 +356,7 @@ class DroidStubs(JavaModule):
         flags = [own.string("args")] if own.string("args") else own.strings("flags")
         return [" ".join(re.sub(r"\$\(([^)]*)\)", replacement, f).split()).replace("$$", "$") for f in flags]
 
-    def _lint(self, lint: Properties, options: List[str], needed: List[str], extra: Callable):
+    def _lint(self, lint: Properties, baseline: str, options: List[str], needed: List[str], extra: Callable):
         """Checks the style of the API. The messages of Soong for those who change it are left out."""
         if lint.bool("enabled"):
             options.append("--api-lint")
@@ -365,8 +366,8 @@ class DroidStubs(JavaModule):
                 options.append(DOCUMENTATION)
             else:
                 options.append("--treat-as-error warning")
-            if lint.string("baseline_file"):
-                self._option_file(options, needed, "--baseline:api-lint", lint.string("baseline_file"))
+            if baseline:
+                self._option_file(options, needed, "--baseline:api-lint", baseline)
                 extra("--update-baseline:api-lint", "api_lint_baseline.txt")
         if self.has_released and self.released.string("baseline_file"):
             extra("--update-baseline:compatibility:released", "last_released_baseline.txt")
@@ -377,9 +378,13 @@ class SdkLibrary(JavaModule):
 
     def run(self) -> JavaInfo:
         info, name = self.info, self.module.name
-        implementation = None if self.properties.bool("api_only") else self.resolver.find(f"{name}.impl", self.module)
-        if implementation is not None:
-            found = self.java.info(implementation, self.variant)
+        found = None
+        for kind, _, _, found, _ in self.deps:
+            if kind == "implementation":
+                break
+        else:
+            found = None
+        if found is not None:
             for key in ("header_jars", "jars", "jars_with_resources", "generated", "dex_jar", "output",
                         "boot_dex_jar", "uncompressed_dex"):
                 setattr(info, key, getattr(found, key))

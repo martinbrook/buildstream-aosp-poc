@@ -368,7 +368,7 @@ class CcFlags:
         if module.type == "hidl_gen_rule":
             return [Source(self.gen_dir(module, NO_VARIANT, n), n) for n in properties.strings("outputs")]
         if module.type == "sysprop_java_gen_rule":
-            names = [os.path.splitext(p.relative)[0] + ".srcjar" for p in
+            names = [os.path.splitext(p)[0] + ".srcjar" for p in
                      self.expand(module, variant, properties.strings("srcs"), [])]
             return [Source(self.gen_dir(module, variant, "sysprop", n), n) for n in names]
         if module.type == "java_system_features_srcs":

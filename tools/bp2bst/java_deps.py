@@ -131,7 +131,8 @@ class JavaResolver(NativeResolver):
         result += self._paths(module, properties)
         result += [Dep("required", name) for name in
                    properties.strings("required") + properties.strings("vintf_fragment_modules")]
-        return _unique(result)
+        # Soong uses libraries as often as they are listed
+        return [d for i, d in enumerate(result) if d.name and (d.kind == "lib" or d not in result[:i])]
 
     def _type_deps(self, module: TreeModule) -> Callable:
         kind = module.type

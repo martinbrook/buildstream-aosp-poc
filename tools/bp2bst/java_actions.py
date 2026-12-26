@@ -110,7 +110,10 @@ class JavaActions:
         return self.flags.out_dir(declarations, CcVariant(Target("", "")), f"{declarations.name}.aconfig.pb")
 
     def aconfig_caches(self, declarations: TreeModule) -> List[str]:
-        """The same for a group of declarations: those of the libraries in it."""
+        """The same for a library, or for a group of declarations: those of the libraries in it."""
+        if declarations.type.endswith("_aconfig_library"):
+            theirs = self.resolver.properties(declarations, self.resolver.common_target(device=True))
+            return [self.aconfig_cache(self.resolver.find(theirs.string("aconfig_declarations"), declarations))]
         if declarations.type != "aconfig_declarations_group":
             return [self.aconfig_cache(declarations)]
         result: List[str] = []
@@ -118,9 +121,7 @@ class JavaActions:
         for name in own.strings("aconfig_declarations_groups"):
             result += self.aconfig_caches(self.resolver.find(name, declarations))
         for name in (n for kind in ("java", "cc", "rust") for n in own.strings(f"{kind}_aconfig_libraries")):
-            library = self.resolver.find(name, declarations)
-            theirs = self.resolver.properties(library, self.resolver.common_target(device=True))
-            result.append(self.aconfig_cache(self.resolver.find(theirs.string("aconfig_declarations"), library)))
+            result += self.aconfig_caches(self.resolver.find(name, declarations))
         return unique(result)
 
     def aconfig_libraries(self, group: TreeModule) -> List[TreeModule]:

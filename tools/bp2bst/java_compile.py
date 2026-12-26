@@ -170,7 +170,7 @@ class Compile(JavaModule):
             if kind in ("lib", "uses library", "compat library", "static lib"):
                 r8_libs[1].append(info.r8_libs)
                 r8_static[1].append(info.r8_static_libs)
-            info = self._public_sysprop(found, variant) or info
+            info = self._public_sysprop(found) or info
             if kind == "bootclasspath":
                 boot.append(info.static_header_jars)
             elif kind in ("sdk lib", "lib", "instrumentation for"):
@@ -214,6 +214,8 @@ class Compile(JavaModule):
                     self.info.plugins, self.info.plugin_classes)
                 jars += info.jars_with_resources
                 classes += [n for n in names if n]
+                if kind == "plugin":
+                    flags.plugin_outputs += self.resolver.properties(found, variant.target).strings("plugin_outputs")
             elif kind == "kotlin plugin":
                 flags.kotlin_plugins += info.jars_with_resources
             elif kind == "compose plugin":
@@ -241,10 +243,11 @@ class Compile(JavaModule):
         self._allow_direct(flags)
         return result, flags
 
-    def _public_sysprop(self, library: TreeModule, variant: CcVariant) -> Optional[JavaInfo]:
+    def _public_sysprop(self, library: TreeModule) -> Optional[JavaInfo]:
         """What a module that doesn't use the platform's own API gets instead of a library of a sysprop_library."""
         if self.sdk_version[0] in ("private", "none", "core_platform", "test"):
             return None
+        variant = CcVariant(self.variant.target)  # also in an APEX
         stub = self.resolver.properties(library, variant.target).string("sysprop_public_stub")
         return self.java.info(self.resolver.find(stub, library), variant) if stub else None
 
@@ -693,9 +696,12 @@ class Compile(JavaModule):
             flags = replace(flags, processor_path=flags.processor_path + self._strict_plugins("java"),
                             javac=flags.javac + options,
                             javac_files=flags.javac_files + [allowed, exempt])
+        more = [self.out("javac", f"plugin_outputs{number}", name) for name in flags.plugin_outputs]
+        for path in more:
+            self.info.tagged.setdefault(f".plugin_outputs_{os.path.basename(path)}", []).append(path)
         return self.javac(self.out("javac", self.jar_name + number), self.out(
             "javac", f"anno{'-' + number if number else ''}.srcjar"), place, java, source_jars, flags, annotations,
-            self.compile_data)
+            self.compile_data, more)
 
     def _strict_plugins(self, language: str) -> List[str]:
         return [jar for kind, _, _, info, _ in self.deps if kind == f"{language} strict plugin"

@@ -171,6 +171,8 @@ class BootClassPath(ClassPath):
         jar = self._stub_jar(module, scope)
         if jar:
             name = SAME_STUBS.get(module.name, module.name)
+            library = self.resolver.properties(module, self.variant.target).string("sdk_library")
+            name = library or name
             stubs.setdefault("android-non-updatable" if NON_UPDATABLE.match(name) else name, {})[scope] = jar
         return self._removed(module, scope)
 
@@ -441,7 +443,9 @@ class PlatformBootClassPath(BootClassPath):
             return self.out("hiddenapi-monolithic", f"{name}-from-classes.csv")
 
         annotations = self._csv(place("annotation-flags"), classes, stub_flags, "flags")
-        self._csv(HIDDEN_API_FILES[4], [p for c in libraries for p in c.info.jars], stub_flags, "flagged-apis")
+        # Soong leaves out those of APIs. Their implementation is another module.
+        self._csv(HIDDEN_API_FILES[4], [p for c in libraries if c.module.type != "java_sdk_library" for p in c.info.jars],
+                  stub_flags, "flagged-apis")
         self._all_flags("hiddenAPIFlagsFile", HIDDEN_API_FLAGS, stub_flags,
                         [annotations] + [k.annotation_flags for k in known], files)
         metadata = self._csv(place("metadata"), classes, stub_flags, "metadata")

@@ -169,7 +169,9 @@ RULES: Dict[str, Tuple[str, Optional[str]]] = {
     "traceReferences": (f"{JAVA_PATH} {BIN}/tracereferences --map-diagnostics:MissingDefinitionsDiagnostic error none "
                         "--keep-rules --output $out --target $in $sources $libs", None),
     "turbine": (
-        f"{JAVA} -jar {FRAMEWORK}/turbine.jar $outputFlags --sources @$out.rsp --javacopts {JDK_OPTIONS} $javacFlags "
+        # One source in each line
+        f"tr ' ' '\\n' < $out.rsp > $out.sources.rsp && "
+        f"{JAVA} -jar {FRAMEWORK}/turbine.jar $outputFlags --sources @$out.sources.rsp --javacopts {JDK_OPTIONS} $javacFlags "
         "-source $javaVersion -target $javaVersion -- $turbineFlags && for o in $outputs; do mv $$o.tmp $$o; done", "$in"),
     "uncompress-embedded-jni-libs": (
         "if (zipinfo $in 'lib/*.so' 2>/dev/null | grep -v ' stor ' >/dev/null); then "

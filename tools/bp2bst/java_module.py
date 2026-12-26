@@ -148,6 +148,7 @@ class JavaFlags:
     kotlin_plugins: List[str] = field(default_factory=list)
     compose_plugin: str = ""
     kotlinc: str = ""
+    plugin_outputs: List[str] = field(default_factory=list)  # names of more files that annotation processors write
 
     @property
     def uses_modules(self) -> bool:
@@ -241,8 +242,9 @@ class JavaModule:
             "rulesFile": rules, "total_shards": str(total), "shard_index": str(index)}, [rules])
 
     def javac(self, output: str, generated: str, place: str, java: List[str], source_jars: List[str], flags: JavaFlags,
-              annotations: Iterable[str] = (), needed: Iterable[str] = ()) -> str:
+              annotations: Iterable[str] = (), needed: Iterable[str] = (), more_outputs: Iterable[str] = ()) -> str:
         """See transformJavaToClasses(). What annotation processors write goes to "generated"."""
+        more = list(more_outputs)
         needed, classpath = list(needed) + source_jars, flags.classpath
         if flags.uses_modules:
             boot = "--system=none" if self.device else ""
@@ -259,11 +261,11 @@ class JavaModule:
             needed.append(path)
             option = f"@{path}"
         needed += [*classpath, *flags.processor_path, *annotations, *flags.javac_files]
-        return self.add("javac", [output, generated], java, {
-            "javacFlags": flags.javac, "bootClasspath": boot, "classpath": option,
+        return self.add("javac", [output, generated, *more], java, {
+            "javacFlags": flags.javac + "".join(f" -Asoong.plugin_outputs.{os.path.basename(p)}={p}" for p in more), "bootClasspath": boot, "classpath": option,
             "processorpath": join_paths("-processorpath ", flags.processor_path),
             "processor": f"-processor {','.join(flags.processors)}" if flags.processors else "-proc:none",
-            "processorOutputs": "", "srcJars": " ".join(source_jars), "srcJarDir": self.out("javac", place, "srcjars"),
+            "processorOutputs": " ".join(more), "srcJars": " ".join(source_jars), "srcJarDir": self.out("javac", place, "srcjars"),
             "outDir": self.out("javac", place, "classes"), "annoDir": self.out("javac", place, "anno"),
             "annoSrcJar": generated, "genAnnoSrcJars": " ".join(annotations), "javaVersion": flags.version}, needed)
 
