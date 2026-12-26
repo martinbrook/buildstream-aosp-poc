@@ -25,6 +25,8 @@ LIBRARY_TYPES = {
     "java_plugin", "kotlin_plugin", "tradefed_java_library_host", "android_robolectric_test", "android_ravenwood_test",
 }
 BINARY_TYPES = {"java_binary", "java_binary_host"}
+# Those that only go into test suites
+TEST_TYPES = {"java_test", "java_test_helper_library"}
 APP_TYPES = {"android_app", "android_test", "android_test_helper_app"}
 OVERRIDE_TYPES = {"override_android_app", "override_android_test", "override_runtime_resource_overlay"}
 IMPORT_TYPES = {"java_import", "java_import_host", "java_test_import"}

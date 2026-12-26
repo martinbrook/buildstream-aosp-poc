@@ -15,6 +15,7 @@ from .cc_deps import CcVariant, Dep
 from .cc_flags import shell_escape
 from .class_loader import Context
 from .generators import HOST_OUT, Unsupported
+from .java_deps import TEST_TYPES
 from .java_module import JavaInfo, JavaModule
 from .tree import TreeModule
 from .variants import Target
@@ -318,7 +319,7 @@ class Dexpreopt:
     def is_wanted(self) -> bool:
         """See dexpreoptDisabled()."""
         module, name = self.module, self.name
-        if module.module.type == "java_test" or not self.own.bool("enabled", True) or not module.is_installable:
+        if module.module.type in TEST_TYPES or not self.own.bool("enabled", True) or not module.is_installable:
             return False
         return bool(module.variant.apex) == (name in self.preopt.apex_server_jars)
 

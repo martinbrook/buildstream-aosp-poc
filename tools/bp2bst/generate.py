@@ -100,6 +100,8 @@ class Settings:
     copied_files: List[Tuple[str, str]] = field(default_factory=list)
     # Glob patterns relative to root, can be replaced for tests
     find: Optional[Callable[[str], List[str]]] = None
+    # The symbolic links below a directory, with what they lead to
+    links: Callable[[str], Dict[str, str]] = field(default=lambda directory: {})
 
     def files(self, pattern: str) -> List[str]:
         if self.find:

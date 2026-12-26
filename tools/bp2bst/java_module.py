@@ -11,7 +11,7 @@ from .cc_deps import CcVariant
 from .cc_flags import Source
 from .generate import SDK_CODENAMES
 from .generators import HOST_OUT, JDK
-from .java_deps import BINARY_TYPES, JAVA_TYPES, JavaSdk, parse_sdk_version
+from .java_deps import BINARY_TYPES, JAVA_TYPES, TEST_TYPES, JavaSdk, parse_sdk_version
 from .properties import Properties
 from .tree import TreeModule
 
@@ -388,7 +388,7 @@ class JavaModule:
         if debug:
             options.append("--debug")
         elif release or not self.optimized and (self.is_app or (
-                self.java.release_flag("RELEASE_D8_RELEASE_MODE_BY_DEFAULT") and self.module.type != "java_test")):
+                self.java.release_flag("RELEASE_D8_RELEASE_MODE_BY_DEFAULT") and self.module.type not in TEST_TYPES)):
             options.append("--release")
         platform = self.sdk_version[0] in ("core_platform", "test", "test_frameworks_core", "private")
         level = self.effective(self.min_sdk_version)

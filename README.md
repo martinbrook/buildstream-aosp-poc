@@ -129,6 +129,8 @@ The planning can be checked without building anything, against lists from a Soon
 
 The notice of licences in libcore (`gen_notice`) is a stand-in: it joins the licence texts of libcore only. Soong's covers everything the libraries are made from. So `libcore-NOTICES.txt`, and the stubs of the ART module that contain it, differ from Soong's until there is metadata about licences.
 
+Soong leaves out resource files that are links to other files, without a message. In `ServiceConnectivityResources` these are the settings for five mobile networks (`mcc310-mnc590`, `mcc310-mnc599`, `mcc311-mnc270`, `mcc311-mnc280` and `mcc311-mnc480`). It is probably a mistake there, but the generator does the same so that the files can be compared.
+
 ## Comparing with Soong
 
 ```bash

@@ -94,7 +94,7 @@ def generate(args, files: GitTree, parser: argparse.ArgumentParser) -> int:
     """Write the elements for a product."""
     product = load_product(args.product_dir, args.aosp)
     args.images, args.product = None, os.path.basename(os.path.normpath(args.product_dir))
-    product.settings.find = files.find
+    product.settings.find, product.settings.links = files.find, files.links_below
     tree = load_tree(args, product)
     resolver = OtherResolver(tree, product.config, product.settings, product.targets)
     soong = os.path.join(args.aosp, "build", "soong")

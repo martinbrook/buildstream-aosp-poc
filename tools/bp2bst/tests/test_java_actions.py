@@ -5,6 +5,7 @@ from tools.bp2bst.cc_flags import CcFlags
 from tools.bp2bst.evaluator import BuildConfig
 from tools.bp2bst.generate import Settings
 from tools.bp2bst.java_actions import JavaActions
+from tools.bp2bst.java_apps import AndroidLibrary
 from tools.bp2bst.java_deps import common
 from tools.bp2bst.java_steps import step_of
 from tools.bp2bst.other_deps import OtherResolver
@@ -88,6 +89,28 @@ class JavaActionsTest(unittest.TestCase):
             self.assertEqual(["d/A.java", "d/B.java"], action.ins)
             self.assertIn(f"@{action.vars['response_file']} ", action.vars["command"])
             self.assertIn(action.vars["response_file"], step_of(action).response_file)
+
+    def test_resources_in_links(self):
+        """What a link to a directory leads to comes at the place of the link, a link to a file is left out."""
+        found = {"d/res/**/*": ["d/res/values-b", "d/res/values/file.xml", "d/res/values/x.xml"],
+                 "d/other/**/*": ["d/other/y.xml"], "d/z.xml/**/*": []}
+        java, tree = self._java(
+            'android_library { name: "x", sdk_version: "none", system_modules: "none" }',
+            find=lambda pattern: found.get(pattern, []),
+            links=lambda directory: {"d/res/values-b": "d/other", "d/res/values/file.xml": "d/z.xml"}
+            if directory == "d/res" else {})
+        module = tree.find("x")
+        library = AndroidLibrary(java, module, java.resolver.properties(module, PLATFORM.target), PLATFORM)
+        self.assertEqual(["d/res/values-b/y.xml", "d/res/values/x.xml"], library._below("d/res"))
+
+    def test_test_libraries_are_plain(self):
+        """They are not compiled ahead of time, so that their code can be compressed."""
+        for kind, expected in (("java_library", True), ("java_test_helper_library", False)):
+            actions = self._actions(kind + ' { name: "x", srcs: ["A.java"], installable: true, PLAIN }',
+                                    boot_jars=["platform:first"], apex_boot_jars=["com.android.media:other"])
+            with self.subTest(kind=kind):
+                values = next(values for rule, _, values in actions.values() if rule == "d8")
+                self.assertEqual(expected, "-L 0" in values["zipFlags"])
 
     def test_imported_app(self):
         text = """android_app_import { name: "x", default_dev_cert: true, enforce_uses_libs: false,

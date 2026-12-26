@@ -3,6 +3,7 @@
 import collections
 import os
 import re
+import shlex
 
 from .cc_deps import CcVariant
 from .cc_flags import CcFlags, Defaults
@@ -17,6 +18,8 @@ from .variants import COMMON
 RULES = {"CpRule": "Cp", "rawFileCopy": "writeFile"}
 # Rules of a module itself, with one command for everything
 OWN_RULE = "m."
+# Inputs that are left out for these: tools, which our actions do not name
+TOOL = re.compile(r"prebuilts/(build-tools|jdk)/|out/host/|hostTool-|genAidl_|.*\.sbox\.textproto$")
 
 
 def text_of(aosp, path):
@@ -66,12 +69,16 @@ def compare(report, label, info, module, words_of, aosp):
         if rule == "writeFile" and action.rule == rule:
             report.compare("writeFile", label, action.vars["content"].split(), text_of(aosp, ins[0]).split())
             continue
-        report.compare(f"{rule} inputs", label, [action.rule] + action.ins, [rule] + ins)
-        if edge["rule"].startswith(OWN_RULE):
+        if not edge["rule"].startswith(OWN_RULE):
+            report.compare(f"{rule} inputs", label, [action.rule] + action.ins, [rule] + ins)
+        else:
+            implicit = [w for p in edge.get("implicit", []) for w in words_of(p)]
+            report.compare(f"{rule} inputs", label, sorted({p for p in action.ins if not TOOL.match(p)}),
+                           sorted({p for p in ins + implicit if not TOOL.match(p)}))
             rules = module.get("rules", {})
             command = (rules.get(edge["rule"]) or rules.get(OWN_RULE + rule, {})).get("command", "")
             report.compare(f"{rule} command", label, options_of(words(action.vars.get("command", ""))),
-                           options_of(words(sandboxed_command(aosp, " ".join(words_of(command)), written))))
+                           options_of(words(sandboxed_command(aosp, shlex.join(words_of(command)), written))))
             continue
         for name in sorted((set(action.vars) | set(edge["vars"])) - {"description", "tags"}):
             report.compare(f"{rule} {name}", label, words(action.vars.get(name, "")),

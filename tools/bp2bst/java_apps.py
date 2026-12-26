@@ -271,10 +271,8 @@ class App(AppModule, Compile):
                 for dep in self.resolver.deps(module, variant):
                     if dep.kind in ("shared", "sanitizer") and dep.link == "shared":
                         other, theirs = self.resolver.resolve(module, variant, dep)
-                        if other is not None and self.variant.apex:  # libraries of other APEXes are not included
-                            theirs = self.flags.stubs_of(module, variant, other, theirs)
-                        if other is not None:
-                            visit(other, theirs)
+                        if other is not None:  # libraries of other APEXes are not included
+                            visit(other, self.flags.stubs_of(module, variant, other, theirs))
 
         for dep in self.resolver.deps(self.module, self.variant):
             other, variant = self.resolver.resolve(self.module, self.variant, dep)

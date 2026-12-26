@@ -190,7 +190,17 @@ class ResourceModule(JavaModule):
         return [path] if self._below(path) else []
 
     def _below(self, directory: str) -> List[str]:
-        return self.flags.glob(f"{directory}/**/*")
+        """The resources in a directory, see androidResourceGlobInternal().
+
+        That includes what is in links to directories. Links to files are left out.
+        """
+        links, result = self.java.settings.links(directory), []
+        for path in self.flags.glob(f"{directory}/**/*"):
+            if path in links:
+                result += [path + p.removeprefix(links[path]) for p in self._below(links[path])]
+            else:
+                result.append(path)
+        return result
 
     def _overlay_dirs(self, directory: str) -> Tuple[List[str], List[OverlayDir]]:
         """Where the product changes resources: in the module itself, or in packages of their own."""
