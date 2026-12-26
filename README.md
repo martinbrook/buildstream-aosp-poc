@@ -117,7 +117,7 @@ The planning can be checked without building anything, against lists from a Soon
 
 ## Java and apps of a phone
 
-**In progress**: everything up to `framework-minus-apex` builds, which is `framework.jar` before the hidden API is marked in it. That file is identical to Soong's, like 1,884 of the 1,886 Java archives compared so far. The other two only have other times in them. The rest is now being built for the first time.
+**In progress**: `framework.jar` as it is on the phone, the lists of the hidden API and the system server build. `framework.jar` and the lists (`hiddenapi-flags.csv`, `hiddenapi-stub-flags.txt`) are identical to Soong's, like 1,884 of the first 1,886 Java archives compared. The other two only have other times in them. The rest is now being built for the first time.
 
 Compiled resources (`.flat`) differ in the name of the build, which `aapt2` writes into them. The packages made from them don't have it.
 
