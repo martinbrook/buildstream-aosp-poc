@@ -23,12 +23,17 @@ class Java(JavaActions):
 
 class JavaActionsTest(unittest.TestCase):
 
-    def _info(self, text, variant=PLATFORM, name="x", **settings):
+    @staticmethod
+    def _java(text, **settings):
         tree = Tree()
         tree.add_files({"d": parse_string(text.replace("PLAIN", PLAIN))})
         settings = Settings(platform_sdk_version_full="37.2", **settings)
         resolver = OtherResolver(tree, BuildConfig(), settings, [HOST, DEVICE])
-        return Java(CcFlags(resolver, NoDefaults()), "").info(tree.find(name), variant)
+        return Java(CcFlags(resolver, NoDefaults()), ""), tree
+
+    def _info(self, text, variant=PLATFORM, name="x", **settings):
+        java, tree = self._java(text, **settings)
+        return java.info(tree.find(name), variant)
 
     def _actions(self, *arguments, **named):
         def short(path):
@@ -83,6 +88,23 @@ class JavaActionsTest(unittest.TestCase):
             self.assertEqual(["d/A.java", "d/B.java"], action.ins)
             self.assertIn(f"@{action.vars['response_file']} ", action.vars["command"])
             self.assertIn(action.vars["response_file"], step_of(action).response_file)
+
+    def test_imported_app(self):
+        text = """android_app_import { name: "x", default_dev_cert: true, enforce_uses_libs: false,
+            dex_preopt: { enabled: false }, uncompress_dex: true, target: { android: { apk: "x.apk" } } }"""
+        actions = self._actions(text)
+        self.assertEqual(["uncompress-embedded-jni-libs", "uncompress-dex", "signapk"],
+                         [rule for rule, _, _ in actions.values()])
+        self.assertEqual(["d/x.apk"], actions["x/android_common/jnis-uncompressed/x.apk"][1])
+        self.assertIn("--disable-v1", actions["x/android_common/signed/x.apk"][2]["flags"])
+
+    def test_missing_libraries(self):
+        """Also those of libraries that a library uses."""
+        text = """java_library { name: "x", srcs: ["A.java"], static_libs: ["y"], PLAIN }
+            java_library { name: "y", static_libs: ["z"], PLAIN }
+            java_library { name: "z", optional_uses_libs: ["wear-sdk"], PLAIN }"""
+        java, tree = self._java(text)
+        self.assertEqual(["wear-sdk"], java.contexts.missing(tree.find("x"), PLATFORM))
 
 
 if __name__ == "__main__":

@@ -529,7 +529,8 @@ class JavaModule:
 
     @property
     def is_installable(self) -> bool:
-        return self.properties.bool("installable", self.is_app or self.module.type in BINARY_TYPES)
+        return self.properties.bool(
+            "installable", self.is_app or self.module.type in BINARY_TYPES | {"android_app_import"})
 
     def _uncompressed(self) -> bool:
         """See shouldUncompressDex()."""

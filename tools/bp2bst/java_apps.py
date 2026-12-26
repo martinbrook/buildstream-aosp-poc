@@ -125,7 +125,44 @@ class LibraryImport(ResourceModule):
         info.is_stub = False
 
 
-class App(ResourceModule, Compile):
+class AppModule(ResourceModule):
+    """What apps have in common, also those that are not built from sources."""
+
+    merged_manifest = ""
+    rewritten_profile = ""
+
+    @property
+    def checks_libraries(self) -> bool:
+        return self.properties.bool("enforce_uses_libs", True)
+
+    def preopt(self, jar: str, uncompressed: bool):
+        own, name = self.properties, self.file_name
+        location = f"/{self.java.partition(own)}/{'priv-app' if own.bool('privileged') else 'app'}/{name}/{name}.apk"
+        self.info.installs += Dexpreopt(
+            self, self.module.name, jar, location, uncompressed, self.merged_manifest,
+            self.out("enforce_uses_libraries.status") if self.checks_libraries else "",
+            self.rewritten_profile).run()
+
+    def check_manifest(self, manifest: str, output: str = "") -> str:
+        """Whether the libraries in a manifest are those that the app is built with: see verifyUsesLibraries().
+
+        This can also be an app with a manifest. Returns a copy of the manifest, if there should be one."""
+        status = self.out("enforce_uses_libraries.status")
+        contexts = self.java.contexts.of(self.module, self.variant)
+        command = [self.tool("manifest_check"), "--enforce-uses-libraries", manifest,
+                   f"--enforce-uses-libraries-status {status}", f"--aapt {self.tool('aapt2')}"]
+        command += [f"-o {output}"] * bool(output)
+        for option, optional in (("--uses-library", False), ("--optional-uses-library", True)):
+            command += [f"{option} {c.name}" for c in contexts if c.optional == optional]
+        command += [f"--missing-optional-uses-library {n}"
+                    for n in self.java.contexts.missing(self.module, self.variant)]
+        jars = self.java.settings.boot_jars + self.java.settings.apex_boot_jars
+        command += [f"--bootclasspath-libs {jar.partition(':')[2]}" for jar in jars]
+        self.add("verify_uses_libraries", [output] * bool(output) + [status], [manifest], {"command": " ".join(command)})
+        return output
+
+
+class App(AppModule, Compile):
     """An android_app, also under the name and with the properties of an override_android_app."""
 
     default_installable = True
@@ -153,8 +190,8 @@ class App(ResourceModule, Compile):
             extra, contexts=contexts, final=not (self.shrinks_optimized and self.optimized))
         self.merged_manifest = resources.merged_manifest
         needed = []
-        if own.bool("enforce_uses_libs", True):
-            needed.append(self._check_manifest(resources.merged_manifest))
+        if self.checks_libraries:
+            needed.append(self.check_manifest(resources.merged_manifest, self.out("manifest_check", "AndroidManifest.xml")))
 
         package = resources.package
         if name != "framework-res":
@@ -192,14 +229,6 @@ class App(ResourceModule, Compile):
             ".export-package.apk": [resources.package], ".manifest.xml": [resources.manifest]})
         return info
 
-    def preopt(self, jar: str, uncompressed: bool):
-        own, name = self.properties, self.file_name
-        location = f"/{self.java.partition(own)}/{'priv-app' if own.bool('privileged') else 'app'}/{name}/{name}.apk"
-        self.info.installs += Dexpreopt(
-            self, self.module.name, jar, location, uncompressed, self.merged_manifest,
-            self.out("enforce_uses_libraries.status") if own.bool("enforce_uses_libs", True) else "",
-            self.rewritten_profile).run()
-
     @property
     def own_name(self) -> str:
         return self.variant.override or self.module.name
@@ -221,20 +250,6 @@ class App(ResourceModule, Compile):
     def collect_proguard(self, files=(), included=(), export=False) -> Proguard:
         """Those of the app itself are not among what its libraries need: see proguardBuildActions()."""
         return super().collect_proguard(files if export else (), included if export else (), export)
-
-    def _check_manifest(self, manifest: str) -> str:
-        """Whether the libraries in the manifest are those that the app is built with: see verifyUsesLibraries()."""
-        output, status = self.out("manifest_check", "AndroidManifest.xml"), self.out("enforce_uses_libraries.status")
-        contexts = self.java.contexts.of(self.module, self.variant)
-        command = [self.tool("manifest_check"), "--enforce-uses-libraries", manifest,
-                   f"--enforce-uses-libraries-status {status}", f"--aapt {self.tool('aapt2')}", f"-o {output}"]
-        for option, optional in (("--uses-library", False), ("--optional-uses-library", True)):
-            command += [f"{option} {c.name}" for c in contexts if c.optional == optional]
-        command += [f"--missing-optional-uses-library {n}"
-                    for n in self.java.contexts.missing(self.module, self.variant)]
-        jars = self.java.settings.boot_jars + self.java.settings.apex_boot_jars
-        command += [f"--bootclasspath-libs {jar.partition(':')[2]}" for jar in jars]
-        return self.add("verify_uses_libraries", [output, status], [manifest], {"command": " ".join(command)})
 
     # ---- Native code -------------------------------------------------------------
 
@@ -290,6 +305,39 @@ class App(ResourceModule, Compile):
             parts += [self.out("bundle", "dex.zip"), self.out("bundle", "res.zip")]
             self.add("bundleMungeDexJar", parts[1:], [self.info.dex_jar], {"resJar": parts[2]})
         self.add("buildBundleModule", self.out("base.zip"), parts + [native] * bool(native))
+
+
+class AppImport(AppModule):
+    """An android_app_import, which is an app in the source tree: see app_import.go."""
+
+    default_installable = True
+
+    def run(self) -> JavaInfo:
+        own, info, name = self.properties, self.info, self.module.name
+        for unsupported in ("preprocessed", "presigned", "extract_apk", "compress_apk", "strip_unused_jni_arch"):
+            if own.map.get(unsupported) is not None:
+                raise Unsupported(f"android_app_import with {unsupported}")
+        if self.java.release_flag("RELEASE_STRIP_UNUSED_JNI_ARCH_BY_DEFAULT"):
+            raise Unsupported("android_app_import without unused native code")
+        # Its properties for architectures are those for the first one of the device
+        source, = self.files([self.resolver.properties(self.module, self.java.preopt.target).string("apk")])
+        self.file_name, self.merged_manifest = name, self.out("jnis-uncompressed", f"{name}.apk")
+        package = self.add("uncompress-embedded-jni-libs", self.merged_manifest, [source])
+        if self.checks_libraries:
+            self.check_manifest(source)
+        uncompressed = self._uncompressed()
+        self.preopt(package, uncompressed)
+        if uncompressed:
+            package = self.add("uncompress-dex", self.out("dex-uncompressed", f"{name}.apk"), [package])
+        certificates = self.certificates(own.string("certificate"), own.strings("additional_certificates"))
+        info.output = self.sign(self.out("signed", own.string("filename") or f"{name}.apk"), package, certificates)
+        info.tagged[".apk"] = [info.output]
+        return info
+
+    def _uncompressed(self) -> bool:
+        if self.properties.bool("privileged"):
+            return self.java.settings.uncompress_privileged_dex
+        return super()._uncompressed()
 
 
 class Overlay(ResourceModule):

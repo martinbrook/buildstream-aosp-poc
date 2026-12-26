@@ -173,6 +173,9 @@ RULES: Dict[str, Tuple[str, Optional[str]]] = {
         f"tr ' ' '\\n' < $out.rsp > $out.sources.rsp && "
         f"{JAVA} -jar {FRAMEWORK}/turbine.jar $outputFlags --sources @$out.sources.rsp --javacopts {JDK_OPTIONS} $javacFlags "
         "-source $javaVersion -target $javaVersion -- $turbineFlags && for o in $outputs; do mv $$o.tmp $$o; done", "$in"),
+    "uncompress-dex": (
+        "if (zipinfo $in '*.dex' 2>/dev/null | grep -v ' stor ' >/dev/null); then "
+        f"{BIN}/zip2zip -i $in -o $out -0 'classes*.dex'; else cp -f $in $out; fi", None),
     "uncompress-embedded-jni-libs": (
         "if (zipinfo $in 'lib/*.so' 2>/dev/null | grep -v ' stor ' >/dev/null); then "
         f"{BIN}/zip2zip -i $in -o $out -0 'lib/**/*.so'; else cp -f $in $out; fi", None),
