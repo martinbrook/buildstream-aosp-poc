@@ -787,6 +787,10 @@ class CcFlags:
                     "recovery", "ramdisk", "vendor_ramdisk", "ota_recovery_ramdisk") else ""
             ) + ("linker64" if variant.target.is_64_bit else "linker")
             flags.local.ld.append(f"-Wl,-dynamic-linker,{linker}")
+        if module.type == "artless_denylist" and properties.string("symbol_file"):
+            if "-fvisibility=hidden" in flags.local.c:
+                flags.local.c.append("-fvisibility=default")
+            flags.local.conly.append("-fno-builtin")
         if stubs:
             flags.local.conly.append("-fno-builtin")
             unversioned = properties.group("llndk").bool("unversioned") if _is_llndk(properties, variant) else (

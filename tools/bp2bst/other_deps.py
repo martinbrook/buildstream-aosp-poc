@@ -9,7 +9,7 @@ from dataclasses import replace
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from . import ast
-from .cc_deps import CC_TYPES, SYSTEM_LIBRARIES, VERSION_SUFFIX, CcVariant, Dep, _unique
+from .cc_deps import CC_TYPES, VERSION_SUFFIX, CcVariant, Dep, _unique
 from .evaluator import merge
 from .java_deps import JAVA_TYPES, JavaResolver, common
 from .properties import Properties
@@ -48,12 +48,8 @@ APEX_NATIVE = {
     "native_shared_libs": "shared", "jni_libs": "shared", "rust_dyn_libs": "dylib", "binaries": "", "tests": "",
     "libbpf_progs": "", "filesystems": "", "prebuilts": "", "kernel_modules": "",
 }
-# The libraries that create stubs for apps without ART, and how they are linked
-DENYLISTS = {"artless_denylist": "static", "all_artless_denylists": "shared"}
 SANITIZER_LIBRARIES = [
     f"libclang_rt.{name}" for name in ("asan", "hwasan", "scudo", "tsan", "ubsan_standalone")]
-SYSTEM_DEPS = [Dep("shared", n, "shared") for n in SYSTEM_LIBRARIES] + [
-    Dep("static", "libclang_rt.builtins", "static")]
 PYTHON_LAUNCHER_LIBRARIES = ["libsqlite"]
 
 
@@ -103,10 +99,8 @@ class OtherResolver(JavaResolver):
             "hidl_gen_rule": self._hidl_gen_rule,
             "aidl_interfaces_metadata": self._all_interfaces,
             "hidl_interfaces_metadata": self._all_interfaces,
-            "artless_denylist": self._denylist,
             "android_device": self._device,
             "super_image": self._super_image,
-            "all_artless_denylists": self._all_denylists,
             "prebuilt_apex": self._prebuilt_apex,
         }.get(kind, lambda *_: [])
 
@@ -165,19 +159,6 @@ class OtherResolver(JavaResolver):
         language = module.type[:4]
         return [Dep("interface", f"//{m.namespace}:{self.tree.unique_name(m)}") for m in self.tree.all_modules()
                 if m.type in (f"{language}_interface", f"{language}_gen_rule", f"prebuilt_{language}_interfaces")]
-
-    # ---- Stubs for apps without ART -----------------------------------------------------
-
-    @staticmethod
-    def _denylist(module, properties, variant) -> List[Dep]:
-        """See build/soong/cc/artless_denylist.go."""
-        headers = [Dep("header", "liblog_headers")] if properties.string("symbol_file") else []
-        return headers + SYSTEM_DEPS
-
-    def _all_denylists(self, module, properties, variant) -> List[Dep]:
-        return ([Dep("whole static", m.name, "static") for m in self.tree.all_modules() if m.type == "artless_denylist"]
-                + [Dep("shared", "liblog", "shared")] + SYSTEM_DEPS
-                + [Dep("crt", n) for n in ("crtbegin_so", "crtend_so", "crt_pad_segment")])
 
     # ---- Python ----------------------------------------------------------------------
 
@@ -369,8 +350,6 @@ class OtherResolver(JavaResolver):
                 dep = replace(dep, link="shared")
             elif "dylib" in kinds:
                 dep = replace(dep, rust="dylib")
-        elif dep.kind in ("file", "whole static") and found.type in DENYLISTS:
-            return found, CcVariant(dep.target or variant.target, link=DENYLISTS[found.type])
         found, result = super().resolve(module, variant, dep)
         if dep.kind == "llndk":
             result = replace(result, image="vendor", cfi=False)

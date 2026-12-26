@@ -17,7 +17,7 @@ from typing import Dict, Iterable, List, Optional, Set, Tuple
 from .apex import Apexes
 from .cc_actions import Action, unique
 from .cc_deps import BINARY_TYPES, CC_TYPES, CcVariant, Dep, _is_llndk, _is_public_stub, native_api_level
-from .cc_flags import BPF_TYPES, INTERMEDIATES, NO_VARIANT, CcFlags, Source, shell_escape
+from .cc_flags import BPF_TYPES, INTERMEDIATES, CcFlags, Source, shell_escape
 from .filesystems import LOG_TAGS, Filesystems
 from .generators import (
     BUILD_TOOLS, HOST_OUT, JDK, RUST_TOOLCHAIN, SBOX_OUT, Generators, Recipe, Step, Unsupported, in_sbox,
@@ -651,6 +651,8 @@ class Elements:
             return
         if self.flags._reuses(module, variant):
             return
+        if module.type == "artless_denylist" and properties.string("symbol_file"):
+            recipe.steps.insert(0, self._denylist_source(module, properties, variant, recipe))
         if module.type == "cc_aconfig_library":
             recipe.steps.append(self.generators.aconfig_library(module, properties, variant))
         elif module.type.startswith("cc_atomslog"):
@@ -710,6 +712,16 @@ class Elements:
         recipe.uses.append(API_LEVELS)
         return Step(f"{tool} --arch {variant.target.arch} --api {level or 'current'} --api-map {API_LEVELS} {options} "
                     f"{path} {' '.join(outs)}", outs, [path, self._tool("ndkstubgen", module)])
+
+    def _denylist_source(self, module, properties: Properties, variant: CcVariant, recipe: Recipe) -> Step:
+        """See genNativeStubs() in cc/artless_denylist.go."""
+        path = next(iter(self.flags._expand_name(module, variant, properties.string("symbol_file"))))
+        gen_dir = self.flags.gen_dir(module, variant)
+        outs = [os.path.join(gen_dir, name) for name in ("stub.c", "stub.map", "artless_blocked_symbol_list.txt")]
+        recipe.uses.append(API_LEVELS)
+        return Step(f"{HOST_OUT}/bin/ndkstubgen --arch {variant.target.arch} --api current --api-map {API_LEVELS} "
+                    f"--artless-denylist --library-name {module.name.removesuffix('_denylist')}  {path} {' '.join(outs)}",
+                    outs, [path, self._tool("ndkstubgen", module)])
 
     def _proto(self, module, properties: Properties, variant: CcVariant, path: Source, generated: str,
                recipe: Recipe) -> Step:
