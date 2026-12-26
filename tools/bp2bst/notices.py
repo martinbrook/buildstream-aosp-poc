@@ -214,7 +214,9 @@ class Notices:
                 if found is not None:
                     self._add(found, theirs)
         inputs = self.actions._inputs(module, variant)
-        return unique([*inputs.static, *inputs.late_static, *inputs.crt_begin, *inputs.crt_end]), unique(inputs.whole_static)
+        # Soong leaves out what the compiler itself needs, but not for Rust
+        late = [p for p in inputs.late_static if not os.path.basename(p).startswith("libclang_rt.builtins")]
+        return unique([*inputs.static, *late, *inputs.crt_begin, *inputs.crt_end]), unique(inputs.whole_static)
 
     def _add(self, module: TreeModule, variant):
         if module.type in CONVERTERS:

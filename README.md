@@ -158,6 +158,7 @@ Soong leaves out resource files that are links to other files, without a message
 `tools/bp2bst/installs.py` works out which files a module puts where. Two tools compare the results with a Soong build: `check_packages` the steps, and `list_installed` the files on each partition.
 
 The notices with the licences of each partition (`NOTICE.xml.gz`) come from a small database for each partition, where Soong has one for the whole build.
+In the notices of product and system_ext, six entries name `protobuf` for a library where Soong has `Android`. Two modules make the same file there, and Soong takes the one that comes first among all modules, which is not the one in the app.
 
 ## Comparing with Soong
 
