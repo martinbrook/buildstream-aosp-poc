@@ -17,9 +17,10 @@ from .cc_deps import BIONIC, CC_TYPES, CcVariant
 from .cc_flags import NO_VARIANT, CcFlags
 from .generators import HOST_OUT, Step
 from .git_tree import GitTree
-from .java_deps import JAVA_TYPES
+from .java_deps import APP_TYPES, JAVA_TYPES
 from .rust_deps import RUST_TYPES
 from .tree import TreeModule
+from .variants import images_of
 
 Node = Tuple[TreeModule, CcVariant]
 
@@ -27,7 +28,7 @@ Node = Tuple[TreeModule, CcVariant]
 EXEMPT = {"license", "license_kind", "gen_notice"}
 # Dependencies that are only used while running or building, so that they are not a part of the module
 DYNAMIC = {"sanitizer", "lib", "sdk lib", "java 9 lib", "bootclasspath", "system modules", "uses library",
-           "compat library", "jni", "boot jar", "fragment", "hidden api stubs"}
+           "compat library", "jni", "boot jar", "fragment"}
 TOOLCHAIN = {"tool", "plugin", "exported plugin", "errorprone plugin", "kotlin plugin", "compose plugin", "lint check",
              "java strict plugin", "kotlin strict plugin"}
 # These know which prebuilts are used instead of the sources, and depend on the list of those
@@ -105,6 +106,8 @@ class Licenses:
         key = (id(module), variant)
         if key not in self._deps:
             made_from, installed = [], []
+            own = self.resolver.properties(module, variant.target)
+            embeds = module.type in APP_TYPES and self.resolver.embeds_libraries(module, own)
             for dep in self.resolver.deps(module, variant):
                 if dep.kind in UNRELATED:
                     continue
@@ -115,12 +118,16 @@ class Licenses:
                               or dep.kind == "lib" and module.type == "java_sdk_library")
                 if part_of_it and dep.kind != "shared" and dep.rust != "dylib":
                     made_from.append((other, theirs))
-                if not self.only_in_packages(other, theirs) and (dep.kind in INSTALLED or dep.kind == "shared" or (
+                if not self.only_in_packages(other, theirs) and (
+                        dep.kind in INSTALLED and not (dep.kind == "jni" and embeds) or dep.kind == "shared" or (
                         dep.kind == "implementation" and module.type == "java_sdk_library")):
                     installed.append((other, theirs))
             for name in self._prebuilts_of(module):
                 other = self.resolver.find(name, module)
-                if other is not None and self.resolver.properties(other, variant.target).bool("enabled", True):
+                if other is None:
+                    continue
+                theirs = self.resolver.properties(other, variant.target)
+                if theirs.bool("enabled", True) and variant.image in images_of(other.type, theirs.map):
                     made_from.append((other, variant))
             self._deps[key] = made_from, installed
         return self._deps[key]
@@ -139,9 +146,9 @@ class Licenses:
     @staticmethod
     def _prebuilts_of(module: TreeModule) -> List[str]:
         """What Soong adds to choose between sources and prebuilts: see PrebuiltSourceDepsMutator()."""
-        if module.is_prebuilt or module.type == "bootclasspath_fragment":
+        if module.is_prebuilt:
             return [CONTRIBUTIONS]
-        return [f"prebuilt_{module.name}"]
+        return [CONTRIBUTIONS] * (module.type == "bootclasspath_fragment") + [f"prebuilt_{module.name}"]
 
     def installed_along(self, module: TreeModule, variant: CcVariant) -> List[Node]:
         """What is installed along with a module, without what it only names as required."""

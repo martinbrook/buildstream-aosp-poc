@@ -472,8 +472,8 @@ class Apexes:
             if erofs.string("compressor"):
                 options.append(f"--erofs_compressor {erofs.string('compressor')}")
             options += [f"--erofs_compress_hints {p}" for p in hints]
-            if erofs.string("pcluster_size"):
-                options.append(f"--erofs_pcluster_size {erofs.string('pcluster_size')}")
+            if erofs.number("pcluster_size"):
+                options.append(f"--erofs_pcluster_size {erofs.number('pcluster_size')}")
             needed += hints
 
         tools = f"{BIN}:{SDK_TOOLS}"
@@ -504,7 +504,7 @@ class Apexes:
             installed += [f"{product}{place}" for _, place in contents.precompiled]
             installed += [f"{product}/{path}" for path in LINKS_IN_SYSTEM.get(module.name, [])]
             installed.append(f"{product}/{partition}/apex/{module.name}.apex")
-        places = unique([partition] + ["system"] * bool(contents.precompiled))
+        places = unique([partition, *(place.split("/")[1] for _, place in contents.precompiled)])
         return self.licenses.notice(module, variant, installed, [*(f"{product}/{p}/" for p in places), f"{prefix}/"])
 
     def _manifest(self, module, own: Properties, contents: Contents, out, add) -> str:
@@ -515,9 +515,10 @@ class Apexes:
         version = self.java.release_flag("RELEASE_DEFAULT_UPDATABLE_MODULE_VERSION")
         if own.string("variant_version"):
             version = version[:-1] + own.string("variant_version")
+        name = f"-v name com.android.vndk.v{own.string('vndk_version')} " * (module.type == "apex_vndk")
         full, output = out("apex_manifest_full.json"), out("apex_manifest.pb")
         add(f"rm -f {full} && {BIN}/jsonmodify {source} -a provideNativeLibs {' '.join(provided)} -a requireNativeLibs "
-            f"{' '.join(required)} -se version 0 {version} {'-a jniLibs ' + ' '.join(jni) if jni else ''} -o {full}",
+            f"{' '.join(required)} -se version 0 {version} {name}{'-a jniLibs ' + ' '.join(jni) if jni else ''} -o {full}",
             full, [source], "jsonmodify")
         return add(f"rm -f {output} && {BIN}/conv_apex_manifest proto {full} -o {output}", output, [full],
                    "conv_apex_manifest")

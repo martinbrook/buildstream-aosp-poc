@@ -3,6 +3,8 @@
 This follows, in build/soong: etc, sh, linkerconfig, kernel, and android/build_prop.go, vintf_data.go and the like.
 """
 
+import base64
+import hashlib
 import json
 import os
 from typing import Any, Dict, List, Tuple
@@ -28,6 +30,7 @@ CERTIFICATE = "build/make/target/product/security/testkey"
 VINTF_DATA = "system/libhidl/vintfdata"
 MATRICES = "hardware/interfaces/compatibility_matrices"
 
+SCRIPT_TYPES = {"sh_binary", "sh_binary_host"}
 # Where these are installed: see the factories in etc/prebuilt_etc.go
 PREBUILT_TYPES = {
     "prebuilt_etc": "etc", "prebuilt_etc_xml": "etc", "prebuilt_any": ".", "prebuilt_etc_cacerts": "cacerts",
@@ -80,7 +83,7 @@ class SmallFiles:
         self.settings = flags.resolver.settings
         self.variables = self.settings.variables
         self.makers = {
-            **dict.fromkeys(PREBUILT_TYPES, self._copy), "sh_binary": self._copy, "adb_keys": self._copy,
+            **dict.fromkeys(PREBUILT_TYPES, self._copy), **dict.fromkeys(SCRIPT_TYPES, self._copy), "adb_keys": self._copy,
             "android_info": self._android_info, "avbpubkey": self._public_key, "bootconfig": self._bootconfig,
             "build_flags_json": self._build_flags, "build_prop": self._build_prop, "install_symlink": self._nothing,
             "kernel_config": self._kernel_config, "linker_config": self._linker_config,
@@ -112,7 +115,7 @@ class SmallFiles:
 
     def outputs(self, module: TreeModule, variant: CcVariant, tag: str) -> List[Source]:
         own, kind = self._properties(module, variant), module.type
-        if kind in PREBUILT_TYPES or kind in ("sh_binary", "adb_keys", "prebuilt_apex"):
+        if kind in PREBUILT_TYPES or kind in SCRIPT_TYPES or kind in ("adb_keys", "prebuilt_apex"):
             return [Source(out, os.path.basename(out)) for _, out in self.copies(module, own, variant)]
         if kind == "install_symlink":
             return []
@@ -163,7 +166,7 @@ class SmallFiles:
         return [(s, self.flags.out_dir(module, variant, os.path.basename(n))) for s, n in zip(sources, names)]
 
     def _copy(self, module: TreeModule, own: Properties, variant: CcVariant) -> List[Step]:
-        executable = module.type == "sh_binary"
+        executable = module.type in SCRIPT_TYPES
         return [Step(f"cp {source} {out}" + f" && chmod +x {out}" * executable, [out], [source])
                 for source, out in self.copies(module, own, variant)]
 
@@ -195,8 +198,13 @@ class SmallFiles:
         date = f"{BUILD_INFO}/build_date.txt"
         steps.append(Step(f"date -u -d {variables['Platform_security_patch']} +%s > {date}", [date], []))
         return Recipe(steps, texts={
-            f"{BUILD_INFO}/build_hostname.txt": BUILD_HOST + "\n", f"{BUILD_INFO}/build_uuid.txt": "\n",
+            f"{BUILD_INFO}/build_hostname.txt": BUILD_HOST + "\n", f"{BUILD_INFO}/build_uuid.txt": self._uuid() + "\n",
             f"{BUILD_INFO}/api_fingerprint.txt": variables["Platform_sdk_codename"] + "\n"})
+
+    def _uuid(self) -> str:
+        """Soong has another one for every build. This one only depends on what is built."""
+        name = "/".join(self.variables[n] for n in ("DeviceProduct", "Platform_version_name", "BuildId"))
+        return base64.urlsafe_b64encode(hashlib.sha256(name.encode()).digest()).decode().rstrip("=")
 
     def _product_config(self, module: TreeModule, own: Properties, variant: CcVariant) -> Recipe:
         """The settings of the product that go into the properties. Soong writes all that it has."""

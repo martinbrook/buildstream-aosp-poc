@@ -340,14 +340,14 @@ class Filesystems:
 
     def _interfaces(self, partition: str, contents: Contents) -> Tuple[List[str], List[str]]:
         """The libraries with a stable interface that are on an image, and those it needs: see getLibsForLinkerConfig()."""
-        there = [n for n in contents.modules if n[0].type in CC_TYPES | RUST_TYPES and any(
+        there = [n for n in contents.modules if any(
             f.partition == partition and (contents.files.get(f.path) == f) for f in self.installs.of(*n))]
         provided, required = [], []
         for module, variant in there:
             own = self.resolver.properties(module, variant.target)
-            if self.apexes.has_stubs(module, variant) or own.group("llndk").string("symbol_file"):
+            if module.type in CC_TYPES | RUST_TYPES and (self.apexes.has_stubs(module, variant) or own.group("llndk").string("symbol_file")):
                 provided += [os.path.basename(f.path) for f in self.installs.of(module, variant)]
-            for dep in self.resolver.deps(module, variant):
+            for dep in self.resolver.deps(module, variant) if module.type != "sanitizer_libraries_txt" else []:
                 other, theirs = self.resolver.resolve(module, variant, dep)
                 if (other is not None and other.name not in contents.owners and theirs.target.is_device
                         and other.type in CC_TYPES | RUST_TYPES and self.apexes.has_stubs(other, theirs)):
@@ -387,7 +387,8 @@ class Filesystems:
         for name in own.strings("include_files_of"):
             other = self.resolver.find(name, module)
             theirs = self._own(other, variant)
-            roots.append(self.flags.out_dir(other, variant, theirs.string("partition_name") or other.name))
+            partition = theirs.string("partition_name") or other.name
+            roots.append(self.flags.out_dir(other, variant, partition) + "/root" * (partition == "recovery"))
             needed.append(self.flags.out_dir(other, variant, "staging_dir.timestamp"))
         command = f"{BIN}/mkbootfs -f {modes} {' '.join(roots)}"
         if own.string("dev_nodes_description_file"):

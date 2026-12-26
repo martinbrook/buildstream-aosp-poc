@@ -15,11 +15,13 @@ from .generators import Unsupported
 from .java_actions import JavaActions
 from .java_deps import BINARY_TYPES, JAVA_TYPES
 from .licenses import Licenses
+from .other_deps import FILESYSTEM_TYPES
 from .properties import Properties
 from .rust_deps import RUST_TYPES
 from .sepolicy import CONTEXTS_TYPES, POLICY_TYPES, TEST_TYPES
 from .small_files import PREBUILT_TYPES, SmallFiles
 from .tree import TreeModule
+from .variants import supports_device
 
 Node = Tuple[TreeModule, CcVariant]
 
@@ -110,13 +112,13 @@ class Installs:
 
     def _is_installed(self, module: TreeModule, variant: CcVariant) -> bool:
         own = self.resolver.properties(module, variant.target)
-        return (variant.target.is_device and (not variant.apex or module.type in APEX_TYPES) and own.bool("enabled", True)
+        return (variant.target.is_device and supports_device(module.type) and (not variant.apex or module.type in APEX_TYPES) and own.bool("enabled", True)
                 and module.namespace in self._namespaces and not self._licenses.only_in_packages(module, variant))
 
     def partition(self, module: TreeModule, own: Properties, variant: CcVariant) -> str:
         """See modulePartition()."""
         native = module.type in CC_TYPES | RUST_TYPES
-        root = own.bool("install_in_root") or module.type == "recovery_background_pictures"
+        root = own.bool("install_in_root") or module.type in ("recovery_background_pictures", "recovery_build_prop")
         in_recovery = variant.image == "recovery" or own.bool("recovery")
         if module.type in POLICY_TYPES or module.type == "build_prop":
             root = root or bool(variant.image == "ota_recovery_ramdisk" or in_recovery and module.type != "build_prop")
@@ -178,6 +180,8 @@ class Installs:
             place = os.path.normpath(os.path.join("bin", own.string("sub_dir")))
             files = [replace(f, executable=True) for f in self._all(module, variant, base, place)]
             return files + self._links(files[0], own.strings("symlinks")) if own.bool("installable", True) else []
+        if kind in FILESYSTEM_TYPES:
+            return self._all(module, variant, base, "etc")
         if kind == "install_symlink":
             return [replace(base, path=own.string("installed_location"), link=own.string("symlink_target"))]
         if kind == "prebuilt_kernel_modules":
@@ -249,7 +253,7 @@ class Installs:
     def _links_to_runtime(module: TreeModule, base: Installed, place: str, names: List[str], library: bool
                           ) -> List[Installed]:
         """See installSymlinkToRuntimeApex()."""
-        directory = f"/apex/com.android.runtime/{os.path.basename(place)}"
+        directory = f"/apex/com.android.runtime/{os.path.basename(os.path.normpath(place))}"
         if library:
             directory += "/bionic/hwasan" if module.name == "libc_hwasan" else "/bionic"
         return [replace(base, path=os.path.join(place, n), link=f"{directory}/{names[0]}") for n in names]
@@ -283,8 +287,9 @@ class Installs:
             name = name.removesuffix(".impl")
         result = [replace(base, path=f"framework/{name}.jar", source=info.output)]
         if kind in BINARY_TYPES:
-            result += [replace(base, path=f"bin/{module.name}", source=p, executable=True)
-                       for p in self.flags.expand(module, variant, [own.string("wrapper")], []) if own.string("wrapper")]
+            wrapper = self.flags.expand(module, variant, [own.string("wrapper")], [])[0] if own.string("wrapper") \
+                else self.flags.out_dir(module, variant, f"{module.name}.sh")
+            result.append(replace(base, path=f"bin/{module.name}", source=wrapper, executable=True))
         return result + self._precompiled(info.installs, base)
 
     def _java_output(self, module: TreeModule, variant: CcVariant, base: Installed, place: str) -> List[Installed]:
@@ -322,7 +327,7 @@ class Installs:
                 if variant.override:
                     raise Unsupported("an allowlist of an app under another name")
                 result.append(replace(base, path=path, source=source))
-        if module.type == "android_app" and not own.bool("use_embedded_native_libs") and not own.bool("updatable"):
+        if not self.resolver.embeds_libraries(module, own):
             for dep in self.resolver.deps(module, variant):
                 if dep.kind != "jni":
                     continue
@@ -391,5 +396,5 @@ class Installs:
         partition = next((p for p in KERNEL_MODULES if own.bool(p)), base.partition)
         load, = self.small_files.outputs(module, variant, "")
         archive, = self.small_files.outputs(module, variant, ".modules.zip")
-        place = os.path.join("lib/modules", own.string("kernel_version"))
+        place = os.path.normpath(os.path.join("lib/modules", own.string("kernel_version")))
         return [replace(base, partition=partition, path=f"{place}/modules.load", source=load, archive=archive)]

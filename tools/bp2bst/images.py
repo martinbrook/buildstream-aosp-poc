@@ -139,7 +139,9 @@ class Images:
 
     def _partition(self, module: TreeModule, variant: CcVariant) -> str:
         own = self._own(module, variant)
-        return own.string("boot_image_type") or own.string("partition_name") or module.name
+        if module.type == "bootimg":
+            return own.string("boot_image_type") or "boot"  # also for pvmfw, whose name Soong does not look at
+        return own.string("partition_name") or module.name
 
     # ---- Boot images -----------------------------------------------------------------
 

@@ -72,6 +72,24 @@ class ImagesTest(unittest.TestCase):
         self.assertEqual(self._contents('multilib: { common: { deps: ["a.conf", "late"] } }'),
                          {"etc/a.conf": "a.conf", "etc/sub/b.txt": "late"})
 
+    def test_no_programs_for_the_build_machine(self):
+        text = f'''
+            android_filesystem {{ name: "x", {IMAGE}, multilib: {{ common: {{ deps: ["s", "inner"] }} }} }}
+            android_filesystem {{ name: "inner", type: "cpio", vendor: true }}
+            sh_binary {{ name: "s", src: "s.sh", vendor: true, required: ["h"] }}
+            sh_binary_host {{ name: "h", src: "h.sh" }}'''
+        elements = self._make(text)
+        contents = elements.filesystems.contents(self.tree.find("x"), CcVariant(DEVICE))
+        self.assertEqual(sorted(contents.files), ["bin/s", "etc/inner.img"])
+        recipe = elements._recipe(self.tree.find("h"), CcVariant(HOST))
+        self.assertEqual(list(recipe.installs), ["out/host/linux-x86/bin/h"])
+
+    def test_ramdisk_with_that_of_recovery(self):
+        steps = self._steps('''
+            android_filesystem { name: "x", type: "cpio", include_files_of: ["r"] }
+            android_filesystem { name: "r", type: "cpio", partition_name: "recovery", partition_type: "recovery" }''')
+        self.assertRegex(steps[2].command, r"mkbootfs -f \S+ @/x \S+/recovery/root > @/x.img")
+
     def test_archive(self):
         steps = self._steps(f'android_filesystem {{ name: "x", {IMAGE}, type: "compressed_cpio", dirs: ["d"], '
                             'symlinks: [{ target: "t", name: "l" }], multilib: { common: { deps: ["b.txt"] } } }')
@@ -92,13 +110,15 @@ class ImagesTest(unittest.TestCase):
 
     def test_vbmeta(self):
         steps = self._steps('''
-            vbmeta { name: "x", partition_name: "vbmeta", private_key: "key", rollback_index: 5, partitions: ["v", "i"],
+            vbmeta { name: "x", partition_name: "vbmeta", private_key: "key", rollback_index: 5, partitions: ["v", "i", "p"],
                      chained_partitions: ["b"] }
             android_filesystem { name: "v", partition_name: "vendor", type: "erofs", use_avb: true }
             bootimg { name: "i", boot_image_type: "init_boot", use_avb: true }
+            bootimg { name: "p", partition_name: "pvmfw", use_avb: true }
             bootimg { name: "b", partition_name: "boot", avb_rollback_index_location: 2 }''')
         command = steps[0].command
         self.assertIn("--rollback_index 5 --include_descriptors_from_image", command)
+        self.assertLess(command.index("/p.img"), command.index("/i.img"))
         self.assertLess(command.index("/i.img"), command.index("/v.img"))
         self.assertRegex(command, r" --chain_partition boot:2:\S+/boot.avbpubkey --output @/x.img && truncate -s 65536 @/x.img$")
 

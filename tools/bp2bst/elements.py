@@ -38,7 +38,7 @@ from .properties import Properties
 from .rust_actions import Actions
 from .rust_deps import BINARY_TYPES as RUST_BINARY_TYPES, RUST_TYPES, SOURCE_TYPES
 from .sepolicy import POLICY_TYPES, SePolicy
-from .small_files import BUILD_INFO, BUILD_NUMBER, SmallFiles
+from .small_files import BUILD_INFO, BUILD_NUMBER, SCRIPT_TYPES, SmallFiles
 from .tree import TreeModule
 
 PYTHON = "prebuilts/build-tools/linux-x86/bin/py3-cmd"
@@ -295,7 +295,10 @@ class Elements:
         if module.type in POLICY_TYPES:
             return self.sepolicy.recipe(module, variant)
         if module.type in self.small_files.makers:
-            return self.small_files.recipe(module, variant)
+            recipe = self.small_files.recipe(module, variant)
+            if module.type in SCRIPT_TYPES and not variant.target.is_device:
+                recipe.installs.update({f"{HOST_OUT}/bin/{os.path.basename(p)}": p for s in recipe.steps for p in s.outs})
+            return recipe
         if module.type in ("apex", "apex_vndk"):
             return self.apexes.recipe(module, variant)
         if module.type in FILESYSTEM_TYPES:
