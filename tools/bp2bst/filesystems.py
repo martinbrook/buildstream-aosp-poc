@@ -7,7 +7,7 @@ import fnmatch
 import os
 import re
 from dataclasses import dataclass, field, replace
-from typing import Callable, Dict, List, Set, Tuple
+from typing import Callable, Dict, Iterable, List, Set, Tuple
 
 from .apex import ACONFIG_FILES, Apexes
 from .cc_actions import unique
@@ -36,6 +36,7 @@ READ_ONLY = {"odm", "odm_dlkm", "oem", "product", "system", "system_dlkm", "syst
 # Partitions that can be directories of another, with feature flags of their own
 SUB_PARTITIONS = {"system": ["product", "system_ext", "vendor"]}
 WITH_PATCH_LEVEL = {"system", "system_ext", "product"}
+PREINSTALLED = re.compile(r"etc/sysconfig/preinstalled-packages-.*\.xml")  # an image has one file with all of these
 LONG = 200  # the number of files that Soong copies with one command
 
 
@@ -167,7 +168,7 @@ class Filesystems:
         contents = self.contents(module, variant)
         staging = Staging(out(name), os.path.normpath(os.path.join(out(name), own.string("base_dir"))))
         files = dict(contents.files)
-        settings = [p for p in files if re.fullmatch(r"etc/sysconfig/preinstalled-packages-.*\.xml", p)]
+        settings = [p for p in files if PREINSTALLED.fullmatch(p)]
         merged = [files.pop(p).source for p in sorted(settings)]
         staging.copy(files)
         self._directories(own, name, staging)
@@ -357,17 +358,24 @@ class Filesystems:
     def _manifests(self, module: TreeModule, variant: CcVariant, partition: str, contents: Contents, staging: "Staging",
                    steps: List[Step], out: Callable[..., str]):
         """The interfaces that programs on this image provide: see assembleVintfs()."""
-        sources: Set[str] = set()
-        for other, theirs in contents.modules:
-            if self.installs.owner(other, theirs) in contents.owners:
-                own = self.resolver.properties(other, theirs.target)
-                sources.update(self.flags.expand(other, theirs, own.strings("vintf_fragments"), []))
+        sources = {source for source, _ in self._fragments(contents)}
         place = {"recovery": "root/system/", "ota_recovery_ramdisk": "system/"}.get(partition, "") + "etc/vintf/manifest"
         for source in sorted(sources):
             path = out("assemble_vintf", os.path.basename(source))
             steps.append(Step(f"rm -f {path} && VINTF_IGNORE_TARGET_FCM_VERSION=true {BIN}/assemble_vintf -i {source} -o {path}",
                               [path], [source, self._tool("assemble_vintf", module)]))
             staging.add(path, f"{place}/{os.path.basename(source)}")
+
+    def _fragments(self, contents: Contents) -> Iterable[Tuple[str, Node]]:
+        for other, theirs in contents.modules:
+            if self.installs.owner(other, theirs) in contents.owners:
+                own = self.resolver.properties(other, theirs.target)
+                for source in self.flags.expand(other, theirs, own.strings("vintf_fragments"), []):
+                    yield source, (other, theirs)
+
+    def manifests(self, contents: Contents) -> Dict[str, Node]:
+        """The manifests of interfaces that modules bring themselves, by their paths."""
+        return {f"etc/vintf/manifest/{os.path.basename(source)}": node for source, node in self._fragments(contents)}
 
     def _modes(self, module: TreeModule, name: str, kind: str, root: str, base: str, stamp: str,
                out: Callable[..., str]) -> Step:

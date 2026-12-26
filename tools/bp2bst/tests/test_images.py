@@ -157,6 +157,23 @@ class ImagesTest(unittest.TestCase):
         self.assertEqual(modules["own"]["lic_license_text"], "d/NOTICE")
         for path in ("d/METADATA", "d/NOTICE", "d/OTHER", "build/soong/licenses/LICENSE"):
             self.assertIn(path, recipe.steps[0].ins)
+        self.assertLessEqual(set(recipe.texts), set(recipe.steps[0].ins))  # so that they are there before it runs
+
+    def test_notices_of_generated_files(self):
+        """The manifest of a program is made for the image but keeps its module, merged settings aren't listed."""
+        elements = self._make(f'''
+            android_filesystem {{ name: "phone_vendor_image", {IMAGE}, multilib: {{ common: {{
+                deps: ["s", "preinstalled-packages-x.xml"] }} }} }}
+            prebuilt_etc {{ name: "s", src: "a.conf", vintf_fragments: ["m.xml"], vendor: true }}
+            prebuilt_etc {{ name: "preinstalled-packages-x.xml", src: "a.conf", sub_dir: "sysconfig", vendor: true,
+                            filename_from_src: false }}
+            notice_xml {{ name: "x", partition_name: "vendor" }}''')
+        recipe = elements._recipe(self.tree.find("x"), CcVariant(DEVICE))
+        tables = {p.rpartition("/")[2]: list(csv.DictReader(io.StringIO(t))) for p, t in recipe.texts.items()}
+        top = "out/target/product/phone/vendor/etc/"
+        self.assertEqual({r["installed_file"].removeprefix(top): r["is_platform_generated"] for r in tables["make_metadata.csv"]}, {
+            "s": "", "sysconfig/preinstalled-packages-merged-vendor.xml": "Y", "vintf/manifest/m.xml": "Y"})
+        self.assertIn(f"{top}vintf/manifest/m.xml", {r["name"]: r for r in tables["modules.csv"]}["s"]["installed_files"])
 
 
 if __name__ == "__main__":

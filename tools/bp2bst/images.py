@@ -22,6 +22,7 @@ from .tree import TreeModule
 DESCRIPTORS = ["boot", "init_boot", "vendor_boot", "vendor_kernel_boot", "system", "vendor", "product", "system_ext", "odm",
                "vendor_dlkm", "odm_dlkm", "system_dlkm", "dtbo", "pvmfw", "recovery", "vbmeta_system", "vbmeta_vendor"]
 VBMETA_SIZE = 65536
+ODEX_MARKER = "system-other-odex-marker"
 AVB_RESERVED = 69632  # what avbtool adds to an image at most
 
 
@@ -243,8 +244,7 @@ class Images:
                     raise Unsupported(f"{path} from two partitions")
         staging, prop, theirs = Staging(out("system_other"), out("system_other")), out("prop"), self.flags.out_dir(*system, "prop")
         staging.copy(files)
-        marker = "system-other-odex-marker"
-        staging.commands += [f"touch {out(marker)}", f"cp {out(marker)} {staging.root}/{marker}"]
+        staging.commands += [f"touch {out(ODEX_MARKER)}", f"cp {out(ODEX_MARKER)} {staging.root}/{ODEX_MARKER}"]
         steps = [self.filesystems.staging_step(staging, out("staging_dir.timestamp")), Step(
             f"sed -e 's@^mount_point=/$@mount_point=system_other@g' -e "
             f"'s@^partition_name=system$@partition_name=system_other@g' {theirs} > {prop}", [prop], [theirs])]

@@ -67,6 +67,7 @@ UNZIP = "prebuilts/build-tools/path/linux-x86/unzip"
 PROVIDED = {
     UNZIP: "android-tools/unzip.bst",
     "prebuilts/clang/host/linux-x86/clang-r596125/lib/libclang.so": "android-tools/libclang.bst",
+    "prebuilts/clang/host/linux-x86/METADATA": "android-tools/clang-metadata.bst",
     "prebuilts/clang/host/linux-x86/": "android-tools/clang.bst",
     "prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8/": "android-tools/host-sysroot.bst",
     "prebuilts/build-tools/common/flex/": "android-tools/flex-headers.bst",

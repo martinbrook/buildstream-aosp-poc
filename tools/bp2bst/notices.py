@@ -12,8 +12,9 @@ from typing import Callable, Dict, Iterable, List, Tuple
 from .cc_actions import unique
 from .cc_deps import CC_TYPES
 from .cc_flags import NO_VARIANT, CcFlags, Source
-from .filesystems import Filesystems
+from .filesystems import PREINSTALLED, Filesystems
 from .generators import HOST_OUT, Recipe, Step, Unsupported
+from .images import ODEX_MARKER
 from .installs import Node
 from .java_actions import JavaActions
 from .java_deps import JAVA_TYPES
@@ -31,6 +32,7 @@ WITH_LIBRARIES = {"vendor", "product", "system_ext"}
 MODULES = ["id", "name", "package", "module_type", "base_module_type", "built_files", "installed_files", "static_dep_files",
            "whole_static_dep_files", "licenses", "pkg_default_applicable_licenses", "lic_license_text", "cipd_src",
            "prebuilt_src_file"]
+CONVERTERS = {"java_device_for_host", "java_host_for_device"}  # these pass on the files of another module
 FILES = ["installed_file", "module_path", "is_soong_module", "is_prebuilt_make_module", "product_copy_files",
          "kernel_module_copy_files", "is_platform_generated", "static_libs", "whole_static_libs", "license_text"]
 
@@ -65,7 +67,7 @@ class Notices:
     def recipe(self, module: TreeModule, variant) -> Recipe:
         partition = self.resolver.properties(module, variant.target).string("partition_name")
         top = f"out/target/product/{self.resolver.settings.variables['DeviceName']}"
-        files, owners = self._files(partition)
+        files, owners, generated = self._files(partition)
         installed: Dict[Tuple[int, object], List[str]] = {}
         for path, node in owners.items():
             installed.setdefault((id(node[0]), node[1]), []).append(f"{top}/{path}")
@@ -104,11 +106,11 @@ class Notices:
             texts.update(paths)
             modules.add(name=name, package=licence.path, module_type="license", lic_license_text=" ".join(paths))
         for path in sorted(files):
-            if path in owners:
-                listing.add(installed_file=f"{top}/{path}", is_soong_module="Y")
-            else:
+            if path in generated:
                 texts.add(OWN_LICENCE)
                 listing.add(installed_file=f"{top}/{path}", is_platform_generated="Y", license_text=OWN_LICENCE)
+            else:
+                listing.add(installed_file=f"{top}/{path}", is_soong_module="Y")
         texts.update(self._metadata(m.path for m, _ in nodes.values()))
 
         database, output = (self.flags.out_dir(module, variant, n) for n in ("compliance-metadata.db", "NOTICE.xml.gz"))
@@ -119,28 +121,36 @@ class Notices:
         commands.append(f"{BIN}/gen_notice_xml --output_file {output} --metadata {database} --partition {partition} "
                         f"--product_out {top} --soong_out out/soong")
         return Recipe([Step(" && ".join(commands), [output], [
-            *sorted(texts), self._tool("sqlite3_noicu", module), self._tool("gen_notice_xml", module)])],
-            texts={path: str(table) for path, (_, table) in tables.items()}, uses=sorted(tables))
+            *tables, *sorted(texts), self._tool("sqlite3_noicu", module), self._tool("gen_notice_xml", module)])],
+            texts={path: str(table) for path, (_, table) in tables.items()})
 
     # ---- What is on the partition ----------------------------------------------------
 
-    def _files(self, partition: str) -> Tuple[List[str], Dict[str, Node]]:
-        """All files on a partition, and the modules of those that are from one."""
-        image = self._image(partition)
-        found, theirs = image, self.flags.device_common
-        sources = [(self.filesystems.contents(found, theirs), partition)]
+    def _files(self, partition: str) -> Tuple[List[str], Dict[str, Node], List[str]]:
+        """All files on a partition, the modules of those that are from one, and those that are made for the image."""
+        image, theirs = self._image(partition), self.flags.device_common
+        contents = self.filesystems.contents(image, theirs)
+        sources = [(contents, partition)]
+        generated = self.filesystems.generated(image, theirs)
         if partition == "system":
             for name in self._others():
                 sources.append((self.filesystems.contents(self.resolver.find(name, image), theirs, other=True), "system_other"))
+                generated = [*generated, f"system_other/{ODEX_MARKER}"]
         files: List[str] = []
         owners: Dict[str, Node] = {}
-        for contents, place in sources:
-            for path, file in contents.files.items():
+        for found, place in sources:
+            for path, file in found.files.items():
+                node = found.makers[path]
+                # Soong knows no licence for the lists of kernel modules, and leaves out what is merged
+                if node[0].type == "prebuilt_kernel_modules" or PREINSTALLED.fullmatch(path):
+                    continue
                 full = f"{'root' if file.partition == 'root' else place}/{path}"
                 files.append(full)
-                if contents.makers[path][0].type != "prebuilt_kernel_modules":
-                    owners[full] = contents.makers[path]
-        return unique([*files, *self.filesystems.generated(found, theirs)]), owners
+                owners[full] = node
+        # The image makes the manifests of interfaces again, but they still belong to the modules
+        manifests = {f"{partition}/{p}": n for p, n in self.filesystems.manifests(contents).items()}
+        owners.update({p: n for p, n in manifests.items() if p in generated})
+        return unique([*files, *generated]), owners, generated
 
     def _images(self) -> Iterable[TreeModule]:
         return (m for m in self.resolver.tree.all_modules() if m.type in FILESYSTEM_TYPES and self.resolver._in_product(m))
@@ -174,6 +184,8 @@ class Notices:
 
     def _static(self, module: TreeModule, variant) -> Tuple[List[str], List[str]]:
         """The files of the static libraries in a module: see buildComplianceMetadataInfo() and buildComplianceMetadata()."""
+        if module.type in CONVERTERS:
+            return [], []
         if module.type in JAVA_TYPES:
             return self._java(module, variant), []
         if module.type not in CC_TYPES | RUST_TYPES or module.type in PREBUILT_TYPES:
@@ -205,13 +217,22 @@ class Notices:
         return unique([*inputs.static, *inputs.late_static, *inputs.crt_begin, *inputs.crt_end]), unique(inputs.whole_static)
 
     def _add(self, module: TreeModule, variant):
+        if module.type in CONVERTERS:
+            for dep in self.resolver.deps(module, variant):
+                found, theirs = self.resolver.resolve(module, variant, dep)
+                if found is not None and found.type in JAVA_TYPES:
+                    self._add(found, theirs)
+            return
         self._nodes.update(dict.fromkeys(self._built(module, variant), (module, variant)))
 
     def _built(self, module: TreeModule, variant) -> List[str]:
         """The files that others can refer to a module by."""
         if module.type in JAVA_TYPES:
+            if module.type in CONVERTERS:
+                return []
             info = self.java.info(module, variant)
-            return unique(p for p in (info.output, *info.jars_with_resources, *info.header_jars) if p)
+            headers = [] if module.type.endswith("_import") else info.header_jars
+            return unique(p for p in (info.output, *info.jars_with_resources, *headers) if p)
         if module.type in CC_TYPES | RUST_TYPES:
             made = self.actions.build(module, variant)
             return unique(p for p in (made.output, made.final, getattr(made, "file", "")) if p)
