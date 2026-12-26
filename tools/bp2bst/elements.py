@@ -450,12 +450,15 @@ class Elements:
 
         These are the lists of the hidden API, and the compiled boot class path.
         """
-        late, parts = {HIDDEN_API_FLAGS}, {}
+        late, parts, images = {HIDDEN_API_FLAGS}, {}, self.java.preopt.boot.top
+        if any(o.startswith(f"{images}/") for s in recipe.steps for o in s.outs):
+            # The profile for the images needs the same jars
+            self._late[images] = Recipe(recipe.steps)
+            self._elsewhere.update((o, images) for s in recipe.steps for o in s.outs)
+            recipe.steps = []
         for step in list(recipe.steps):
             if step.outs[0].startswith(f"{directory}/{PREOPT}/"):
                 owner = f"{directory}/{PREOPT}"
-            elif step.outs[0].startswith(self.java.preopt.boot.top + "/"):
-                owner = self.java.preopt.boot.top
             elif late.intersection(step.ins):
                 owner = f"{directory}/{LATE}"
                 late.update(step.outs)
