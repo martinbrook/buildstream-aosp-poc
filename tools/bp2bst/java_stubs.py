@@ -44,7 +44,8 @@ class ApiLibrary(JavaModule):
             if dep.kind == "api contribution" and other.type.startswith("java_api_contribution"):
                 paths = self.flags.expand(other, variant, [theirs.string("api_file")], [])
                 contributions.append((API_ORDER.get(theirs.string("api_surface"), 0), paths[0]))
-            elif dep.kind in ("sdk lib", "lib", "bootclasspath", "static lib", "java 9 lib") and other.type in JAVA_TYPES:
+            elif dep.kind in ("sdk lib", "lib", "bootclasspath", "static lib", "java 9 lib") and \
+                    other.type in JAVA_TYPES - {"java_system_modules", "java_system_modules_import"}:
                 kind = "lib" if dep.kind == "sdk lib" else dep.kind
                 jars = self.java.info(other, variant)
                 found.setdefault(kind, []).extend(jars.header_jars)

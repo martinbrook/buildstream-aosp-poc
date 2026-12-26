@@ -78,7 +78,8 @@ class Compile(JavaModule):
 
     def run(self) -> JavaInfo:
         own, info = self.properties, self.info
-        info.is_stub = own.bool("is_stubs_module")
+        # Soong doesn't note it for libraries made from source, so the kind of dependency decides. See _renames().
+        info.is_stub = False if self.module.type == "java_aconfig_library" else None
         self.manifest = self.jar_manifest()
         optimize = own.group("optimize")
         info.proguard = self.collect_proguard(

@@ -192,7 +192,6 @@ RULES: Dict[str, Tuple[str, Optional[str]]] = {
 # Files that no other module and no image needs: libraries for other build systems, and parts of app bundles
 UNUSED = {"aapt2Convert", "aapt2ExtractExtraPackages", "buildAAR", "buildBundleModule", "bundleMungeDexJar",
           "bundleMungePackage"}
-UNUSED_ON_HOST = UNUSED | {"extractR8Rules"}  # R8 runs for the device, and is made of such libraries itself
 # Tools with other files that they need, and those that are not made by the module of the same name
 TOOL = re.compile(rf"(?<![\w./-]){HOST_OUT}/(?:bin|framework)/[\w.-]+")
 FILE = re.compile(r"(?<![\w./-])(?:external/kotlinc|prebuilts/bazel|build/make/tools|build/soong/scripts)/[\w./-]+")

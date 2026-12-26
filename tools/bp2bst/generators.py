@@ -181,6 +181,13 @@ class Generators:
         ins = sources + values + groups + ([namespaces] if namespaces else []) + [self._tool("aconfig", module)]
         return Recipe([Step(" ".join(command), [out], ins, response=" ".join(options))])
 
+    def aconfig_dump(self, module: TreeModule, output: str) -> Recipe:
+        """The states of flags as text, for resources that depend on them."""
+        cache, tool = self._aconfig_cache(module), f"{HOST_OUT}/bin/aconfig"
+        return Recipe([Step(
+            f"{tool} dump-cache --dedup --format='{{fully_qualified_name}}:{{permission}}={{state:bool}}' "
+            f"--cache {cache} --out {output}", [output], [cache, self._tool("aconfig", module)])])
+
     def aconfig_group(self, module: TreeModule, caches: List[str], output: str) -> Recipe:
         """All flags of a group in one file."""
         options = " ".join(f"--cache {p}" for p in caches)
@@ -471,21 +478,36 @@ class Generators:
 
     def xsd_config(self, module: TreeModule) -> Recipe:
         """The C++ sources and headers. See system/tools/xsdc/build/xsdc.go."""
+        own, sources = self._interface(module), self._xsd_files(module)
+        copy = self.flags.gen_dir(module, NO_VARIANT, f"{module.name}.xsd")
+        return Recipe([
+            Step(self._xsdc(own, sources[0], self.flags.gen_dir(module, NO_VARIANT, "cpp"), "-c"),
+                 self.flags.xsd_outputs(module, own) + self.flags.xsd_outputs(module, own, "include/", ".h"), sources),
+            Step(f"cp {sources[0]} {copy}", [copy], sources[:1])])
+
+    def xsd_java(self, module: TreeModule) -> Recipe:
+        """The Java sources. These are an element of their own, as few modules need them."""
+        sources, output = self._xsd_files(module), self.flags.xsd_srcjar(module)
+        directory = f"{os.path.dirname(output)}/xsdc"
+        return Recipe([Step(
+            f"mkdir -p {directory} && {self._xsdc(self._interface(module), sources[0], directory, '-j')} && "
+            f"{HOST_OUT}/bin/soong_zip -jar -o {output} -C {directory} -D {directory} && rm -r {directory}",
+            [output], [*sources, self._tool("soong_zip", module)])])
+
+    def _xsd_files(self, module: TreeModule) -> List[str]:
         own = self._interface(module)
-        out_dir = self.flags.gen_dir(module, NO_VARIANT, "cpp")
-        sources = self.flags.expand(module, NO_VARIANT, own.strings("srcs"), [])
+        return [*self.flags.expand(module, NO_VARIANT, own.strings("srcs"), []),
+                *self.flags.expand(module, NO_VARIANT, own.strings("include_files"), []), f"{HOST_OUT}/bin/xsdc"]
+
+    @staticmethod
+    def _xsdc(own: Properties, source: str, out_dir: str, language: str) -> str:
         options = ["-w"] if own.bool("gen_writer") else []
         options += [option for name, option in (
             ("nullability", "-n"), ("gen_has", "-g"), ("enums_only", "-e"), ("parser_only", "-x"),
             ("boolean_getter", "-b"), ("tinyxml", "-t")) if own.bool(name)]
         options += [f"-r {n}" for n in own.strings("root_elements")]
-        tool = f"{HOST_OUT}/bin/xsdc"
-        copy = self.flags.gen_dir(module, NO_VARIANT, f"{module.name}.xsd")
-        return Recipe([
-            Step(f"PATH={JDK}/bin:$PATH {tool} {sources[0]} -p {own.string('package_name')} -o {out_dir} -c "
-                 f"{' '.join(options)}", self.flags.xsd_outputs(module, own) + self.flags.xsd_outputs(module, own, "include/", ".h"),
-                 [*sources, *self.flags.expand(module, NO_VARIANT, own.strings("include_files"), []), tool]),
-            Step(f"cp {sources[0]} {copy}", [copy], sources[:1])])
+        return (f"PATH={JDK}/bin:$PATH {HOST_OUT}/bin/xsdc {source} -p {own.string('package_name')} -o {out_dir} "
+                f"{language} {' '.join(options)}")
 
     def ndk_headers(self) -> Recipe:
         """All those that the NDK consists of: see ndk_headers.go."""

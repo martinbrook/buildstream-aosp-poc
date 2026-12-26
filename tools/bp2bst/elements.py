@@ -26,7 +26,7 @@ from .java_classpath import HIDDEN_API_FILES
 from .java_deps import BINARY_TYPES as JAVA_BINARY_TYPES, JAVA_TYPES
 from .java_module import FRAMEWORK_AIDL, HIDDEN_API_FLAGS, NON_UPDATABLE_FRAMEWORK_AIDL
 from .java_preopt import ASSUMED, COLLECTOR, KERNEL, OPTIONS, PROFILE_CODE, SERVER_JARS
-from .java_steps import UNUSED, UNUSED_ON_HOST, step_of, tools_of
+from .java_steps import UNUSED, step_of, tools_of
 from .other_deps import GENRULE_TYPES
 from .properties import Properties
 from .rust_actions import Actions
@@ -49,6 +49,7 @@ FRAMEWORK_AIDL_FILES = {
     NON_UPDATABLE_FRAMEWORK_AIDL: ["android_module_lib_stubs_current"]}
 # The parts of a module that need the lists of the hidden API, or the compiled boot class path
 LATE, PREOPT = "with-hidden-api", "dexpreopt"
+R8_RULES = "extractR8Rules"
 BUILD_NUMBER = "out/soong/build_number.txt"  # goes into some of the programs
 
 # What the elements written by hand contain
@@ -137,6 +138,13 @@ def ninja_path(path: str) -> str:
     return path.replace("$", "$$").replace(":", "$:").replace(" ", "$ ")
 
 
+def parents(path: str) -> Iterable[str]:
+    """The directories that a path is in."""
+    while "/" in path:
+        path = path.rpartition("/")[0]
+        yield path
+
+
 class Elements:
     """Works out the elements for modules, and writes them."""
 
@@ -170,6 +178,7 @@ class Elements:
         self._crates: Dict[str, Dict[str, None]] = {}  # the sources that each element for a crate has
         self.unsupported: Dict[str, str] = {}
         self.missing: Dict[str, Set[str]] = {}
+        self._places: Dict[str, Tuple[Set[str], Set[str]]] = {}  # the files each element makes, and their directories
 
     def _watch_directories(self):
         """Note which variant each directory below out/ is of."""
@@ -189,8 +198,30 @@ class Elements:
             return path
 
         self.flags.ndk_file = owned_ndk_file
+        xsd_srcjar = self.flags.xsd_srcjar
+
+        def owned_xsd_srcjar(module: TreeModule) -> Source:
+            path = xsd_srcjar(module)
+            self._others[os.path.dirname(path)] = functools.partial(self.generators.xsd_java, module)
+            return path
+
+        self.flags.xsd_srcjar = owned_xsd_srcjar
+        aconfig_dump = self.java.aconfig_dump
+
+        def owned_aconfig_dump(declarations: TreeModule) -> str:
+            path = aconfig_dump(declarations)
+            self._elsewhere[path] = os.path.splitext(path)[0]
+            self._others[self._elsewhere[path]] = functools.partial(self.generators.aconfig_dump, declarations, path)
+            return path
+
+        self.java.aconfig_dump = owned_aconfig_dump
 
     def _owner(self, path: str) -> Optional[str]:
+        if path.endswith("/proguard_flags") and path not in self._elsewhere:
+            directory = os.path.dirname(path)
+            if directory in self._owners and not self._owners[directory][1].target.is_device:
+                self._elsewhere[path] = f"{directory}/r8"
+                self._others[f"{directory}/r8"] = functools.partial(self._r8_rules, directory)
         path = self._elsewhere.get(path, path)
         while path and path not in self._owners and path not in self._others:
             path = path.rpartition("/")[0]
@@ -306,6 +337,8 @@ class Elements:
         else:
             return
         recipe.installs[os.path.join(HOST_OUT, directory, os.path.basename(output))] = output
+        if properties.bool("symlink_preferred_arch") and variant.target.is_64_bit:
+            recipe.installs[os.path.join(HOST_OUT, directory, properties.string("stem") or module.name)] = output
         for edge in self.flags.edges(module, variant):
             if edge.dep.kind == "shared":
                 recipe.runtime.append(self.actions.build(edge.module, edge.variant).output)
@@ -435,18 +468,21 @@ class Elements:
         for action in info.actions:
             if action.rule == "writeFile":
                 recipe.texts[action.outs[0]] = action.vars["content"] + "\n"
-            elif action.rule not in (UNUSED if variant.target.is_device else UNUSED_ON_HOST):
-                step = step_of(action)
-                programs, files = tools_of(step.command)
-                step.ins = unique(step.ins + [self._tool(name, module) for name in programs] + files)
-                if f"{JDK}/bin:$PATH" not in step.command and any(self._is_java(name, module) for name in programs):
-                    step.command = f"export PATH={JDK}/bin:$PATH && {step.command}"
-                recipe.steps.append(step)
+            elif action.rule not in UNUSED and (action.rule != R8_RULES or variant.target.is_device):
+                recipe.steps.append(self._java_step(action, module))
         if not variant.target.is_device and (module.type in JAVA_BINARY_TYPES or module.name in JAVA_TOOLS):
             self._install_java(module, properties, variant, info.output, recipe)
         if module.name != "platform-bootclasspath":
             self._split(self.flags.out_dir(module, variant), recipe)
         return recipe
+
+    def _java_step(self, action: Action, module: TreeModule) -> Step:
+        step = step_of(action)
+        programs, files = tools_of(step.command)
+        step.ins = unique(step.ins + [self._tool(name, module) for name in programs] + files)
+        if f"{JDK}/bin:$PATH" not in step.command and any(self._is_java(name, module) for name in programs):
+            step.command = f"export PATH={JDK}/bin:$PATH && {step.command}"
+        return step
 
     def _is_java(self, name: str, module: TreeModule) -> bool:
         """Whether a program is a script that looks for Java."""
@@ -480,6 +516,15 @@ class Elements:
         self._late.update(parts)
         for owner in parts:
             self._owners[owner] = self._owners[directory]
+
+    def _r8_rules(self, directory: str) -> Recipe:
+        """The rules for R8 in a library for the build machine.
+
+        Few of them are used, for libraries that are also part of apps. The program that finds the rules is made of
+        such libraries itself, so they are not in the element of the library.
+        """
+        module, variant = self._owners[directory]
+        return Recipe([self._java_step(a, module) for a in self.java.info(module, variant).actions if a.rule == R8_RULES])
 
     def _boot_images(self) -> Recipe:
         module = self.resolver.tree.find("dex_bootjars")
@@ -662,6 +707,8 @@ class Elements:
         if found.type in JAVA_TYPES:
             return self.java.info(found, CcVariant(self.resolver.common_target(device=False))).output
         target = next(t for t in self.resolver.targets if not t.is_device and t.is_64_bit)
+        if self.resolver.properties(found, target).bool("symlink_preferred_arch"):  # this name is a link, see _install()
+            return self.actions.build(found, CcVariant(target)).output
         return self.flags.out_dir(found, CcVariant(target), name)
 
     def _genrule(self, module, properties: Properties, variant: CcVariant) -> Recipe:
@@ -965,6 +1012,15 @@ class Elements:
             lines[0] = "kind: stack"
         self._write(root, self.headers_name(directory), "\n".join(lines) + "\n")
 
+    def _makes(self, owner: str, path: str) -> bool:
+        """If an element has a file, or a directory with files or in one."""
+        if owner not in self._places:
+            recipe = self.recipes[owner]
+            files = {p for s in recipe.steps for p in s.outs} | set(recipe.texts) | set(recipe.installs)
+            self._places[owner] = files, {d for p in files for d in parents(p)}
+        files, directories = self._places[owner]
+        return path in files or path in directories or any(d in files for d in parents(path))
+
     def _write_recipe(self, root: str, directory: str, recipe: Recipe):
         name = self.element_name(directory)
         ninja = os.path.splitext(name)[0] + ".ninja"
@@ -1001,6 +1057,9 @@ class Elements:
         for step in recipe.steps:
             for path in step.ins:
                 need(path, depends)
+                owner = self._owner(path) if path.startswith("out/") else None
+                if owner in self.recipes and owner != directory and not self._makes(owner, path):
+                    self.missing.setdefault(name, set()).add(path)
         for path in recipe.uses:
             need(path, depends)
         if recipe.crate:

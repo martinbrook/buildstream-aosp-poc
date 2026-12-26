@@ -320,6 +320,8 @@ class CcFlags:
             return []
         if self.java_outputs is not None and found.type in JAVA_TYPES | {"aconfig_declarations_group"}:
             return self.java_outputs(found, resolved, match[3] or "")
+        if found.type == "xsd_config" and (match[3] == "java" or module.type in JAVA_TYPES | {"filegroup"}):
+            return [self.xsd_srcjar(found)]
         if found.type == "java_system_features_srcs" and match[3] == ".proguardFlagsFiles":
             return [Source(self.gen_dir(found, resolved, "proguard.options"), "proguard.options")]
         key = (id(found), resolved)
@@ -430,6 +432,12 @@ class CcFlags:
             stem, f"{stem}_enums"]
         names = [directory + n + extension for n in names]
         return [Source(self.gen_dir(module, NO_VARIANT, "cpp", n), n) for n in names]
+
+    def xsd_srcjar(self, module: TreeModule) -> Source:
+        """The Java sources of an xsd_config."""
+        package = self.resolver.properties(module, self.device_common.target).string("package_name")
+        name = f"{package.replace('.', '_')}_xsdcgen.srcjar"
+        return Source(self.gen_dir(module, NO_VARIANT, "java", name), name)
 
     def sources(self, module: TreeModule, variant: CcVariant) -> List[str]:
         """The files to compile, or to generate those from, without the ones of only static or shared libraries."""
