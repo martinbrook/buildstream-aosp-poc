@@ -15,12 +15,18 @@ from .generate import glob_order
 
 
 def _pattern(glob: str) -> "re.Pattern":
-    """What Soong takes a pattern for: ** is any number of directories."""
+    """What Soong takes a pattern for: ** is any number of directories, and hidden files are left out."""
+    directory, name = re.fullmatch(r"(.*/)?([^/]*)", glob, re.DOTALL).groups("")
+    hidden = "" if name.startswith(".") or name == "**" else "(?![.])"
+    return re.compile(_expression(directory) + hidden + _expression(name))
+
+
+def _expression(glob: str) -> str:
     result = ""
     for part in re.split(r"(\*\*/|\*\*|\*|\?|\[[^\]]*\])", glob):
         result += {"**/": "(?:[^/.][^/]*/)*", "**": "(?:[^/]+/)*[^/]+", "*": "[^/]*", "?": "[^/]"}.get(part) or (
             part if part.startswith("[") else re.escape(part))
-    return re.compile(result)
+    return result
 
 
 class GitTree:

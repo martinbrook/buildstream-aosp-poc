@@ -887,10 +887,16 @@ class Elements:
             source = self.flags._expand_name(module, variant, properties.string("src"))[0]
             deps = self.flags.expand(module, variant, properties.strings("deps"), [])
         script = self.flags.out_dir(module, variant, module.name)
-        return Recipe(texts={script: f'#!/bin/sh\nexec {source} "$@"\n'}, uses=[source, *deps],
+        installs = {f"{HOST_OUT}/bin/{module.name}": script}
+        # Those that nothing provides come along with the script
+        installs.update({p: p for p in (source, *deps) if self._provider(p) is None})
+        java = "java" in properties.strings("runtime_host_tool_deps")
+        path = f'export PATH="$PWD/{JDK}/bin:$PATH"\n' if java else ""
+        deps += [f"{JDK}/bin/java"] * java
+        return Recipe(texts={script: f'#!/bin/sh\n{path}exec {source} "$@"\n'}, uses=[source, *deps],
                       # All have the base
                       runtime=[p for p in (source, *deps) if self._provider(p) not in (None, BASE)],
-                      installs={f"{HOST_OUT}/bin/{module.name}": script})
+                      installs=installs)
 
     # ---- Writing -------------------------------------------------------------
 

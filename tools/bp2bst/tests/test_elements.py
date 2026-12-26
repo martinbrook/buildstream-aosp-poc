@@ -90,6 +90,11 @@ class GitTreeTest(ProjectsTest):
         self.assertEqual(self.files.find("d/*/*.h"), ["d/inc/a.h"])
         self.assertEqual(self.files.find("d/**/*.c"), ["d/a.c"])
 
+    def test_hidden_files(self):
+        for pattern, expected in (("**/*", False), ("*", False), ("?style", False), (".s*", True), (".style", True)):
+            with self.subTest(pattern=pattern):
+                self.assertEqual(expected, "e/f/all/.style" in self.files.find(f"e/f/all/{pattern}"))
+
     def test_links(self):
         self.assertEqual(self.files.links_below("e/f/all"), {"e/f/all/d": "d/inc", "e/f/all/.style": "d/gen.sh"})
         self.assertEqual(self.files.real_path("e/f/all/d/a.h"), "d/inc/a.h")
@@ -121,6 +126,14 @@ class ElementsTest(ProjectsTest):
         first, second = (elements.element_name(f"{prefix}{'a/' * 150}{n}") for n in "xy")
         self.assertLess(len(first), 230)
         self.assertNotEqual(first, second)
+
+    def test_prebuilt_tool(self):
+        """The files that a script runs come along with it, and so does Java."""
+        self._write("""prebuilt_build_tool { name: "x", src: "gen.sh", deps: ["a.c"], runtime_host_tool_deps: ["java"] }""",
+                    CcVariant(HOST))
+        element = self._element("android/modules/d/x/linux_glibc_x86_64.bst")
+        self.assertEqual({"out/host/linux-x86/bin/x", "d/gen.sh", "d/a.c"}, set(element["config"]["installs"]))
+        self.assertEqual(["android-tools/jdk.bst"], element["runtime-depends"])
 
     def test_response_escape(self):
         options = r"""'-DA="\"/x\""' -Wl,\$O "a\"b'c" 'x' \'d"""
