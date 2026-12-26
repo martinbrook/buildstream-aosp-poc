@@ -109,15 +109,17 @@ bst --max-jobs 4 --builders 8 build android/native.bst
 python3 -m tools.bp2bst.check_files AOSP --cache CACHE    # compare with the out/ of a Soong build in AOSP
 ```
 
-All of it builds, except for seven stub libraries without any symbols, for which the linker refuses Soong's commands, too. In the comparison of 2026-12-25, 119,121 files were identical to Soong's and 261 (0.2%) different. These come from 59 elements. The rest of them only use something from those.
+All of it builds, except for seven stub libraries without any symbols, for which the linker refuses Soong's commands, too. In the comparison of 2026-12-26, 119,291 files were identical to Soong's and 91 (0.1%) different.
 
-Known differences that are left: Python programs are scripts here and archives in Soong, the order of the lines in some generated `mod.rs` files varies, and the output of clang for one object file of `libvixl` and six BPF programs depends on the C library that clang runs on. Six elements of Cronet still have to be looked into.
+The cause of each is known. Python programs are scripts here and archives in Soong (40 files), `libchrome` has the names of temporary directories in it (25), and the output of clang for BPF programs and `libvixl` depends on the C library that clang runs on (16). The rest is the name and the time of the build (7), and the order of the lines in generated `mod.rs` files (3).
 
 The planning can be checked without building anything, against lists from a Soong run: see `tools/bp2bst/check.py`.
 
 ## Java and apps of a phone
 
-**In progress**: the elements can be written, and are now being built for the first time.
+**In progress**: everything up to `framework-minus-apex` builds, which is `framework.jar` before the hidden API is marked in it. That file is identical to Soong's, like 1,884 of the 1,886 Java archives compared so far. The other two only have other times in them. The rest is now being built for the first time.
+
+Compiled resources (`.flat`) differ in the name of the build, which `aapt2` writes into them. The packages made from them don't have it.
 
 `elements/android/java.bst` is every library, app and API description that the phone needs, about 11,000 elements with the tools. Three parts are split off from the element of a module, as there would be circles otherwise:
 
