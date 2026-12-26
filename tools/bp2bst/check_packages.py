@@ -28,7 +28,8 @@ from .rust_actions import Actions
 
 # What only differs in how it is written
 NOISE = [(re.compile(p), r) for p, r in (
-    (r"\brm -r?f \S+ && ", ""), (r"\brm -r?f \S+; ", ""), (r"export PATH=\S+ && ", ""),
+    (r"export JAVA_HOME=\S+; ", ""), (r" # hash of input list: \w+", ""), (r"\( ?echo", "( echo"),
+    (r"\$\(dirname (\S+)/[^/ ]+\)", r"\1"), (r"\brm -r?f \S+ && ", ""), (r"\brm -r?f \S+; ", ""), (r"export PATH=\S+ && ", ""),
     (r"prebuilts/build-tools/path/linux-x86/", ""), (r"prebuilts/build-tools/linux-x86/bin/", ""), (r"'|\\|\"", ""), (r"\s+", " "))]
 
 
@@ -48,6 +49,7 @@ def main() -> int:
     parser.add_argument("--url", default="https://android.googlesource.com/")
     parser.add_argument("--cache", default=os.path.expanduser("~/.cache/bp2bst"))
     parser.add_argument("--examples", type=int, default=3)
+    parser.add_argument("--write", metavar="FILE", help="also write our own steps to this file, in the same format")
     args = parser.parse_args()
 
     theirs: Dict[str, dict] = {}
@@ -68,6 +70,7 @@ def main() -> int:
     phone = resolver.common_target(device=True)
     graph = walk(resolver, [(m, CcVariant(phone)) for m in tree.all_modules() if m.type == "android_device"])
 
+    ours_as_well = open(args.write, "w", encoding="utf-8") if args.write else None
     counts, examples = collections.Counter(), collections.defaultdict(list)
     for node, module in graph.modules.items():
         if module.type not in args.types:
@@ -79,6 +82,9 @@ def main() -> int:
             examples[f"not generated: {error}"].append(module.name)
             continue
         for step in recipe.steps:
+            if ours_as_well:
+                ours_as_well.write(json.dumps({"module": module.name, "outs": step.outs, "ins": step.ins, "command": step.command,
+                                               "response": step.response, "response_file": step.outs[0] + step.suffix}) + "\n")
             name = re.sub(re.escape(module.name), "NAME", os.path.basename(step.outs[0]))
             other = theirs.get(step.outs[0])
             if other is None:
@@ -95,6 +101,8 @@ def main() -> int:
                     only = [collections.Counter(a) - collections.Counter(b) for a, b in ((ours, soongs), (soongs, ours))]
                     examples[key].append(f"{module.name}: ours {list(only[0].elements())[:12]}, "
                                          f"Soong's {list(only[1].elements())[:12]}")
+    if ours_as_well:
+        ours_as_well.close()
     for key, count in sorted(counts.items()):
         if count:
             print(f"{count:6} {key}")

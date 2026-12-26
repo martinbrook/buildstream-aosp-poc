@@ -13,6 +13,7 @@ from .cc_flags import CcFlags, Source, shell_escape
 from .generators import HOST_OUT, Recipe, Step, Unsupported
 from .java_actions import JavaActions
 from .java_deps import JAVA_TYPES
+from .licenses import Licenses
 from .properties import Properties
 from .rust_deps import RUST_TYPES
 from .small_files import PREBUILT_TYPES
@@ -29,6 +30,8 @@ SYSTEM_FILE = "u:object_r:system_file:s0"
 VENDOR_FILE, VENDOR_METADATA = "u:object_r:vendor_file:s0", "u:object_r:vendor_apex_metadata_file:s0"
 ACONFIG_FILES = {"package.map": "package_map", "flag.map": "flag_map", "flag.val": "flag_val", "flag.info": "flag_info"}
 ANDROID_10 = 29
+# Links to files in a package: see makeCompatSymlinks()
+LINKS_IN_SYSTEM = {"com.android.i18n": ["system/usr/icu"]}
 
 
 @dataclass
@@ -63,15 +66,18 @@ class Contents:
     files: List[ApexFile] = field(default_factory=list)
     provided: List[str] = field(default_factory=list)  # libraries for others
     required: List[str] = field(default_factory=list)  # libraries of others
+    # Code compiled for the system server, which is installed in the system: files with their paths on the device
+    precompiled: List[Tuple[str, str]] = field(default_factory=list)
 
 
 class Apexes:
     def __init__(self, flags: CcFlags, java: JavaActions, build: Callable, tool: Callable[[str, TreeModule], str],
-                 java_step: Callable[[Action, TreeModule], Step]):
+                 licenses: Licenses, java_step: Callable[[Action, TreeModule], Step]):
         self.flags, self.java, self._build, self._tool, self._java_step = flags, java, build, tool, java_step
+        self.licenses = licenses
         self.resolver, self.settings = flags.resolver, flags.resolver.settings
         self._contents: Dict[str, Contents] = {}
-        self._aconfig: Dict[Tuple[int, CcVariant], FrozenSet[str]] = {}
+        self._aconfig: Dict[Tuple[int, CcVariant], FrozenSet[Tuple[str, str, str]]] = {}
         flags.file_types["apex"] = self.outputs
 
     def outputs(self, module: TreeModule, variant: CcVariant, tag: str) -> List[Source]:
@@ -114,7 +120,7 @@ class Apexes:
                     continue
                 if native:
                     file = self._library(found, theirs, special)
-                    if theirs.version or self.resolver.stub_versions(found, theirs):
+                    if theirs.version or self._has_stubs(found, theirs):
                         result.required.append(file.stem)
                         continue
                 if (native or dylib) and theirs.apex:
@@ -141,7 +147,7 @@ class Apexes:
             result.files += files
             if theirs.link == "shared":
                 files[0].is_jni = dep.name in jni
-                if self.resolver.stub_versions(found, theirs) and found.name not in BIONIC:
+                if self._has_stubs(found, theirs) and found.name not in BIONIC:
                     result.provided.append(files[0].stem)
             if found.type in CC_TYPES | RUST_TYPES:
                 visit(found, theirs)
@@ -153,6 +159,11 @@ class Apexes:
         self._tidy(own, result)
         self._link_to_system(own, result)
         return result
+
+    def _has_stubs(self, module: TreeModule, variant: CcVariant) -> bool:
+        """See HasStubsVariants(). This is also true for variants that only use the library itself."""
+        stubs = self.resolver.properties(module, variant.target).group("stubs")
+        return bool(stubs.string("symbol_file") or stubs.strings("versions"))
 
     def _tidy(self, own: Properties, result: Contents):
         """See normalizeFileInfo()."""
@@ -214,7 +225,7 @@ class Apexes:
             if variant.link == "shared" or variant.rust == "dylib":
                 return [self._library(module, variant, special)]
             return files([self._output(module, variant)], os.path.join(
-                self._native_place(variant, "bin"), own.string("relative_install_path")), symlinks=own.strings("symlinks"))
+                self._native_place(variant, "bin"), own.string("relative_install_path")), symlinks=self._symlinks(module, own, variant))
         if kind == "sh_binary":
             return files(self._files_of(module, variant), os.path.join("bin", own.string("sub_dir")),
                          symlinks=own.strings("symlinks"))
@@ -223,7 +234,8 @@ class Apexes:
             return files(self._files_of(module, variant), os.path.join(
                 base, own.string("sub_dir") or own.string("relative_install_path")))
         if kind in BPF_TYPES:
-            return files(self._files_of(module, variant), os.path.join("etc/bpf", own.string("sub_dir")))
+            return files(self._files_of(module, variant), os.path.join(
+                "etc/bpf", own.string("sub_dir") or own.string("relative_install_path")))
         if kind == "platform_compat_config":
             return files([self.java.info(module, variant).output], "etc/compatconfig")
         if kind in ("bootclasspath_fragment", "systemserverclasspath_fragment"):
@@ -240,6 +252,13 @@ class Apexes:
         if kind in JAVA_TYPES:
             return self._java_library(module, own, variant)
         raise Unsupported(f"{kind} in an APEX")
+
+    def _symlinks(self, module: TreeModule, own: Properties, variant: CcVariant) -> List[str]:
+        """See setSymlinkList()."""
+        names = [name + own.string("suffix") for name in own.strings("symlinks")]
+        if own.bool("symlink_preferred_arch") and variant.target.is_64_bit:
+            names.append(own.string("stem") or module.name)
+        return names
 
     def _app(self, module: TreeModule, own: Properties, variant: CcVariant) -> List[ApexFile]:
         package = self.java.info(module, variant).output
@@ -272,38 +291,46 @@ class Apexes:
             jar = info.hidden_api.encoded[module.name] if info.hidden_api else ""
             result.files += self._java_library(module, own, theirs, jar)
             if not info.hidden_api:
-                name = f"{own.string('stem') or module.name}.jar.prof"
-                result.files += [ApexFile(source, "javalib", name) for source, place in
-                                 self.java.info(module, theirs).installs if place.endswith(".prof")]
+                name, installs = f"{own.string('stem') or module.name}.jar.prof", self._installs(module, theirs)
+                result.files += [ApexFile(source, "javalib", name) for source, place in installs if place.endswith(".prof")]
+                result.precompiled += [(source, place) for source, place in installs if not place.endswith(".prof")]
             found.append((module, theirs))
         return found
+
+    def _installs(self, module: TreeModule, variant: CcVariant) -> List[Tuple[str, str]]:
+        """What compiling a library makes. For an API with a library, that is done for the library."""
+        for dep in self.resolver.deps(module, variant) if module.type == "java_sdk_library" else []:
+            if dep.kind == "implementation":
+                module, variant = self.resolver.resolve(module, variant, dep)
+                break
+        return self.java.info(module, variant).installs
 
     # ---- Feature flags -------------------------------------------------------------
 
     def aconfig_caches(self, start: Iterable[Tuple[TreeModule, CcVariant]], containers: Set[str]) -> List[str]:
-        """The flags of a container that anything in it depends on: see aconfigUpdateAndroidBuildActions()."""
-        result: Set[str] = set()
-        for node in start:
-            for container, path in self._flags_of(*node):
-                if container in containers:
-                    result.add(path)
-        return sorted(result)
+        """The flags of a container that anything in it depends on: see aconfigUpdateAndroidBuildActions().
 
-    def _flags_of(self, module: TreeModule, variant: CcVariant) -> FrozenSet[Tuple[str, str]]:
-        """The declarations that a module depends on in any way, each with its container."""
+        Soong merges those of each module into one file, with the packages in order, and then goes from module to module.
+        That order is also the one in the files for the device.
+        """
+        return unique(path for node in start for container, _, path in sorted(self._flags_of(*node))
+                      if container in containers)
+
+    def _flags_of(self, module: TreeModule, variant: CcVariant) -> FrozenSet[Tuple[str, str, str]]:
+        """The declarations that a module depends on in any way, each with its container and package."""
         stack: List[Tuple[Tuple[int, CcVariant], List, Set]] = []
         done, active = self._aconfig, set()
 
         def enter(module: TreeModule, variant: CcVariant):
             key, needed = (id(module), variant), []
-            found: Set[Tuple[str, str]] = set()
+            found: Set[Tuple[str, str, str]] = set()
             for dep in self.resolver.deps(module, variant):
                 other, theirs = self.resolver.resolve(module, variant, dep)
                 if other is None:
                     continue
                 if other.type == "aconfig_declarations":
                     own = self.resolver.properties(other, theirs.target)
-                    found.add((own.string("container"), self.java.aconfig_cache(other)))
+                    found.add((own.string("container"), own.string("package"), self.java.aconfig_cache(other)))
                 else:
                     needed.append((other, theirs))
             active.add(key)
@@ -394,8 +421,9 @@ class Apexes:
         sdk = self.settings.variables["Platform_sdk_version"]
         options += [f"--target_sdk_version {sdk}", f"--min_sdk_version {level if level not in ('', 'current') else sdk}"]
         notice = out("NOTICE/NOTICE.html.gz")
-        licenses = self.notice_of(module, variant)
-        add(f"cp {licenses} {notice}", notice, [licenses])
+        steps.append(self._notice(module, own, variant, files, contents))
+        page, = steps[-1].outs
+        add(f"cp {page} {notice}", notice, [page])
         options.append(f"--assets_dir {os.path.dirname(notice)}")
         if level == str(ANDROID_10):
             plain = out("apex_manifest.json")
@@ -428,9 +456,21 @@ class Apexes:
         steps.append(self._sign(module, own, variant, unsigned, package))
         return Recipe(steps)
 
-    def notice_of(self, module: TreeModule, variant: CcVariant) -> str:
-        """The licences of everything in it."""
-        return self.flags.out_dir(module, variant, "NOTICE.html.gz")
+    def _notice(self, module: TreeModule, own: Properties, variant: CcVariant, files: List[ApexFile], contents: Contents
+                ) -> Step:
+        """The licences of everything in it, with where all of its files would be."""
+        product = f"out/target/product/{self.settings.variables['DeviceName']}"
+        partition, prefix = self.java.partition(own), f"{product}/apex"
+        installed = []
+        if own.bool("installable", True):
+            for file in files:
+                if not file.link:
+                    installed += [f"{prefix}/{module.name}/{file.path}"]
+                    installed += [f"{prefix}/{module.name}/{file.directory}/{link}" for link in file.symlinks]
+            installed += [f"{product}{place}" for _, place in contents.precompiled]
+            installed += [f"{product}/{path}" for path in LINKS_IN_SYSTEM.get(module.name, [])]
+            installed.append(f"{product}/{partition}/apex/{module.name}.apex")
+        return self.licenses.notice(module, variant, installed, [f"{product}/{partition}/", f"{prefix}/"])
 
     def _manifest(self, module, own: Properties, contents: Contents, out, add) -> str:
         source, = self.flags.expand(module, self.flags.device_common, [own.string("manifest") or "apex_manifest.json"], [])
@@ -455,7 +495,7 @@ class Apexes:
                 executable += [file.path, *(f"{file.directory}/{link}" for link in file.symlinks)]
             else:
                 readable.append(file.path)
-            directory = file.directory
+            directory = file.directory or "."
             while directory and directory not in executable:
                 executable.append(directory)
                 directory = directory.rpartition("/")[0]

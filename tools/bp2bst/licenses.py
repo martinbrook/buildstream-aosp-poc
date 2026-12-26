@@ -1,0 +1,178 @@
+"""The licences of what is in a package.
+
+Soong writes a file about the licences of each module, with the modules that it is made from, and a program that reads the
+files of all modules that end up in a package. See android/license_metadata.go, and tools/compliance in build/make.
+
+Only few of those files make a difference for a package: it has the texts of everything that is part of it. So this follows
+the same rules to find what is part of it, and then has the same program read one file for each different licence.
+"""
+
+import os
+import urllib.parse
+from dataclasses import dataclass
+from typing import Callable, Dict, Iterable, List, Set, Tuple
+
+from .cc_deps import CcVariant
+from .cc_flags import NO_VARIANT, CcFlags, shell_escape
+from .generators import HOST_OUT, Step
+from .git_tree import GitTree
+from .tree import TreeModule
+
+Node = Tuple[TreeModule, CcVariant]
+
+# Modules that have no licences themselves
+EXEMPT = {"license", "license_kind", "gen_notice"}
+# Dependencies that are only used while running or building, so that they are not a part of the module
+DYNAMIC = {"sanitizer", "lib", "sdk lib", "java 9 lib", "bootclasspath", "system modules", "proguard", "uses library",
+           "compat library", "jni", "boot jar", "hidden api stubs"}
+TOOLCHAIN = {"tool", "plugin", "exported plugin", "errorprone plugin", "kotlin plugin", "compose plugin", "lint check",
+             "java strict plugin", "kotlin strict plugin"}
+# Installed along with the module, or not a dependency in Soong
+UNRELATED = {"required", "own static", "own stubs"}
+# What is installed along with the module, and so is listed for packages as if it were in them
+INSTALLED = {"sanitizer", "runtime", "jni", "permissions", "rustlib", "std", "proc macro"}
+# Projects in these directories are named after the directory: see safePathPrefixes in policy_policy.go
+NAMED_BY_PATH = ("external/", "art/", "build/", "cts/", "dalvik/", "developers/", "development/", "frameworks/", "packages/",
+                 "prebuilts/", "sdk/", "system/", "test/", "toolchain/", "tools/")
+METADATA = ("METADATA.android", "METADATA")
+
+
+@dataclass(frozen=True)
+class Licence:
+    """What a module says about its licence."""
+
+    package: str = ""
+    kinds: Tuple[str, ...] = ()
+    conditions: Tuple[str, ...] = ()
+    texts: Tuple[str, ...] = ()  # PATH or PATH:NAME
+
+    @property
+    def files(self) -> List[str]:
+        return [t.partition(":")[0] for t in self.texts]
+
+
+@dataclass(frozen=True)
+class Part:
+    """A licence in a package, of a project, whose name is only used if nothing else says what it is."""
+
+    licence: Licence
+    project: str
+    name: str = "module"
+
+
+class Licenses:
+    def __init__(self, flags: CcFlags, files: GitTree, tool: Callable[[str, TreeModule], str]):
+        self.flags, self.files, self._tool = flags, files, tool
+        self.resolver = flags.resolver
+        self._found: Dict[int, Licence] = {}
+        self._deps: Dict[Tuple[int, CcVariant], Tuple[List[Node], List[Node]]] = {}
+
+    def of(self, module: TreeModule) -> Licence:
+        """See licensesPropertyFlattener()."""
+        if id(module) not in self._found:
+            self._found[id(module)] = self._licence(module)
+        return self._found[id(module)]
+
+    def _licence(self, module: TreeModule) -> Licence:
+        if module.type in EXEMPT:
+            return Licence()
+        target, tree = self.flags.device_common.target, self.resolver.tree
+        names = self.resolver.properties(module, target).strings("licenses")
+        package, kinds, conditions, texts = "", set(), set(), set()
+        for name in names or tree.default_licenses.get(module.path, []):
+            found = self.resolver.find(name, module)
+            if found is None or found.type != "license":
+                continue
+            own = self.resolver.properties(found, target)
+            package = package or own.string("package_name")
+            for kind in own.strings("license_kinds"):
+                kinds.add(kind)
+                declared = self.resolver.find(kind, found)
+                if declared is not None:
+                    conditions.update(self.resolver.properties(declared, target).strings("conditions"))
+            name = f":{urllib.parse.quote_plus(own.string('package_name'))}" if own.string("package_name") else ""
+            single = [own.string("license_text")] if own.string("license_text") else []
+            texts.update(p + name for p in self.flags.expand(found, NO_VARIANT, own.strings("license_text") or single, []))
+        return Licence(package, tuple(sorted(kinds)), tuple(sorted(conditions)), tuple(sorted(texts)))
+
+    def _deps_of(self, module: TreeModule, variant: CcVariant) -> Tuple[List[Node], List[Node]]:
+        """What a module is made from, and what is installed along with it."""
+        key = (id(module), variant)
+        if key not in self._deps:
+            made_from, installed = [], []
+            for dep in self.resolver.deps(module, variant):
+                if dep.kind in UNRELATED:
+                    continue
+                other, theirs = self.resolver.resolve(module, variant, dep)
+                if other is None or other.type in EXEMPT:
+                    continue
+                if not (dep.kind in DYNAMIC | TOOLCHAIN or dep.kind == "shared" or dep.rust == "dylib"):
+                    made_from.append((other, theirs))
+                if dep.kind in INSTALLED or dep.kind == "shared" or (
+                        dep.kind == "implementation" and module.type == "java_sdk_library"):
+                    installed.append((other, theirs))
+            self._deps[key] = made_from, installed
+        return self._deps[key]
+
+    @staticmethod
+    def _closure(start: Iterable[Node], more: Callable[[TreeModule, CcVariant], Iterable[Node]]) -> List[Node]:
+        found: Dict[Tuple[int, CcVariant], Node] = {(id(m), v): (m, v) for m, v in start}
+        todo = list(found.values())
+        while todo:
+            for node in more(*todo.pop()):
+                key = (id(node[0]), node[1])
+                if key not in found:
+                    found[key] = node
+                    todo.append(node)
+        return list(found.values())
+
+    def parts(self, package: TreeModule, variant: CcVariant) -> List[Part]:
+        """The licences of what is in a package.
+
+        That is what the package depends on, what would be installed along with that, and what those are made from.
+        """
+        direct = [(m, v) for dep in self.resolver.deps(package, variant) if dep.kind not in UNRELATED
+                  for m, v in [self.resolver.resolve(package, variant, dep)] if m is not None and m.type not in EXEMPT]
+        listed = self._closure(direct, lambda m, v: self._deps_of(m, v)[1])
+        result: Set[Part] = set()
+        for module, theirs in self._closure(listed, lambda m, v: self._deps_of(m, v)[0]):
+            if self.of(module).texts:
+                result.add(self._part(module, theirs))
+        return sorted(result, key=lambda p: (p.licence.texts, p.licence.package, p.project, p.name, p.licence.kinds))
+
+    def _part(self, module: TreeModule, variant: CcVariant) -> Part:
+        licence, project = self.of(module), self.files.project_of(module.path) or module.path
+        if licence.package or project.startswith(NAMED_BY_PATH):
+            return Part(licence, project)
+        return Part(licence, project, os.path.basename(self.flags.out_dir(module, variant)))
+
+    def _metadata(self, project: str) -> List[str]:
+        return next(([p] for p in (os.path.join(project, n) for n in METADATA) if self.files.is_file(p)), [])
+
+    def notice(self, module: TreeModule, variant: CcVariant, installed: List[str], strip: List[str]) -> Step:
+        """The page with all licences, for the package that these files are installed for."""
+        output, directory = self.flags.out_dir(module, variant, "NOTICE.html.gz"), self.flags.out_dir(module, variant, "licenses")
+        writer, reader = (self._tool(t, module) for t in ("build_license_metadata", "htmlnotice"))
+        parts, own = self.parts(module, variant), self._part(module, variant)
+        paths = [f"{directory}/{number}/{part.name}/meta_lic" for number, part in enumerate(parts)]
+        root = self.flags.out_dir(module, variant, "meta_lic")
+
+        def write(path: str, part: Part, more: Iterable[str] = ()) -> str:
+            values = [("-r", part.project), ("-p", part.licence.package), *(("-k", k) for k in part.licence.kinds),
+                      *(("-c", c) for c in part.licence.conditions), *(("-n", t) for t in part.licence.texts)]
+            options = [f"{name} {shell_escape(value)}" for name, value in values if value]
+            return f"mkdir -p {os.path.dirname(path)} && {HOST_OUT}/bin/build_license_metadata -o {path} " + " ".join(
+                [*options, *more])
+
+        # The programs find the project of a file by these directories
+        projects = sorted({p for part in [own, *parts] for p in (
+            part.project, *(self.files.project_of(f) or "" for f in part.licence.files)) if p})
+        lines = [f"mkdir -p {' '.join(f'{p}/.git' for p in projects)}", *map(write, paths, parts)]
+        lines.append(write(root, own, [*(f"-d {p}" for p in paths), *(f"-i {shell_escape(p)}" for p in installed),
+                                       "--is_container"]))
+        prefixes = " ".join(f"--strip_prefix {p}" for p in strip)
+        needed = sorted({f for part in [own, *parts] for f in part.licence.files} | {
+            f for p in projects for f in self._metadata(p)})
+        return Step(f"rm -rf {directory} && . {output}.commands && {HOST_OUT}/bin/htmlnotice -o {output} "
+                    f"--product {module.name} {prefixes} {root}", [output], [*needed, writer, reader],
+                    response=" && ".join(lines), suffix=".commands")

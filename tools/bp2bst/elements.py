@@ -26,6 +26,7 @@ from .java_actions import JavaActions
 from .java_classpath import HIDDEN_API_FILES
 from .java_deps import BINARY_TYPES as JAVA_BINARY_TYPES, JAVA_TYPES
 from .java_module import FRAMEWORK_AIDL, HIDDEN_API_FLAGS, NON_UPDATABLE_FRAMEWORK_AIDL
+from .licenses import Licenses
 from .java_preopt import ASSUMED, COLLECTOR, EMPTY, KERNEL, OPTIONS, PROFILE_CODE, SERVER_JARS
 from .java_steps import UNUSED, step_of, tools_of
 from .other_deps import GENRULE_TYPES
@@ -74,6 +75,7 @@ PROVIDED = {
     **{f"{HOST_OUT}/bin/{name}": "android-tools/zip-tools.bst" for name in (
         "extract_jar_packages", "merge_zips", "package_check", "soong_zip", "split_zips", "zip2zip", "zipsync")},
     f"{HOST_OUT}/bin/kernel_modules_builder": "android-tools/packaging-tools.bst",
+    **{f"{HOST_OUT}/bin/{name}": "android-tools/licence-tools.bst" for name in ("build_license_metadata", "htmlnotice")},
     API_LEVELS: "android-tools/base.bst",
     BUILD_NUMBER: "android-tools/base.bst",
     f"{JDK}/": "android-tools/jdk.bst",
@@ -168,7 +170,8 @@ class Elements:
         self.generators = Generators(self.flags, self._tool)
         self.sepolicy = SePolicy(self.flags, self._tool)
         self.small_files = SmallFiles(self.flags, self._tool)
-        self.apexes = Apexes(self.flags, java, actions.build, self._tool, self._java_step)
+        self.licenses = Licenses(self.flags, files, self._tool)
+        self.apexes = Apexes(self.flags, java, actions.build, self._tool, self.licenses, self._java_step)
         self.clang = f"{clang_dir}/bin"
         self._owners: Dict[str, Tuple[Optional[TreeModule], CcVariant]] = {}
         self._elsewhere: Dict[str, str] = {}  # files outside of the directory of what makes them
@@ -291,11 +294,13 @@ class Elements:
             return self.generators.aconfig_declarations(module, properties, variant)
         if module.type == "target_fs_config_gen_filegroup":
             return Recipe(texts={p: "" for p in self.flags.outputs(module, variant) if p.startswith("out/")})
-        simple = {"aidl_interfaces_metadata": self.generators.aidl_metadata, "aidl_interface": self.generators.aidl_interface, "aidl_gen_rule": self.generators.aidl_gen_rule,
+        simple = {"aidl_interfaces_metadata": self.generators.aidl_metadata,
+                  "aidl_interface": self.generators.aidl_interface, "aidl_gen_rule": self.generators.aidl_gen_rule,
                   "hidl_gen_rule": self.generators.hidl_gen_rule, "xsd_config": self.generators.xsd_config,
                   "sysprop_java_gen_rule": self.generators.sysprop_java,
                   "java_system_features_srcs": self.generators.system_features,
-                  "gen_notice": self.generators.notice, "llvm_tblgen": self.generators.tblgen, "clang_tblgen": self.generators.tblgen}
+                  "gen_notice": self.generators.notice,
+                  "llvm_tblgen": self.generators.tblgen, "clang_tblgen": self.generators.tblgen}
         if module.type in simple:
             return simple[module.type](module)
         if module.type == "python_binary_host":
