@@ -226,7 +226,7 @@ class ElementsTest(ProjectsTest):
         for name, expected in (("j", True), ("http_engine_java_classes_stub", False)):
             elements = self._write("""
                 genrule { name: "x", out: ["o"], cmd: "touch $(out)" }
-                java_library { name: "NAME", srcs: ["A.java"], sdk_version: "none", system_modules: "none" }
+                java_library { name: "NAME", srcs: ["A.java", "I.aidl"], sdk_version: "none", system_modules: "none" }
                 """.replace("NAME", name), CcVariant(HOST))
             variant = elements.flags.device_common
             module = elements.resolver.tree.find(name)
@@ -234,7 +234,7 @@ class ElementsTest(ProjectsTest):
             made = {os.path.basename(os.path.dirname(o)) for step in elements._java(
                 module, elements.resolver.properties(module, variant.target), variant).steps for o in step.outs}
             with self.subTest(name=name):
-                self.assertIn("turbine-combined", made)
+                self.assertLessEqual({"turbine", "turbine-combined", "aidl"}, made)
                 self.assertEqual("javac" in made, expected)
 
     def test_one_line(self):

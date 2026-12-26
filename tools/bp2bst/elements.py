@@ -51,7 +51,7 @@ FRAMEWORK_AIDL_FILES = {
 LATE, PREOPT = "with-hidden-api", "dexpreopt"
 R8_RULES = "extractR8Rules"
 # Libraries that others only compile against. The compiler does not accept their source, and Soong never gives it to it.
-HEADERS_ONLY = {"http_engine_java_classes_stub"}
+HEADERS_ONLY = {"framework-telecom-pre-jarjar", "http_engine_java_classes_stub"}
 BUILD_NUMBER = "out/soong/build_number.txt"  # goes into some of the programs
 
 UNZIP = "prebuilts/build-tools/path/linux-x86/unzip"
@@ -478,7 +478,10 @@ class Elements:
         if not variant.target.is_device and (module.type in JAVA_BINARY_TYPES or module.name in JAVA_TOOLS):
             self._install_java(module, properties, variant, info.output, recipe)
         if module.name in HEADERS_ONLY:
-            recipe.steps = [s for s in recipe.steps if all("/turbine" in o for o in s.outs)]
+            needed = {o for s in recipe.steps for o in s.outs if "/turbine-combined/" in o}
+            for step in reversed(recipe.steps):
+                needed.update(step.ins if needed.intersection(step.outs) else ())
+            recipe.steps = [s for s in recipe.steps if needed.intersection(s.outs)]
         if module.name != "platform-bootclasspath":
             self._split(self.flags.out_dir(module, variant), recipe)
         return recipe
