@@ -59,6 +59,7 @@ class Settings:
     # Whether the stubs of the APIs are made from the sources for droidstubs
     droidstubs_from_source: bool = False
     incremental_kotlin: bool = False
+    minimize_java_debug_info: bool = False
     # The aconfig_value_sets with the flags of the release
     aconfig_value_sets: List[str] = field(default_factory=list)
     # The boot class path, as in "platform:framework" or "com.android.art:core-oj"
@@ -67,14 +68,61 @@ class Settings:
     # What the boot image to test ART with has besides the boot class path: see art/build/boot
     art_test_jars: List[str] = field(
         default_factory=lambda: ["platform:core-icu4j-host", "platform:conscrypt-host"])
+    # Resources of apps: which of them to keep, and the directories with changes to them
+    aapt_config: List[str] = field(default_factory=list)
+    aapt_preferred_config: str = ""
+    apps_version_name: str = ""
+    platform_version_name: str = ""
+    device_overlays: List[str] = field(default_factory=list)
+    product_overlays: List[str] = field(default_factory=list)
+    enforce_rro_targets: List[str] = field(default_factory=list)
+    enforce_rro_excluded: List[str] = field(default_factory=list)
+    app_certificate: str = ""
+    uncompress_privileged_dex: bool = True
+    # From patterns for names of modules, as in "SystemUI:com.example.systemui"
+    manifest_package_names: List[str] = field(default_factory=list)
+    certificate_overrides: List[str] = field(default_factory=list)
+    package_name_overrides: List[str] = field(default_factory=list)
+    # Jars that the system server loads, with the APEX or "platform" before each
+    system_server_jars: List[str] = field(default_factory=list)
+    apex_system_server_jars: List[str] = field(default_factory=list)
+    standalone_system_server_jars: List[str] = field(default_factory=list)
+    apex_standalone_system_server_jars: List[str] = field(default_factory=list)
+    # Ahead-of-time compilation: apps to compile in full, and which filter dex2oat has for others and for the system server
+    system_server_apps: List[str] = field(default_factory=list)
+    compiler_filter: str = ""
+    server_compiler_filter: str = ""
+    boot_image_flags: str = "--generate-mini-debug-info"
+    boot_image_profiles: List[str] = field(default_factory=lambda: ["frameworks/base/boot/boot-image-profile.txt"])
+    # Those jars, and others, that are called differently on the device
+    jar_locations: Dict[Tuple[str, str], Tuple[str, str]] = field(default_factory=dict)
+    # Files of the source that are in an image as they are, by their path in it
+    copied_files: List[Tuple[str, str]] = field(default_factory=list)
     # Glob patterns relative to root, can be replaced for tests
     find: Optional[Callable[[str], List[str]]] = None
+    # The symbolic links below a directory, with what they lead to
+    links: Optional[Callable[[str], Dict[str, str]]] = None
 
     def files(self, pattern: str) -> List[str]:
         if self.find:
             return self.find(pattern)
-        return sorted((os.path.relpath(p, self.root) for p in glob.glob(os.path.join(self.root, pattern), recursive=True)),
-                      key=glob_order)
+        found = glob.glob(os.path.join(self.root, pattern), recursive=True)
+        # Like Soong, this does not follow links to directories, but lists them as files
+        links = self.links_below(re.split(r"[*?\[]", pattern)[0].rpartition("/")[0]) if "**" in pattern else {}
+        paths = {os.path.relpath(p, self.root) for p in found if os.path.islink(p) or not os.path.isdir(p)}
+        return sorted((p for p in paths if not any(p.startswith(f"{d}/") for d in links)), key=glob_order)
+
+    def links_below(self, directory: str) -> Dict[str, str]:
+        """The symbolic links below a directory, with the paths that they lead to."""
+        if self.links or self.find:
+            return self.links(directory) if self.links else {}
+        result = {}
+        for parent, directories, files in os.walk(os.path.join(self.root, directory)):
+            for path in (os.path.join(parent, name) for name in directories + files):
+                if os.path.islink(path):
+                    target = os.path.normpath(os.path.join(parent, os.readlink(path)))
+                    result[os.path.relpath(path, self.root)] = os.path.relpath(target, self.root)
+        return result
 
 
 def glob_order(path: str) -> Tuple[List[str], str]:
@@ -186,10 +234,17 @@ def _aidl_interface(parent: Parent):
             extract_bool(backend(kind, "platform_apis")) or parent.flag("gen_trace"))
         own_trace = extract_bool(backend(kind, "gen_trace"))
         gen_trace = lang != "cpp-analyzer" and (gen_trace if own_trace is None else own_trace)
+        sdk_version, level = None, min_sdk_version
+        if lang == "java":
+            sdk_version = backend("java", "sdk_version")
+            if sdk_version is None and not extract_bool(backend("java", "platform_apis")):
+                sdk_version = "system_current"
+            if level is None and sdk_version is not None:
+                level = (sdk_version if isinstance(sdk_version, str) else extract_string(sdk_version)).rpartition("_")[2]
         parent.create(
             "aidl_gen_rule", source_name,
             srcs=srcs, aidl_root=aidl_root, imports=imports, headers=parent.raw("headers"),
-            stability=parent.raw("stability"), min_sdk_version=min_sdk_version, lang=lang, base_name=name,
+            stability=parent.raw("stability"), min_sdk_version=level, lang=lang, base_name=name,
             version=version if versions or lang == "java" else "", unstable=unstable, gen_trace=gen_trace,
             gen_log=backend(kind, "gen_log"), gen_rpc=backend(kind, "gen_rpc"),
             gen_mockall=backend(kind, "gen_mockall"), platform_apis=backend(kind, "platform_apis"),
@@ -201,11 +256,9 @@ def _aidl_interface(parent: Parent):
         if lang in ("cpp", "ndk", "cpp-analyzer"):
             _aidl_cc(parent, lang, module_name, source_name, common, backend, min_sdk_version, gen_trace, interface)
         elif lang == "java":
-            sdk_version = backend("java", "sdk_version")
-            if sdk_version is None and not extract_bool(backend("java", "platform_apis")):
-                sdk_version = "system_current"
             parent.create(
-                "java_library", module_name, installable=True, defaults=["aidl-java-module-defaults"],
+                # The version of Java in aidl-java-module-defaults has no effect in Soong
+                "java_library", module_name, installable=True,
                 sdk_version=sdk_version, srcs=[":" + source_name], apex_available=backend("java", "apex_available"),
                 min_sdk_version=min_sdk_version, libs=["framework-annotations-lib"],
                 static_libs=backend("java", "additional_libs"), is_stubs_module=True, lint=backend("java", "lint"),
@@ -452,6 +505,7 @@ class ApiScope:
     suffix: str = ""
     by_default: str = ""  # what enables it unless other scopes are enabled explicitly
     droidstubs_args: tuple = field(default=())
+    stable: bool = True  # whether it has to stay compatible
 
     @property
     def property(self):
@@ -462,7 +516,7 @@ API_SCOPES = {
     s.name: s for s in (
         ApiScope("public", None, "", "", "always"),
         ApiScope("system", "public", "system-", ".system", "standard_libs"),
-        ApiScope("test", "system", "test-", ".test", "standard_libs"),
+        ApiScope("test", "system", "test-", ".test", "standard_libs", stable=False),
         ApiScope("module-lib", "system", "module-lib-", ".module_lib"),
         ApiScope("system-server", "public", "system-server-", ".system_server",
                  droidstubs_args=("--hide", "InternalClasses")),
@@ -499,6 +553,7 @@ def _java_sdk_library(parent: Parent):
         exportable = f"{name}.stubs.exportable{scope.suffix}"
         source = f"{name}.stubs.source{scope.suffix}"
         api_dir = parent.text("api_dir") or "api"
+        compared = scope.stable and not parent.flag("unsafe_ignore_missing_latest_api")
         parent.create(
             "droidstubs", source, srcs=parent.list("srcs") + parent.list("api_srcs"), installable=False,
             exclude_srcs=parent.raw("exclude_srcs"), sdk_version=parent.raw("sdk_version"),
@@ -512,7 +567,12 @@ def _java_sdk_library(parent: Parent):
             previous_api=f":{_latest_api(parent, scope)}",
             check_api={"current": {"api_file": f"{api_dir}/{scope.file_prefix}current.txt",
                                    "removed_api_file": f"{api_dir}/{scope.file_prefix}removed.txt"},
+                       "api_lint": {
+                           "enabled": True, "new_since": f":{_latest_api(parent, scope)}",
+                           "baseline_file": f"{api_dir}/{scope.file_prefix}lint-baseline.txt",
+                       } if compared and parent.flag("api_lint", "enabled") else {},
                        "last_released": {
+                           "enabled": compared,
                            "api_file": f":{_latest_api(parent, scope)}",
                            "removed_api_file": f":{_latest_api(parent, scope, removed=True)}",
                            "baseline_file": f":{_latest_incompatibilities(parent, scope)}"}}, **common)
@@ -524,6 +584,7 @@ def _java_sdk_library(parent: Parent):
             installable=False, libs=scope_libs + (["stub-annotations"] if annotations else []),
             static_libs=parent.raw("stub_only_static_libs"), openjdk9=parent.raw("openjdk9"),
             jarjar_rules=":stub-annotations-jarjar-rules" if no_system_modules else None, is_stubs_module=True,
+            java_version=settings.release_flags.get("RELEASE_SDK_JAVA_VERSION") or "1.8",
             stub_contributing_api=scope.name, **common)
         extra = [":stub-annotations-sources"] if no_system_modules else []
         parent.create("java_library", f"{stubs}.from-source", srcs=extra + [f":{source}"], **compiled)
@@ -548,7 +609,8 @@ def _java_sdk_library(parent: Parent):
             sdk_version=_stubs_sdk_version(parent, scope), is_stubs_module=True, stub_contributing_api=scope.name,
             compile_dex=parent.raw("compile_dex") if shared else True, **common)
         parent.create("java_library", stubs,
-                      static_libs=[f"{stubs}.from-{'text' if from_text else 'source'}"], **top_level)
+                      static_libs=[f"{stubs}.from-{'text' if from_text else 'source'}"],
+                      exported_static_libs=[f"{stubs}.from-{'text' if from_text else 'source'}"], **top_level)
         parent.create("java_library", exportable, static_libs=[f"{exportable}.from-source"], **top_level)
 
     if not parent.flag("api_only"):
@@ -705,7 +767,8 @@ def _combined_apis(parent: Parent):
     framework = [m for m in updatable if m not in CORE_API_MODULES]
 
     def library(name, libs, sdk_version="module_current", stubs=True):
-        parent.create("java_library", name, static_libs=libs, sdk_version=sdk_version, is_stubs_module=stubs or None)
+        parent.create("java_library", name, static_libs=libs, exported_static_libs=libs, sdk_version=sdk_version,
+                      is_stubs_module=stubs or None)
 
     def with_suffix(names, suffix):
         return [n + suffix for n in names]

@@ -21,6 +21,12 @@ from .generators import (
     BUILD_TOOLS, HOST_OUT, JDK, RUST_TOOLCHAIN, SBOX_OUT, Generators, Recipe, Step, Unsupported, in_sbox,
     one_line)
 from .git_tree import GitTree
+from .java_actions import JavaActions
+from .java_classpath import HIDDEN_API_FILES
+from .java_deps import BINARY_TYPES as JAVA_BINARY_TYPES, JAVA_TYPES
+from .java_module import FRAMEWORK_AIDL, HIDDEN_API_FLAGS, NON_UPDATABLE_FRAMEWORK_AIDL
+from .java_preopt import ASSUMED, COLLECTOR, EMPTY, KERNEL, OPTIONS, PROFILE_CODE, SERVER_JARS
+from .java_steps import UNUSED, step_of, tools_of
 from .other_deps import GENRULE_TYPES
 from .properties import Properties
 from .rust_actions import Actions
@@ -28,12 +34,31 @@ from .rust_deps import BINARY_TYPES as RUST_BINARY_TYPES, RUST_TYPES, SOURCE_TYP
 from .tree import TreeModule
 
 PYTHON = "prebuilts/build-tools/linux-x86/bin/py3-cmd"
+# With the arguments NAME SOURCE OUTPUT, see python/scripts/precompile_python.py in build/soong
+PY_COMPILE = ("import py_compile, sys; name, source, output = sys.argv[1:]; "
+              "py_compile.compile(source, output, name, doraise=True, "
+              "invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH)")
+# With the arguments MODULE PROGRAM [ARGUMENT]..., see python/scripts/main.py there. The first item of sys.path is the
+# current directory
+PY_RUN = ("import runpy, sys; del sys.path[0], sys.argv[0]; main = sys.argv.pop(0); "
+          "runpy._run_module_as_main(main, alter_argv=False)")
 API_LEVELS = "out/soong/api_levels.json"
 NDK_SYSROOT = "out/soong/ndk/sysroot"  # an element of its own has the headers in it
+FRAMEWORK_AIDL_FILES = {
+    FRAMEWORK_AIDL: ["android_stubs_current", "android_test_stubs_current", "android_system_stubs_current"],
+    NON_UPDATABLE_FRAMEWORK_AIDL: ["android_module_lib_stubs_current"]}
+# The parts of a module that need the lists of the hidden API, or the compiled boot class path
+LATE, PREOPT = "with-hidden-api", "dexpreopt"
+R8_RULES = "extractR8Rules"
+# Libraries that others only compile against. The compiler does not accept their source, and Soong never gives it to it.
+HEADERS_ONLY = {"framework-telecom-pre-jarjar", "http_engine_java_classes_stub"}
 BUILD_NUMBER = "out/soong/build_number.txt"  # goes into some of the programs
+
+UNZIP = "prebuilts/build-tools/path/linux-x86/unzip"
 
 # What the elements written by hand contain
 PROVIDED = {
+    UNZIP: "android-tools/unzip.bst",
     "prebuilts/clang/host/linux-x86/clang-r596125/lib/libclang.so": "android-tools/libclang.bst",
     "prebuilts/clang/host/linux-x86/": "android-tools/clang.bst",
     "prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8/": "android-tools/host-sysroot.bst",
@@ -44,6 +69,8 @@ PROVIDED = {
     **{f"{HOST_OUT}/bin/{name}": "android-tools/go-tools.bst" for name in (
         "bindgen_postprocess", "bssl_inject_hash", "rustc_linker", "rustc_wrapper", "soong_env", "soong_strip",
         "symbol_inject")},
+    **{f"{HOST_OUT}/bin/{name}": "android-tools/zip-tools.bst" for name in (
+        "extract_jar_packages", "merge_zips", "package_check", "soong_zip", "split_zips", "zip2zip", "zipsync")},
     API_LEVELS: "android-tools/base.bst",
     BUILD_NUMBER: "android-tools/base.bst",
     f"{JDK}/": "android-tools/jdk.bst",
@@ -53,6 +80,14 @@ PROVIDED = {
     **{f"{RUST_TOOLCHAIN}/{name}/": "android-tools/rust.bst" for name in (
         "bin", "lib64", "lib/rustlib/x86_64-unknown-linux-gnu", "lib/rustlib/i686-unknown-linux-gnu")},
 }
+# Libraries that are run with "java -jar"
+JAVA_TOOLS = {"jarjar", "turbine"}
+# Tools that make names from their arguments. For these, generated files have "./" in front, as in Soong's sandbox. That
+# makes no difference for others, but would build nearly everything again.
+USES_ARGUMENTS = {"protologtool"}
+WRITES_NEXT_TO_INPUT = {"remote-color-resources-arsc-zip"}
+MAX_COMMAND = 100000  # Linux allows 128 KB
+JAR_WRAPPER = "build/soong/scripts/jar-wrapper.sh"
 MAX_NAME = 220
 BASE = "android-tools/base.bst"
 CLANG = "android-tools/clang.bst"
@@ -111,9 +146,18 @@ def ninja_path(path: str) -> str:
     return path.replace("$", "$$").replace(":", "$:").replace(" ", "$ ")
 
 
+def parents(path: str) -> Iterable[str]:
+    """The directories that a path is in."""
+    while "/" in path:
+        path = path.rpartition("/")[0]
+        yield path
+
+
 class Elements:
-    def __init__(self, actions: Actions, files: GitTree, clang_dir: str, group: str = "android"):
-        self.actions = actions
+    """Works out the elements for modules, and writes them."""
+
+    def __init__(self, actions: Actions, java: JavaActions, files: GitTree, clang_dir: str, group: str = "android"):
+        self.actions, self.java = actions, java
         self.group = group  # the directory for the elements
         self.flags: CcFlags = actions.flags
         self.resolver = actions.resolver
@@ -121,14 +165,28 @@ class Elements:
         self.generators = Generators(self.flags, self._tool)
         self.clang = f"{clang_dir}/bin"
         self._owners: Dict[str, Tuple[Optional[TreeModule], CcVariant]] = {}
-        self._ndk_files: Dict[str, str] = {}
+        self._elsewhere: Dict[str, str] = {}  # files outside of the directory of what makes them
         self._watch_directories()
-        self._owners[NDK_SYSROOT] = None, NO_VARIANT
+        self._late: Dict[str, Recipe] = {}
+        self._others = {NDK_SYSROOT: self.generators.ndk_headers}  # what no module makes
+        for path, libraries in FRAMEWORK_AIDL_FILES.items():
+            self._elsewhere[path] = os.path.splitext(path)[0]
+            self._others[self._elsewhere[path]] = functools.partial(self._framework_aidl, path, libraries)
+        for name, apex in self.java.preopt.server_classpath.items():
+            self._elsewhere[f"{SERVER_JARS}/{name}.jar"] = f"{SERVER_JARS}/{name}"
+            self._others[f"{SERVER_JARS}/{name}"] = functools.partial(self._server_jar, apex, name)
+        self._others[self.java.preopt.boot.top] = self._boot_images
+        self._others[OPTIONS] = self._preopt_options
+        boot = self.resolver.tree.find("platform-bootclasspath")
+        if boot is not None:
+            directory = self.flags.out_dir(boot, self.flags.device_common)
+            self._elsewhere.update(dict.fromkeys(HIDDEN_API_FILES, directory))
         self.recipes: Dict[str, Recipe] = {}
         self._headers: Dict[str, List[str]] = {}
         self._crates: Dict[str, Dict[str, None]] = {}  # the sources that each element for a crate has
         self.unsupported: Dict[str, str] = {}
         self.missing: Dict[str, Set[str]] = {}
+        self._places: Dict[str, Tuple[Set[str], Set[str]]] = {}  # the files each element makes, and their directories
 
     def _watch_directories(self):
         """Note which variant each directory below out/ is of."""
@@ -144,15 +202,37 @@ class Elements:
         def owned_ndk_file(module: TreeModule, variant: CcVariant, name: str) -> str:
             path = ndk_file(module, variant, name)
             self._owners.setdefault(original(module, variant), (module, variant))
-            self._ndk_files[path] = original(module, variant)
+            self._elsewhere[path] = original(module, variant)
             return path
 
         self.flags.ndk_file = owned_ndk_file
+        xsd_srcjar = self.flags.xsd_srcjar
+
+        def owned_xsd_srcjar(module: TreeModule) -> Source:
+            path = xsd_srcjar(module)
+            self._others[os.path.dirname(path)] = functools.partial(self.generators.xsd_java, module)
+            return path
+
+        self.flags.xsd_srcjar = owned_xsd_srcjar
+        aconfig_dump = self.java.aconfig_dump
+
+        def owned_aconfig_dump(declarations: TreeModule) -> str:
+            path = aconfig_dump(declarations)
+            self._elsewhere[path] = os.path.splitext(path)[0]
+            self._others[self._elsewhere[path]] = functools.partial(self.generators.aconfig_dump, declarations, path)
+            return path
+
+        self.java.aconfig_dump = owned_aconfig_dump
 
     def _owner(self, path: str) -> Optional[str]:
-        path = self._ndk_files.get(path, path)
-        while path and path not in self._owners:
-            path = os.path.dirname(path)
+        if path.endswith("/proguard_flags") and path not in self._elsewhere:
+            directory = os.path.dirname(path)
+            if directory in self._owners and not self._owners[directory][1].target.is_device:
+                self._elsewhere[path] = f"{directory}/r8"
+                self._others[f"{directory}/r8"] = functools.partial(self._r8_rules, directory)
+        path = self._elsewhere.get(path, path)
+        while path and path not in self._owners and path not in self._others:
+            path = path.rpartition("/")[0]
         return path or None
 
     # ---- Going through the tree ----------------------------------------------
@@ -165,24 +245,26 @@ class Elements:
             if directory in self.recipes or directory in self.unsupported:
                 continue
             try:
-                recipe = self._recipe(*self._owners[directory])
+                recipe = (self._others[directory]() if directory in self._others else
+                          self._late[directory] if directory in self._late else self._recipe(*self._owners[directory]))
             except Unsupported as error:
                 self.unsupported[directory] = str(error)
                 continue
             self.recipes[directory] = recipe
             pending += self._needed(directory, recipe)
+            pending += [f"{directory}/{part}" for part in (LATE, PREOPT) if f"{directory}/{part}" in self._late]
 
     def _needed(self, directory: str, recipe: Recipe) -> List[str]:
         paths = [p for s in recipe.steps for p in s.ins] + recipe.uses + recipe.include_dirs + recipe.runtime
         owners = [self._owner(p) for p in unique(paths) if p.startswith("out/")]
         return [o for o in unique(owners) if o and o != directory]
 
-    def _recipe(self, module: Optional[TreeModule], variant: CcVariant) -> Recipe:
-        if module is None:
-            return self.generators.ndk_headers()
+    def _recipe(self, module: TreeModule, variant: CcVariant) -> Recipe:
         properties = self.resolver.properties(module, variant.target)
         if module.type in CC_TYPES | {"ndk_library"}:
             return self._native(module, properties, variant)
+        if module.type in JAVA_TYPES:
+            return self._java(module, properties, variant)
         if module.type in RUST_TYPES:
             return self._rust(module, properties, variant)
         if module.type in GENRULE_TYPES - {"gensrcs"}:
@@ -196,13 +278,20 @@ class Elements:
             return self.generators.aconfig_declarations(module, properties, variant)
         simple = {"aidl_interface": self.generators.aidl_interface, "aidl_gen_rule": self.generators.aidl_gen_rule,
                   "hidl_gen_rule": self.generators.hidl_gen_rule, "xsd_config": self.generators.xsd_config,
-                  "llvm_tblgen": self.generators.tblgen, "clang_tblgen": self.generators.tblgen}
+                  "sysprop_java_gen_rule": self.generators.sysprop_java,
+                  "java_system_features_srcs": self.generators.system_features,
+                  "gen_notice": self.generators.notice, "llvm_tblgen": self.generators.tblgen, "clang_tblgen": self.generators.tblgen}
         if module.type in simple:
             return simple[module.type](module)
         if module.type == "python_binary_host":
             return self._python(module, properties, variant)
         if module.type in ("prebuilt_build_tool", "llvm_prebuilt_build_tool"):
             return self._prebuilt_tool(module, properties, variant)
+        if module.type == "aconfig_declarations_group":
+            return self.generators.aconfig_group(module, self.java.outputs(module, variant, ""),
+                                                 self.java.outputs(module, variant, ".combined_proto")[0])
+        if module.type == "cc_preprocess_no_configuration":
+            return self.generators.preprocess(module, properties, variant, self.clang)
         if module.type == "cc_defaults":
             return Recipe()  # some modules list one as a library, which has no effect
         raise Unsupported(module.type)
@@ -236,7 +325,7 @@ class Elements:
                 self._add_options(recipe, flags.link())
             recipe.steps.append(step)
         self._generated_sources(module, properties, variant, recipe)
-        if build.output in self._ndk_files:
+        if build.output in self._elsewhere:
             # That is a place outside of the output directory, so make it there and copy it
             made = self.flags.out_dir(module, variant, "ndk", os.path.basename(build.output))
             for step in recipe.steps:
@@ -256,6 +345,8 @@ class Elements:
         else:
             return
         recipe.installs[os.path.join(HOST_OUT, directory, os.path.basename(output))] = output
+        if properties.bool("symlink_preferred_arch") and variant.target.is_64_bit:
+            recipe.installs[os.path.join(HOST_OUT, directory, properties.string("stem") or module.name)] = output
         for edge in self.flags.edges(module, variant):
             if edge.dep.kind == "shared":
                 recipe.runtime.append(self.actions.build(edge.module, edge.variant).output)
@@ -378,6 +469,142 @@ class Elements:
                 if "/" in word and not word.startswith(("/", "-", "\\", "'", "$")):
                     recipe.uses.append(word)
 
+    # ---- Java ----------------------------------------------------------------
+
+    def _java(self, module: TreeModule, properties: Properties, variant: CcVariant) -> Recipe:
+        recipe, info = Recipe(), self.java.info(module, variant)
+        needed, unused = set(), set()
+        for action in reversed(info.actions):
+            if action.rule in UNUSED and not needed.intersection(action.outs):
+                unused.update(action.outs)
+            else:
+                needed.update(action.ins, action.implicits)
+        for action in info.actions:
+            if action.rule == "writeFile":
+                recipe.texts[action.outs[0]] = action.vars["content"] + "\n"
+            elif not unused.intersection(action.outs) and (action.rule != R8_RULES or variant.target.is_device):
+                recipe.steps.append(self._java_step(action, module))
+        if not variant.target.is_device and (module.type in JAVA_BINARY_TYPES or module.name in JAVA_TOOLS):
+            self._install_java(module, properties, variant, info.output, recipe)
+        if module.name in HEADERS_ONLY:
+            needed = {o for s in recipe.steps for o in s.outs if "/turbine-combined/" in o}
+            for step in reversed(recipe.steps):
+                needed.update(step.ins if needed.intersection(step.outs) else ())
+            recipe.steps = [s for s in recipe.steps if needed.intersection(s.outs)]
+        if module.name != "platform-bootclasspath":
+            self._split(self.flags.out_dir(module, variant), recipe)
+        return recipe
+
+    def _java_step(self, action: Action, module: TreeModule) -> Step:
+        step = step_of(action)
+        programs, files = tools_of(step.command)
+        step.ins = unique(step.ins + [self._tool(name, module) for name in programs] + files)
+        if f"{JDK}/bin:$PATH" not in step.command and any(self._is_java(name, module) for name in programs):
+            step.command = f"export PATH={JDK}/bin:$PATH && {step.command}"
+        return step
+
+    def _is_java(self, name: str, module: TreeModule) -> bool:
+        """Whether a program is a script that looks for Java."""
+        found = self.resolver.find(name, module)
+        return found is not None and found.type in JAVA_BINARY_TYPES
+
+    def _split(self, directory: str, recipe: Recipe):
+        """Have elements of their own for what needs others that are made from this one.
+
+        These are the lists of the hidden API, and the compiled boot class path.
+        """
+        late, parts, images = {HIDDEN_API_FLAGS}, {}, self.java.preopt.boot.top
+        if any(o.startswith(f"{images}/") for s in recipe.steps for o in s.outs):
+            # The profile for the images needs the same jars
+            self._late[images] = Recipe(recipe.steps)
+            self._elsewhere.update((o, images) for s in recipe.steps for o in s.outs)
+            recipe.steps = []
+        for step in list(recipe.steps):
+            if step.outs[0].startswith(f"{directory}/{PREOPT}/"):
+                owner = f"{directory}/{PREOPT}"
+            elif late.intersection(step.ins):
+                owner = f"{directory}/{LATE}"
+                late.update(step.outs)
+                self._elsewhere.update(dict.fromkeys(step.outs, owner))
+            else:
+                continue
+            parts.setdefault(owner, Recipe()).steps.append(step)
+            recipe.steps.remove(step)
+        for path in [p for p in recipe.texts if p.startswith(f"{directory}/{PREOPT}/")]:
+            parts[f"{directory}/{PREOPT}"].texts[path] = recipe.texts.pop(path)
+        self._late.update(parts)
+        for owner in parts:
+            self._owners[owner] = self._owners[directory]
+
+    def _r8_rules(self, directory: str) -> Recipe:
+        """The rules for R8 in a library for the build machine.
+
+        Few of them are used, for libraries that are also part of apps. The program that finds the rules is made of
+        such libraries itself, so they are not in the element of the library.
+        """
+        module, variant = self._owners[directory]
+        return Recipe([self._java_step(a, module) for a in self.java.info(module, variant).actions if a.rule == R8_RULES])
+
+    def _boot_images(self) -> Recipe:
+        module = self.resolver.tree.find("dex_bootjars")
+        if module is None:
+            raise Unsupported("dex_bootjars")
+        self._recipe(module, self.flags.device_common)
+        return self._late[self.java.preopt.boot.top]
+
+    def _server_jar(self, apex: str, name: str) -> Recipe:
+        jar = self.java.preopt.jar_of(apex, name)
+        return Recipe([Step(f"cp {jar} {SERVER_JARS}/{name}.jar", [f"{SERVER_JARS}/{name}.jar"], [jar])])
+
+    def _preopt_options(self) -> Recipe:
+        """Options for dex2oat, which depend on the version of the kernel. See dexpreopt/config.go."""
+        root = self.resolver.tree.find("dex_bootjars")
+        kernel = self.java.preopt.kernel
+        level = self.java.settings.platform_sdk_version_full.partition(".")[0]
+        extract, lz4, construct, dex2oat = (
+            self._tool(n, root) for n in ("extract_kernel", "lz4", "construct_uffd_gc_flag", "dex2oatd"))
+        programs = f"{HOST_OUT}/bin"
+        value = f"--assume-value=Landroid/os/Build$VERSION;->SDK_INT:{level}"
+        return Recipe([
+            Step(f"{programs}/extract_kernel --tools lz4:{programs}/lz4 --input {kernel} --output-release {KERNEL}",
+                 [KERNEL], [kernel, extract, lz4]),
+            Step(f"{programs}/construct_uffd_gc_flag {KERNEL} {COLLECTOR}", [COLLECTOR], [KERNEL, construct]),
+            Step(f"{programs}/dex2oatd --help 2>&1 | grep -q -- --assume-value && echo -n '{value}' > {ASSUMED}",
+                 [ASSUMED], [dex2oat])], texts={PROFILE_CODE: ""})
+
+    def _framework_aidl(self, output: str, libraries: List[str]) -> Recipe:
+        """The parcelables in the API, for modules with AIDL files. See createFrameworkAidl() in java/sdk.go."""
+        recipe, parts = Recipe(), []
+        for name in libraries:
+            module = self.resolver.tree.find(name)
+            if module is None:
+                raise Unsupported(f"library {name}")
+            tool = self._tool("sdkparcelables", module)
+            for jar in self.java.info(module, self.flags.device_common).header_jars:
+                part = f"out/soong/aidl/{os.path.splitext(os.path.basename(jar))[0]}.aidl"
+                recipe.steps.append(Step(f"PATH={JDK}/bin:$PATH {HOST_OUT}/bin/sdkparcelables {jar} {part} "
+                                         "--guarantee_stable", [part], [jar, tool, f"{JDK}/bin/java"]))
+                parts.append(part)
+        recipe.steps.append(Step(f"cat {' '.join(parts)} | sort -u > {output}", [output], parts))
+        return recipe
+
+    def _install_java(self, module, properties: Properties, variant: CcVariant, output: str, recipe: Recipe):
+        """Programs for the build machine are an archive, and a script that runs it."""
+        stem = properties.string("stem") or module.name
+        recipe.installs[f"{HOST_OUT}/framework/{stem}.jar"] = output
+        recipe.runtime.append(f"{JDK}/bin/java")
+        if module.type in JAVA_BINARY_TYPES:
+            wrapper = properties.string("wrapper")
+            source = self.flags._expand_name(module, variant, wrapper)[0] if wrapper else JAR_WRAPPER
+            script = self.flags.out_dir(module, variant, module.name)
+            recipe.steps.append(Step(f"cp {source} {script} && chmod +x {script}", [script], [source]))
+            recipe.installs[f"{HOST_OUT}/bin/{module.name}"] = script
+        for dep in self.resolver.deps(module, variant):
+            if dep.kind == "jni":
+                found, resolved = self.resolver.resolve(module, variant, dep)
+                if found is not None:
+                    recipe.runtime.append(self.actions.build(found, resolved).output)
+
     # ---- Generated sources ---------------------------------------------------
 
     def _generated_sources(self, module, properties: Properties, variant: CcVariant, recipe: Recipe):
@@ -496,14 +723,19 @@ class Elements:
         found = self.resolver.find(name, module)
         if found is None:
             raise Unsupported(f"tool {name}")
+        if found.type in JAVA_TYPES:
+            return self.java.info(found, CcVariant(self.resolver.common_target(device=False))).output
         target = next(t for t in self.resolver.targets if not t.is_device and t.is_64_bit)
+        if self.resolver.properties(found, target).bool("symlink_preferred_arch"):  # this name is a link, see _install()
+            return self.actions.build(found, CcVariant(target)).output
         return self.flags.out_dir(found, CcVariant(target), name)
 
     def _genrule(self, module, properties: Properties, variant: CcVariant) -> Recipe:
-        for name in ("device_first_srcs", "device_common_srcs", "common_os_srcs"):
+        for name in ("device_first_srcs", "common_os_srcs"):
             if properties.strings(name):
                 raise Unsupported(f"genrule with {name}")
         srcs = self._genrule_sources(module, properties, variant, properties.strings("srcs"))
+        srcs += self._genrule_sources(module, properties, self.flags.device_common, properties.strings("device_common_srcs"))
         outs = self.flags.outputs(module, variant)
         command, tools = self._command(module, properties, variant, srcs, outs)
         if module.type == "cc_genrule" and "CC_" in command:
@@ -512,7 +744,13 @@ class Elements:
             command = (f"CC_ARCH={target.arch} CC_NATIVE_BRIDGE= CC_MULTILIB={'lib64' if target.is_64_bit else 'lib32'} "
                        f"CC_OS={target.os} && {command}")
         # Many write the name of the output into it, and some write files that they do not list
-        command = in_sbox(f"{{ {one_line(command.rstrip('; '))}; }}", self.flags.gen_dir(module, variant), list(map(str, outs)))
+        copied = [p for p in srcs if p.startswith("out/soong/")] if module.name in WRITES_NEXT_TO_INPUT else []
+        command = in_sbox(f"{{ {one_line(command.rstrip('; '))}; }}", self.flags.gen_dir(module, variant),
+                          list(map(str, outs)), copied)
+        if re.search(r"(^|[\s;&|])unzip ", command):
+            tools = tools + [UNZIP]
+        if any(t.endswith(".jar") for t in tools):
+            command = f'export PATH="$PWD/{JDK}/bin:$PATH" && {command}'
         if properties.bool("uses_order_only_build_number_file"):
             command = f"export OUT_DIR=out && {command}"
             tools = tools + [BUILD_NUMBER]
@@ -527,7 +765,7 @@ class Elements:
                 found, resolved = self.resolver.resolve(module, variant, Dep("source", name[1:]))
                 if found is not None and found.type in CC_TYPES:
                     paths = [self.actions.build(found, resolved).output]
-                elif found is not None and found.type not in GENRULE_TYPES | {"filegroup"}:
+                elif found is not None and found.type not in GENRULE_TYPES | {"filegroup", "cc_preprocess_no_configuration"}:
                     raise Unsupported(f"genrule with {name}, of type {found.type}")
             result += paths
         return result
@@ -540,9 +778,15 @@ class Elements:
         tools = []
         for name in properties.strings("tools"):
             label = name.removeprefix(":")
-            path = self._tool(label.partition("{")[0].rpartition(":")[2], module)
+            tool = label.partition("{")[0].rpartition(":")[2]
+            path = self._tool(tool, module)
             tools.append(path)
-            labels[label] = labels[f":{label}"] = [f"{HOST_OUT}/bin/{os.path.basename(path)}"]
+            if path.endswith(".jar"):
+                binary = self.resolver.find(tool, module).type in JAVA_BINARY_TYPES
+                path = f"bin/{tool}" if binary else f"framework/{os.path.basename(path)}"
+            else:
+                path = f"bin/{os.path.basename(path)}"
+            labels[label] = labels[f":{label}"] = [f"{HOST_OUT}/{path}"]
             first = first or label
         for name in properties.strings("tool_files"):
             labels[name] = self.flags._expand_name(module, variant, name)
@@ -550,8 +794,15 @@ class Elements:
             first = first or name
         for name in properties.strings("srcs"):
             labels[name] = self._genrule_sources(module, properties, variant, [name])
+        for name in properties.strings("device_common_srcs"):
+            labels[name] = self._genrule_sources(module, properties, self.flags.device_common, [name])
         for path in outs:
             labels[path.relative] = [path]
+        prefixed = USES_ARGUMENTS.intersection(properties.strings("tools"))
+
+        def input_path(path: str) -> str:
+            return f"./{path}" if prefixed and path.startswith("out/soong/") and path not in outs else path
+
         gen_dir = self.flags.gen_dir(module, variant, *(["gensrcs"] if module.type == "gensrcs" else []))
 
         def replacement(match):
@@ -563,8 +814,8 @@ class Elements:
                 paths = labels.get(label.strip() or first)
                 if paths is None:
                     raise Unsupported(f"genrule with label {label}")
-                return " ".join(map(shell_escape, paths))
-            values = {"in": srcs, "out": outs, "genDir": [gen_dir]}
+                return " ".join(shell_escape(input_path(p)) for p in paths)
+            values = {"in": list(map(input_path, srcs)), "out": outs, "genDir": [gen_dir]}
             if kind not in values:
                 raise Unsupported(f"genrule with $({name})")
             return " ".join(map(shell_escape, values[kind]))
@@ -572,7 +823,10 @@ class Elements:
         return re.sub(r"\$\$|\$\(([^)]*)\)|\$\{([^}]*)\}", replacement, properties.string("cmd")), tools
 
     def _python(self, module, properties: Properties, variant: CcVariant) -> Recipe:
-        """Instead of an archive with an interpreter, this makes a script that runs the files."""
+        """Instead of an archive with an interpreter, this makes a script that runs the files.
+
+        They are compiled as in Soong, since many of these programs write their own name into their output.
+        """
         recipe = Recipe()
         root = f"{HOST_OUT}/python/{module.name}"
         out_dir = self.flags.out_dir(module, variant, "python")
@@ -586,13 +840,18 @@ class Elements:
             files = self.flags.expand(library, variant, own.strings("srcs") + own.strings("data"),
                                       own.strings("exclude_srcs"))
             for path in files:
-                target = os.path.normpath(os.path.join(own.string("pkg_path"), path.relative))
-                step = Step(f"cp {path} {out_dir}/{target}", [f"{out_dir}/{target}"], [path])
+                target, source = os.path.normpath(os.path.join(own.string("pkg_path"), path.relative)), path
                 if path.endswith(".proto"):
                     target, step = self._python_proto(library, own, path, target, out_dir)
-                recipe.steps.append(step)
+                    recipe.steps.append(step)
+                    source = step.outs[0]
+                command = f"cp {source}"
+                if target.endswith(".py"):
+                    command, target = f"{PYTHON} -c '{PY_COMPILE}' {target} {source}", f"{target}c"
+                recipe.steps.append(Step(f"{command} {out_dir}/{target}", [f"{out_dir}/{target}"], [source]))
                 recipe.installs[f"{root}/{target}"] = f"{out_dir}/{target}"
-            for name in own.strings("libs"):
+            protos = library.name != "libprotobuf-python" and any(p.endswith(".proto") for p in files)
+            for name in own.strings("libs") + ["libprotobuf-python"] * protos:
                 found = self.resolver.find(name, library)
                 if found is None:
                     raise Unsupported(f"Python library {name}")
@@ -602,8 +861,9 @@ class Elements:
         main = os.path.normpath(os.path.join(
             properties.string("pkg_path"), properties.string("main") or f"{module.name}.py"))
         script = self.flags.out_dir(module, variant, module.name)
+        main = os.path.splitext(main)[0].replace("/", ".")
         recipe.texts[script] = (f"#!/bin/sh\nPYTHONPATH={root}${{PYTHONPATH:+:$PYTHONPATH}} "
-                                f"exec {PYTHON} -s {root}/{main} \"$@\"\n")
+                                f"exec {PYTHON} -s -c '{PY_RUN}' {main} \"$0\" \"$@\"\n")
         recipe.installs[f"{HOST_OUT}/bin/{module.name}"] = script
         return recipe
 
@@ -627,15 +887,22 @@ class Elements:
             source = self.flags._expand_name(module, variant, properties.string("src"))[0]
             deps = self.flags.expand(module, variant, properties.strings("deps"), [])
         script = self.flags.out_dir(module, variant, module.name)
-        return Recipe(texts={script: f'#!/bin/sh\nexec {source} "$@"\n'}, uses=[source, *deps],
+        installs = {f"{HOST_OUT}/bin/{module.name}": script}
+        # Those that nothing provides come along with the script
+        installs.update({p: p for p in (source, *deps) if self._provider(p) is None})
+        java = "java" in properties.strings("runtime_host_tool_deps")
+        path = f'export PATH="$PWD/{JDK}/bin:$PATH"\n' if java else ""
+        deps += [f"{JDK}/bin/java"] * java
+        return Recipe(texts={script: f'#!/bin/sh\n{path}exec {source} "$@"\n'}, uses=[source, *deps],
                       # All have the base
                       runtime=[p for p in (source, *deps) if self._provider(p) not in (None, BASE)],
-                      installs={f"{HOST_OUT}/bin/{module.name}": script})
+                      installs=installs)
 
     # ---- Writing -------------------------------------------------------------
 
+    @functools.lru_cache(maxsize=None)
     def element_name(self, directory: str) -> str:
-        """For a directory below out/."""
+        """For a directory below out/, or a file that has an element of its own."""
         name = f"{self.group}/modules/" + os.path.relpath(directory, INTERMEDIATES)
         if len(name) > MAX_NAME:
             # BuildStream makes one directory name of it, which file systems limit to 255 bytes
@@ -688,8 +955,10 @@ class Elements:
         return [name] * bool(own) + [self.element_name(o) for o in owners if o in self.recipes and o != directory]
 
     def write_group(self, root: str, name: str, directories: Iterable[str]):
-        """An element to build many others at once."""
-        names = sorted({self.element_name(d) for d in directories if d in self.recipes})
+        """An element to build many others at once, with the elements that were split off from these."""
+        names = sorted({self.element_name(os.path.join(d, part).rstrip("/"))
+                        for d in directories for part in ("", LATE, PREOPT)
+                        if os.path.join(d, part).rstrip("/") in self.recipes})
         self._write(root, name, "\n".join(["kind: stack", "", "depends:"] + [f"- {_quote(n)}" for n in names]) + "\n")
 
     @staticmethod
@@ -727,7 +996,17 @@ class Elements:
         """Files can include those next to them."""
         return [os.path.dirname(p) for s in recipe.steps if s.language for p in s.ins if not p.startswith("out/")]
 
+    @functools.lru_cache(maxsize=None)
+    def _staged(self, path: str) -> Optional[Tuple[List[str], List[str]]]:
+        """For a source file, what to have of the tree, and what else that leads to. None if there is no such file."""
+        real = self.files.real_path(path)
+        if self.files.is_file(path) or self.files.is_directory(path):
+            return [path], [real] if real != path else []
+        link = self.files.link_in(path)
+        return ([], [link, real]) if link else None
+
     @staticmethod
+    @functools.lru_cache(maxsize=None)
     def _provider(path: str) -> Optional[str]:
         for prefix, element in PROVIDED.items():
             if path.startswith(prefix) or path + "/" == prefix:
@@ -767,6 +1046,15 @@ class Elements:
             lines[0] = "kind: stack"
         self._write(root, self.headers_name(directory), "\n".join(lines) + "\n")
 
+    def _makes(self, owner: str, path: str) -> bool:
+        """If an element has a file, or a directory with files or in one."""
+        if owner not in self._places:
+            recipe = self.recipes[owner]
+            files = {p for s in recipe.steps for p in s.outs} | set(recipe.texts) | set(recipe.installs)
+            self._places[owner] = files, {d for p in files for d in parents(p)}
+        files, directories = self._places[owner]
+        return path in files or path in directories or any(d in files for d in parents(path))
+
     def _write_recipe(self, root: str, directory: str, recipe: Recipe):
         name = self.element_name(directory)
         ninja = os.path.splitext(name)[0] + ".ninja"
@@ -792,19 +1080,20 @@ class Elements:
                         where[self.element_name(owner)] = None
                 else:
                     self.missing.setdefault(name, set()).add(path)
-            elif self.files.is_file(path) or self.files.is_directory(path):
-                files[path] = None
-                if self.files.real_path(path) != path:
-                    need(self.files.real_path(path), where)
-            elif self.files.link_in(path):
-                need(self.files.link_in(path), where)
-                need(self.files.real_path(path), where)
+            elif self._staged(path) is not None:
+                own, others = self._staged(path)
+                files.update(dict.fromkeys(own))
+                for other in others:
+                    need(other, where)
             else:
                 self.missing.setdefault(name, set()).add(path)
 
         for step in recipe.steps:
             for path in step.ins:
                 need(path, depends)
+                owner = self._owner(path) if path.startswith("out/") else None
+                if owner in self.recipes and not self._makes(owner, path):
+                    self.missing.setdefault(name, set()).add(path)
         for path in recipe.uses:
             need(path, depends)
         if recipe.crate:
@@ -813,8 +1102,8 @@ class Elements:
                 if owner in self.recipes and owner != directory:
                     depends.update(dict.fromkeys(self._crate_sources(owner)))
         for directory_ in unique(self._source_dirs(recipe) + recipe.include_dirs):
-            # Sources can include others as well
-            if directory_.startswith("out/") or self._provider(directory_):
+            # Sources can include others as well. What a link leads to has an element of its own.
+            if directory_.startswith("out/") or self._provider(directory_) or self.files.link_in(directory_):
                 continue
             for path in self.files.find(f"{directory_}/*"):
                 if INCLUDED.search(path):
@@ -852,6 +1141,11 @@ class Elements:
         if files:
             lines += ["- kind: aosp_tree", "  files:"] + [f"  - {_quote(p)}" for p in files]
         lines += ["", "config:", f"  ninja-file: {_quote(os.path.basename(ninja))}", f"  output: {_quote(directory)}"]
+        if any(f" {EMPTY}" in s.command for s in recipe.steps):
+            lines += ["  directories:", f"  - {EMPTY}"]
+        elsewhere = {p: p for p in made if not p.startswith(directory + "/")}
+        if elsewhere.keys() - recipe.installs.keys():
+            recipe.installs.update(sorted(elsewhere.items()))
         if recipe.installs:
             lines += ["  installs:"] + [f"    {_quote(k)}: {_quote(v)}" for k, v in recipe.installs.items()]
         self._write(root, name, "\n".join(lines) + "\n")
@@ -881,9 +1175,13 @@ class Elements:
         generated += [p for p in recipe.texts if "/gen/" in p]
         for path, text in recipe.texts.items():
             # printf understands octal escapes in its argument for %b
-            content = "".join(c if c.isalnum() or c in " /=#{}:.-_" else f"\\0{ord(c):03o}" for c in text)
-            lines += ["", f"build {ninja_path(path)}: run",
-                      f"  cmd = {ninja_escape(f'''printf %b '{content}' > {path} && chmod +x {path}''')}"]
+            content = re.sub(r"[^\w /=#{}:.-]", lambda m: "".join(f"\\0{b:03o}" for b in m[0].encode()), text)
+            command, response = f"printf %b '{content}' > {path} && chmod +x {path}", []
+            if len(content) > MAX_COMMAND:
+                command = f'printf %b "$(cat {path}.rsp)" > {path} && chmod +x {path}'
+                response = [f"  response = {ninja_escape(content)}", "  suffix = .rsp"]
+            lines += ["", f"build {ninja_path(path)}: {'run_rsp' if response else 'run'}",
+                      f"  cmd = {ninja_escape(command)}", *response]
         for step in recipe.steps:
             outs, ins = " ".join(map(ninja_path, step.outs)), " ".join(map(ninja_path, unique(step.ins)))
             if step.language:
@@ -892,10 +1190,14 @@ class Elements:
                 lines += ["", f"build {outs}: cc {ins}{order}", f"  compiler = {compiler}",
                           f"  flags = $flags_{step.language.replace('+', 'x')}"]
                 continue
+            if step.response is not None and len(step.outs) > 1:
+                outs = outs.replace(" ", " | ", 1)  # the name of the response file comes from the first
             lines += ["", f"build {outs}: {'run' if step.response is None else 'run_rsp'} {ins}",
                       f"  cmd = {ninja_escape(step.command)}"]
             if step.response is not None:
                 lines += [f"  response = {ninja_escape(step.response)}", f"  suffix = {step.suffix}"]
+                if step.response_file:
+                    lines.append(f"  rspfile = {ninja_escape(step.response_file)}")
         return "\n".join(lines) + "\n"
 
 

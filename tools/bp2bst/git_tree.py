@@ -15,12 +15,18 @@ from .generate import glob_order
 
 
 def _pattern(glob: str) -> "re.Pattern":
-    """What Soong takes a pattern for: ** is any number of directories."""
+    """What Soong takes a pattern for: ** is any number of directories, and hidden files are left out."""
+    directory, name = re.fullmatch(r"(.*/)?([^/]*)", glob, re.DOTALL).groups("")
+    hidden = "" if name.startswith(".") or name == "**" else "(?![.])"
+    return re.compile(_expression(directory) + hidden + _expression(name))
+
+
+def _expression(glob: str) -> str:
     result = ""
     for part in re.split(r"(\*\*/|\*\*|\*|\?|\[[^\]]*\])", glob):
         result += {"**/": "(?:[^/.][^/]*/)*", "**": "(?:[^/]+/)*[^/]+", "*": "[^/]*", "?": "[^/]"}.get(part) or (
             part if part.startswith("[") else re.escape(part))
-    return re.compile(result)
+    return result
 
 
 class GitTree:
@@ -43,6 +49,8 @@ class GitTree:
 
     def local_path(self, path: str) -> Optional[str]:
         """Where a file or a directory is, if it is not in a project."""
+        if not self.local:
+            return None
         project = self.project_of(path)
         return os.path.normpath(os.path.join(self.local[project], os.path.relpath(path, project))) if project in self.local else None
 
@@ -177,7 +185,13 @@ class GitTree:
         return position < len(files) and files[position] == path
 
     def find(self, pattern: str) -> List[str]:
-        """The files that match a pattern, in the order of Soong: those in a directory before those below it."""
+        """The files that match a pattern, in the order of Soong: those in a directory before those below it.
+
+        Links to directories are followed where the pattern names them, not where it has a wildcard.
+        """
         directory = re.split(r"[*?\[]", pattern)[0].rpartition("/")[0]
-        expression = _pattern(pattern)
-        return sorted((p for p in self.below(directory) if expression.fullmatch(p)), key=glob_order)
+        expression, real = _pattern(pattern), self.real_path(directory)
+        found = self.below(real)
+        if real != directory:
+            found = [os.path.join(directory, os.path.relpath(p, real)) for p in found]
+        return sorted((p for p in found if expression.fullmatch(p)), key=glob_order)

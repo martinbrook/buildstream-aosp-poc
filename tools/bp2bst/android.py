@@ -1,7 +1,7 @@
 """Write the elements for modules of Android, and for all that these need, below elements/android.
 
     python3 -m tools.bp2bst.android AOSP MODULE@VARIANT...
-    python3 -m tools.bp2bst.android AOSP --native
+    python3 -m tools.bp2bst.android AOSP --native --java
     python3 -m tools.bp2bst.android AOSP --selection
 
 The last writes the elements that are kept in this repository, see android-modules.yaml.
@@ -22,10 +22,12 @@ import yaml
 
 from .cc_deps import CC_TYPES, CcVariant
 from .cc_flags import BPF_TYPES, CcFlags, Defaults
-from .check import load_tree, parse_variant
+from .check import load_tree, parse_java_variant, parse_variant
 from .elements import API_LEVELS, Elements, load_api_levels
 from .git_tree import GitTree
 from .graph import walk
+from .java_actions import JavaActions
+from .java_deps import JAVA_TYPES
 from .other_deps import OtherResolver
 from .product import load_product
 from .rust_actions import Actions
@@ -37,6 +39,8 @@ EMPTY_STUBS = {
     ("libartpalette-system", "shared"): {"1", "2", "3", "4", "5", "6"},
     ("libbinder_rpc_unstable", "shared"): {"current"},
 }
+# What is needed from projects besides the Android.bp files
+EXTRA_FILES = {"external/error_prone": ["/soong/error_prone.go"]}
 
 
 def check_out(files: GitTree, directory: str):
@@ -44,7 +48,7 @@ def check_out(files: GitTree, directory: str):
     everything = ("build/release", "build/soong")
 
     def get(project):
-        files.check_out(project, ["/*"] if project in everything else ["Android.bp"], os.path.join(directory, project))
+        files.check_out(project, ["/*"] if project in everything else ["Android.bp", *EXTRA_FILES.get(project, [])], os.path.join(directory, project))
 
     with ThreadPoolExecutor(8) as executor:
         list(executor.map(get, files.manifest))
@@ -56,6 +60,8 @@ def main():
     parser.add_argument("modules", nargs="*")
     parser.add_argument("--native", action="store_true",
                         help="all modules in C, C++ and Rust that the device needs, as android/native.bst")
+    parser.add_argument("--java", action="store_true",
+                        help="all modules in Java and Kotlin, and apps, that the device needs, as android/java.bst")
     parser.add_argument("--selection", action="store_true", help="those of android-modules.yaml")
     parser.add_argument("--checkout", action="store_true", help="get the files of AOSP first")
     parser.add_argument("--product-dir", default="products/aosp_cf_x86_64_only_phone")
@@ -81,20 +87,21 @@ def main():
             failed |= generate(args, files, parser)
         return failed
     args.group = "android"
-    return generate(args, files, parser) if args.modules or args.native else 0
+    return generate(args, files, parser) if args.modules or args.native or args.java else 0
 
 
 def generate(args, files: GitTree, parser: argparse.ArgumentParser) -> int:
     """Write the elements for a product."""
     product = load_product(args.product_dir, args.aosp)
     args.images, args.product = None, os.path.basename(os.path.normpath(args.product_dir))
-    product.settings.find = files.find
+    product.settings.find, product.settings.links = files.find, files.links_below
     tree = load_tree(args, product)
     resolver = OtherResolver(tree, product.config, product.settings, product.targets)
     soong = os.path.join(args.aosp, "build", "soong")
     defaults = Defaults(soong, product.config.release_flags,
                         product.settings.page_size, product.settings.page_size_macro)
-    elements = Elements(Actions(CcFlags(resolver, defaults), soong), files, defaults.clang_dir, args.group)
+    flags = CcFlags(resolver, defaults)
+    elements = Elements(Actions(flags, soong), JavaActions(flags, soong), files, defaults.clang_dir, args.group)
 
     targets = {(t.os, t.variation): t for t in product.targets}
     arches = sorted({t.variation for t in product.targets}, key=len, reverse=True)
@@ -107,26 +114,31 @@ def generate(args, files: GitTree, parser: argparse.ArgumentParser) -> int:
             top.append((group, name, elements.actions.flags.out_dir(module, variant)))
     for argument in () if args.selection else args.modules:
         name, _, variant = argument.partition("@")
-        module, variant = tree.find(name), parse_variant(variant, targets, arches)
+        module = tree.find(name)
+        java = module is not None and module.type in JAVA_TYPES
+        common = {(t.os, "common"): t for t in map(resolver.common_target, (True, False))}
+        variant = parse_java_variant(variant, common, []) if java else parse_variant(variant, targets, arches)
         if module is None or variant is None:
             parser.error(f"there is no {argument}")
         elements.add(module, variant)
-    if args.native:
+    groups = {}
+    if args.native or args.java:
         target = resolver.common_target(device=True)
         graph = walk(resolver, [(m, CcVariant(target)) for m in tree.all_modules() if m.type == "android_device"])
-        for node in graph.deps:
-            module, variant = graph.modules[node], graph.variants[node]
-            if module.type in CC_TYPES | RUST_TYPES | BPF_TYPES | {"ndk_library"}:
-                if (module.name, variant.link) in EMPTY_STUBS and variant.version in EMPTY_STUBS[module.name, variant.link]:
-                    continue
-                elements.add(module, variant)
-                top.append(elements.actions.flags.out_dir(module, variant))
+        kinds = [("native", CC_TYPES | RUST_TYPES | BPF_TYPES | {"ndk_library"})] * args.native
+        for group, types in kinds + [("java", JAVA_TYPES)] * args.java:
+            groups[group] = []
+            for node in graph.deps:
+                module, variant = graph.modules[node], graph.variants[node]
+                if module.type in types and variant.version not in EMPTY_STUBS.get((module.name, variant.link), ()):
+                    elements.add(module, variant)
+                    groups[group].append(elements.actions.flags.out_dir(module, variant))
 
     output = os.path.join(args.output_dir, "elements")
     shutil.rmtree(os.path.join(output, args.group), ignore_errors=True)
     elements.write(output)
-    if args.native:
-        elements.write_group(output, "android/native.bst", top)
+    for group, directories in groups.items():
+        elements.write_group(output, f"android/{group}.bst", directories)
     if args.selection:
         for _, name, directory in top:
             elements.write_group(output, f"{args.group}/{name}.bst", [directory])

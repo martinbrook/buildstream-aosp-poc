@@ -6,13 +6,16 @@ import unittest
 
 import yaml
 
+from tools.bp2bst.cc_actions import Action
 from tools.bp2bst.cc_deps import CcVariant
 from tools.bp2bst.cc_flags import CcFlags
 from tools.bp2bst.elements import Elements, response_escape
 from tools.bp2bst.evaluator import BuildConfig
 from tools.bp2bst.generate import Settings
-from tools.bp2bst.generators import Recipe, one_line
+from tools.bp2bst.generators import Recipe, Step, in_sbox, one_line
 from tools.bp2bst.git_tree import GitTree
+from tools.bp2bst.java_actions import JavaActions
+from tools.bp2bst.java_module import JavaInfo
 from tools.bp2bst.other_deps import OtherResolver
 from tools.bp2bst.parser import parse_string
 from tools.bp2bst.tests.test_cc_actions import PLAIN
@@ -87,6 +90,15 @@ class GitTreeTest(ProjectsTest):
         self.assertEqual(self.files.find("d/*/*.h"), ["d/inc/a.h"])
         self.assertEqual(self.files.find("d/**/*.c"), ["d/a.c"])
 
+    def test_find_in_link(self):
+        self.assertEqual(["e/f/all/d/a.h", "e/f/all/d/more/b.h"], self.files.find("e/f/all/d/**/*.h"))
+        self.assertEqual([], self.files.find("e/f/all/**/*.h"))
+
+    def test_hidden_files(self):
+        for pattern, expected in (("**/*", False), ("*", False), ("?style", False), (".s*", True), (".style", True)):
+            with self.subTest(pattern=pattern):
+                self.assertEqual(expected, "e/f/all/.style" in self.files.find(f"e/f/all/{pattern}"))
+
     def test_links(self):
         self.assertEqual(self.files.links_below("e/f/all"), {"e/f/all/d": "d/inc", "e/f/all/.style": "d/gen.sh"})
         self.assertEqual(self.files.real_path("e/f/all/d/a.h"), "d/inc/a.h")
@@ -100,7 +112,8 @@ class ElementsTest(ProjectsTest):
         tree.add_files({"d": parse_string(text.replace("PLAIN", PLAIN))})
         settings = Settings(find=self.files.find)
         resolver = OtherResolver(tree, BuildConfig(), settings, [HOST, DEVICE])
-        elements = Elements(Actions(CcFlags(resolver, NoDefaults()), ""), self.files, "clang")
+        flags = CcFlags(resolver, NoDefaults())
+        elements = Elements(Actions(flags, ""), JavaActions(flags, ""), self.files, "clang")
         elements.add(tree.find("x"), variant)
         elements.write(self.root)
         self.assertEqual((elements.missing, elements.unsupported), ({}, {}))
@@ -117,6 +130,14 @@ class ElementsTest(ProjectsTest):
         first, second = (elements.element_name(f"{prefix}{'a/' * 150}{n}") for n in "xy")
         self.assertLess(len(first), 230)
         self.assertNotEqual(first, second)
+
+    def test_prebuilt_tool(self):
+        """The files that a script runs come along with it, and so does Java."""
+        self._write("""prebuilt_build_tool { name: "x", src: "gen.sh", deps: ["a.c"], runtime_host_tool_deps: ["java"] }""",
+                    CcVariant(HOST))
+        element = self._element("android/modules/d/x/linux_glibc_x86_64.bst")
+        self.assertEqual({"out/host/linux-x86/bin/x", "d/gen.sh", "d/a.c"}, set(element["config"]["installs"]))
+        self.assertEqual(["android-tools/jdk.bst"], element["runtime-depends"])
 
     def test_response_escape(self):
         options = r"""'-DA="\"/x\""' -Wl,\$O "a\"b'c" 'x' \'d"""
@@ -168,6 +189,120 @@ class ElementsTest(ProjectsTest):
         recipe, = elements.recipes.values()
         self.assertIn("{ CC_ARCH=x86_64 CC_NATIVE_BRIDGE= CC_MULTILIB=lib64 CC_OS=android && $CC_ARCH > ./out/o; }",
                       recipe.steps[0].command)
+
+    def test_makes(self):
+        elements = self._write('cc_library { name: "x", srcs: ["a.c"], PLAIN }', CcVariant(DEVICE, link="static"))
+        elements.recipes["out/y"] = Recipe([Step("", ["out/y/gen/a", "out/y/made"], [])], texts={"out/y/b": ""})
+        for path, expected in (("a", False), ("gen/a", True), ("gen", True), ("b", True), ("made/in/it", True),
+                               ("gen/c", False)):
+            self.assertEqual(elements._makes("out/y", f"out/y/{path}"), expected, path)
+
+    def test_made_for_java(self):
+        """The Java files of an xsd_config and the text of feature flags, which other modules don't need."""
+        elements = self._write("""
+            genrule { name: "x", out: ["o"], cmd: "touch $(out)" }
+            genrule { name: "xsdc", out: ["xsdc"], cmd: "" }
+            genrule { name: "soong_zip", out: ["soong_zip"], cmd: "" }
+            genrule { name: "aconfig", out: ["aconfig"], cmd: "" }
+            aconfig_declarations { name: "f", package: "p.f", srcs: ["a.c"] }
+            java_library { name: "j", srcs: [":s"] }
+            xsd_config { name: "s", srcs: ["a.xsd"], package_name: "p.q", root_elements: ["r"] }""", CcVariant(HOST))
+        top, tree = "out/soong/.intermediates/d", elements.resolver.tree
+        java = elements.flags.expand(tree.find("j"), elements.flags.device_common, [":s"], [])
+        self.assertEqual(java, [f"{top}/s/gen/java/p_q_xsdcgen.srcjar"])
+        directory = elements._owner(java[0])
+        self.assertEqual(directory, f"{top}/s/gen/java")
+        step, = elements._others[directory]().steps
+        self.assertEqual(step.outs, java)
+        self.assertIn(f"-p p.q -o {directory}/xsdc -j -r r && ", step.command)
+        text = elements.java.aconfig_dump(tree.find("f"))
+        self.assertEqual(text, f"{top}/f/aconfig-flags.txt")
+        self.assertEqual(elements._owner(text), f"{top}/f/aconfig-flags")
+        step, = elements._others[f"{top}/f/aconfig-flags"]().steps
+        self.assertEqual((step.outs, step.ins[0]), ([text], f"{top}/f/f.aconfig.pb"))
+
+    def test_notice(self):
+        elements = self._write("""
+            license { name: "l", license_text: ["LICENSE", "NOTICE"] }
+            genrule { name: "x", out: ["o"], cmd: "touch $(out)" }
+            java_library { name: "j", srcs: ["A.java"] }
+            gen_notice { name: "n", for: ["j"], stem: "N", suffix: ".txt" }""", CcVariant(HOST))
+        step, = elements.generators.notice(elements.resolver.tree.find("n")).steps
+        self.assertEqual(step.outs, ["out/soong/.intermediates/d/n/android_common/N.txt"])
+        self.assertEqual(step.ins, ["d/LICENSE", "d/NOTICE"])
+
+    def test_unzip(self):
+        elements = self._write("""
+            genrule { name: "x", srcs: ["a.c"], out: ["o"], cmd: "unzip -p $(in) b > $(out)" }
+            genrule { name: "y", out: ["o"], cmd: "touch $(out)" }""", CcVariant(HOST))
+        for name, expected in (("x", True), ("y", False)):
+            module = elements.resolver.tree.find(name)
+            step, = elements._genrule(module, elements.resolver.properties(module, HOST), CcVariant(HOST)).steps
+            self.assertEqual(expected, "prebuilts/build-tools/path/linux-x86/unzip" in step.ins)
+        self.assertEqual("android-tools/unzip.bst", elements._provider("prebuilts/build-tools/path/linux-x86/unzip"))
+
+    def test_other_directories(self):
+        """Commands can only write to the directories that an element names."""
+        for command, expected in (("mkdir -p out/empty && ", ["out/empty"]), ("", None)):
+            self._write(f'genrule {{ name: "x", out: ["o"], cmd: "{command}touch $(out)" }}', CcVariant(HOST))
+            element = self._element("android/modules/d/x/linux_glibc_x86_64.bst")
+            self.assertEqual(expected, element["config"].get("directories"))
+
+    def test_sandbox_without_other_output(self):
+        """When all of the output directory goes into an archive, nothing else may be in it."""
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "out", "host"))
+            os.makedirs(os.path.join(root, "out", "x"))
+            with open(os.path.join(root, "out", "host", "input"), "w", encoding="utf-8") as f:
+                f.write("text")
+            for option, expected in (("-D out/x", "host.txt o "), ("-D out/x/sub", "host host.txt o x ")):
+                command = f"cat out/host/input > out/x/host.txt && touch out/x/o && : {option} && " \
+                          "ls out/x | tr '\\n' ' ' > $R"
+                subprocess.run(["sh", "-ec", in_sbox(command, "out/x", ["out/x/o"])], cwd=root, check=True,
+                               env={**os.environ, "R": os.path.join(root, "names")})
+                with open(os.path.join(root, "names"), encoding="utf-8") as f:
+                    self.assertEqual(expected, f.read())
+
+    def test_names_from_arguments(self):
+        for tool, prefix in (("protologtool", "./"), ("other", "")):
+            elements = self._write("""
+                genrule { name: "x", out: ["o"], cmd: "touch $(out)" }
+                genrule { name: "z", srcs: [":y", "a.c"], tools: ["TOOL"], out: ["o"], cmd: "$(location) $(in) $(location :y)" }
+                genrule { name: "y", out: ["g"], cmd: "touch $(out)" }
+                genrule { name: "TOOL", out: ["TOOL"], cmd: "touch $(out)" }""".replace("TOOL", tool), CcVariant(HOST))
+            module, variant = elements.resolver.tree.find("z"), CcVariant(HOST)
+            command, _ = elements._command(module, elements.resolver.properties(module, HOST), variant, [
+                "out/soong/g", "d/a.c"], elements.flags.outputs(module, variant))
+            self.assertIn(f" {prefix}out/soong/g d/a.c {prefix}out/soong/.intermediates/d/y/", command)
+
+    def test_unused_steps(self):
+        """These are only made when another step of the module reads their files."""
+        elements = self._write("""
+            genrule { name: "x", out: ["o"], cmd: "touch $(out)" }
+            java_library { name: "j", srcs: ["A.java"], sdk_version: "none", system_modules: "none" }""", CcVariant(HOST))
+        module, used = elements.resolver.tree.find("j"), Action("Cp", ["out/b"], ["out/a"])
+        for actions, expected in (([], []), ([used], ["out/a", "out/b"])):
+            info = JavaInfo()
+            info.actions = [Action("aapt2Convert", ["out/a"], ["d/a.c"], {"format": "proto", "flags": ""})] + actions
+            elements.java.info = lambda *_, info=info: info
+            elements._tool = lambda *_: "tool"
+            steps = elements._java(module, elements.resolver.properties(module, HOST), CcVariant(DEVICE)).steps
+            self.assertEqual(expected, [o for s in steps for o in s.outs])
+
+    def test_library_with_only_headers(self):
+        for name, expected in (("j", True), ("http_engine_java_classes_stub", False)):
+            elements = self._write("""
+                genrule { name: "x", out: ["o"], cmd: "touch $(out)" }
+                java_library { name: "NAME", srcs: ["A.java", "I.aidl"], sdk_version: "none", system_modules: "none" }
+                """.replace("NAME", name), CcVariant(HOST))
+            variant = elements.flags.device_common
+            module = elements.resolver.tree.find(name)
+            elements._tool = lambda *_: "tool"
+            made = {os.path.basename(os.path.dirname(o)) for step in elements._java(
+                module, elements.resolver.properties(module, variant.target), variant).steps for o in step.outs}
+            with self.subTest(name=name):
+                self.assertLessEqual({"turbine", "turbine-combined", "aidl"}, made)
+                self.assertEqual("javac" in made, expected)
 
     def test_one_line(self):
         command = "printf '%s\\n' a | tr -d '\n' && echo \"$0\""

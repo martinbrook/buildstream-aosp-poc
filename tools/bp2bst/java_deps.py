@@ -25,6 +25,8 @@ LIBRARY_TYPES = {
     "java_plugin", "kotlin_plugin", "tradefed_java_library_host", "android_robolectric_test", "android_ravenwood_test",
 }
 BINARY_TYPES = {"java_binary", "java_binary_host"}
+# Those that only go into test suites
+TEST_TYPES = {"java_test", "java_test_helper_library"}
 APP_TYPES = {"android_app", "android_test", "android_test_helper_app"}
 OVERRIDE_TYPES = {"override_android_app", "override_android_test", "override_runtime_resource_overlay"}
 IMPORT_TYPES = {"java_import", "java_import_host", "java_test_import"}
@@ -131,7 +133,8 @@ class JavaResolver(NativeResolver):
         result += self._paths(module, properties)
         result += [Dep("required", name) for name in
                    properties.strings("required") + properties.strings("vintf_fragment_modules")]
-        return _unique(result)
+        # Soong uses libraries as often as they are listed
+        return [d for i, d in enumerate(result) if d.name and (d.kind == "lib" or d not in result[:i])]
 
     def _type_deps(self, module: TreeModule) -> Callable:
         kind = module.type
@@ -172,7 +175,7 @@ class JavaResolver(NativeResolver):
         targets = [t for t in self.targets if t.is_device == device and not t.host_cross and not t.native_bridge]
         return choose_targets("first", targets, False)[0]
 
-    def _app_targets(self, module: TreeModule, properties: Properties, variant: CcVariant) -> List[Target]:
+    def app_targets(self, module: TreeModule, properties: Properties, variant: CcVariant) -> List[Target]:
         """The architectures that an app has native code for."""
         device = variant.target.is_device
         own = properties.target("android" if device else "host").string("compile_multilib")
@@ -252,7 +255,6 @@ class JavaResolver(NativeResolver):
             disabled = properties.bool("is_stubs_module") or optimize.bool("force_disabled_with_source_stubs") \
                 and not self.settings.build_from_text_stub
             result += self._sdk_deps(self.java_sdk(module, properties), properties, compiled and not disabled)
-            result += [Dep("trace references", n) for n in optimize.strings("trace_references_from")]
         libs, static_libs = properties.strings("libs"), properties.strings("static_libs")
         has_sdk = parse_sdk_version(properties.string("sdk_version"))[0] != "none"
         if module.type == "java_aconfig_library":
@@ -270,23 +272,28 @@ class JavaResolver(NativeResolver):
         static_libs += self._imported(module, properties)
         if device:
             result.append(Dep("public stub", properties.string("sysprop_public_stub")))
-        result += self._uses_library_of(module, properties, libs)
         result += [Dep("lib", n) for n in libs]
         result += [Dep("static lib", n) for n in static_libs]
-        result += self._annotations(module, properties, libs + static_libs)
-        result += [Dep("lib", n) for n in properties.strings("exported_static_libs")
-                   + properties.strings("hiddenapi_additional_annotations")]
-        plugins = [n for p in ("plugins", "kotlin_plugins", "exported_plugins") for n in properties.strings(p)]
+        result += [Dep("exported lib", n) for n in properties.strings("exported_static_libs")]
+        result += [Dep("hidden api annotations", n) for n in properties.strings("hiddenapi_additional_annotations")]
+        if device:
+            result += [Dep("trace references", n) for n in properties.group("optimize").strings("trace_references_from")]
+        result += self._uses_library_of(module, properties, libs)
+        plugins = [(kind, n) for kind, name in (("plugin", "plugins"), ("kotlin plugin", "kotlin_plugins"),
+                                                ("exported plugin", "exported_plugins"))
+                   for n in properties.strings(name)]
         if properties.string("strict_deps") in ("warn", "error"):
-            plugins += ["soong_java_strict_deps_plugin", "soong_kotlin_strict_deps_plugin"]
+            plugins += [("java strict plugin", "soong_java_strict_deps_plugin"),
+                        ("kotlin strict plugin", "soong_kotlin_strict_deps_plugin")]
         if properties.group("errorprone").bool("enabled"):
-            plugins += ["error_prone_plugin"] + properties.group("errorprone").strings("extra_check_modules")
+            plugins += [("errorprone plugin", n) for n in
+                        ["error_prone_plugin"] + properties.group("errorprone").strings("extra_check_modules")]
         if "androidx.compose.runtime_runtime" in static_libs:
-            plugins.append("kotlin-compose-compiler-plugin")
+            plugins.append(("compose plugin", "kotlin-compose-compiler-plugin"))
             if properties.bool("kotlin_incremental", self.settings.incremental_kotlin) and not (
                     {"-Xmulti-platform", "-Xexpect-actual-classes"} & set(properties.strings("kotlincflags"))):
-                plugins.append("kotlin-compose-compiler-embeddable-plugin")
-        result += [Dep("plugin", n, target=host) for n in plugins]
+                plugins.append(("embeddable compose plugin", "kotlin-compose-compiler-embeddable-plugin"))
+        result += [Dep(kind, n, target=host) for kind, n in plugins]
 
         srcs, proto = properties.strings("srcs"), properties.group("proto")
         if proto.string("plugin"):
@@ -298,13 +305,13 @@ class JavaResolver(NativeResolver):
         if any(s.endswith(".kt") for s in srcs):
             linked = "static lib" if properties.bool("static_kotlin_stdlib", True) else "lib"
             result += [Dep(linked, n) for n in KOTLIN]
-        return result
+        return result + self._annotations(module, properties, libs + static_libs)
 
     def _uses_library(self, module: TreeModule, properties: Properties, compat: bool) -> List[Dep]:
         names = properties.strings("uses_libs")
         names += [n for n in properties.strings("optional_uses_libs") if self.find(n, module) is not None]
-        return [Dep("uses library", n) for n in
-                names + (COMPAT_LIBRARIES + OPTIONAL_COMPAT_LIBRARIES if compat else [])]
+        return [Dep("uses library", n) for n in names] + [
+            Dep("compat library", n) for n in (COMPAT_LIBRARIES + OPTIONAL_COMPAT_LIBRARIES if compat else [])]
 
     def _uses_library_of(self, module: TreeModule, properties: Properties, libs: List[str]) -> List[Dep]:
         """The implementations of the shared libraries that a module only has the stubs of."""
@@ -347,7 +354,7 @@ class JavaResolver(NativeResolver):
         result = self._uses_library(module, properties, False) + self._module(module, properties, variant)
         result.append(Dep("header jar", properties.string("header_jar_override").lstrip(":")))
         if module.type == "java_test_host":
-            for target in self._app_targets(module, properties, variant):
+            for target in self.app_targets(module, properties, variant):
                 result += [Dep("data", n, target=target) for n in properties.strings("data_native_bins")]
                 result += [Dep("jni", n, "shared", target=target) for n in properties.strings("jni_libs")]
             devices = [t for t in self.targets if t.is_device and not t.native_bridge]
@@ -397,7 +404,8 @@ class JavaResolver(NativeResolver):
     def _android_library_import(self, module, properties, variant) -> List[Dep]:
         sdk = self.java_sdk(module, properties)
         result = [Dep("framework resources", sdk.resources)] if sdk.from_modules else []
-        result += [Dep("lib", n) for n in properties.strings("libs") + properties.strings("exported_static_libs")]
+        result += [Dep("lib", n) for n in properties.strings("libs")]
+        result += [Dep("exported lib", n) for n in properties.strings("exported_static_libs")]
         result += [Dep("static lib", n) for n in properties.strings("static_libs")]
         return result + self._uses_library(module, properties, False)
 
@@ -412,7 +420,7 @@ class JavaResolver(NativeResolver):
             "vendor", "proprietary", "soc_specific", "device_specific", "product_specific"))
         embeds = properties.bool("use_embedded_native_libs") or properties.bool("updatable") \
             or module.type != "android_app"
-        for target in self._app_targets(module, properties, variant):
+        for target in self.app_targets(module, properties, variant):
             result += [Dep("jni", n, "shared", target=target, sdk=use_sdk and embeds and not unbundled)
                        for n in properties.strings("jni_libs")]
         result += [Dep("instrumentation for", properties.string("instrumentation_for"))]

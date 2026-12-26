@@ -2,12 +2,12 @@
 
 Building **Android 17** with [BuildStream](https://docs.buildstream.build/) instead of Soong.
 
-The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`). The goal is a whole x86_64 Cuttlefish phone. So far, all of its native code (C, C++, Rust and what these need) is built. Java, apps and images are not.
+The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`). The goal is a whole x86_64 Cuttlefish phone. So far, all of its native code (C, C++, Rust and what these need), its Java code and its apps are built. The images are not.
 
 ## What it demonstrates
 
 1. **A generator that takes over Soong's planning**: `tools/bp2bst` reads the `Android.bp` files, works out the variants, options and dependencies of each module, and writes a BuildStream element with a small ninja file for each. Soong does not run.
-2. **The same result as Soong's**: the files are compared byte for byte with a Soong build of the same phone. See [Native code of a phone](#native-code-of-a-phone).
+2. **The same result as Soong's**: the files are compared byte for byte with a Soong build of the same phone. See [Native code](#native-code-of-a-phone) and [Java and apps](#java-and-apps-of-a-phone).
 3. **Android's own toolchain in the BuildStream sandbox**: Clang 22, Rust, Go and the JDK of Android's prebuilts. Nothing in the sandbox comes from the host or from another distribution.
 4. **Pinned sources**: everything is fetched from [android.googlesource.com](https://android.googlesource.com/) at fixed commits. A `repo` checkout is not needed, but [can be used](#using-a-local-aosp-tree).
 
@@ -22,7 +22,7 @@ A small part of Android is kept in this repository as generated elements, for x8
 | `hello`, `greet-app`, `smoke` (calls 9 of Android's libraries) | pass | pass |
 | `api37` (calls `sched_getattr()`, new in API level 37) | passes | passes |
 
-The arm64 programs also passed on a booted arm64 Android 17 (API level 37, on an emulated CPU), both with its own C library and with the one built here. For x86_64, an earlier version of these programs, with simpler compiler options, passed on the Android 17 emulator images `system-images;android-37.0;default;x86_64` and `system-images;android-37.0;google_apis_ps16k;x86_64`. Nothing was run on a physical device, and the whole native code of the phone was only built and compared, not run.
+The arm64 programs also passed on a booted arm64 Android 17 (API level 37, on an emulated CPU), both with its own C library and with the one built here. For x86_64, an earlier version of these programs, with simpler compiler options, passed on the Android 17 emulator images `system-images;android-37.0;default;x86_64` and `system-images;android-37.0;google_apis_ps16k;x86_64`. Nothing was run on a physical device, and the native code, Java code and apps of the whole phone were only built and compared, not run.
 
 ## Quick start
 
@@ -91,6 +91,7 @@ It needs the `Android.bp` files, `build/soong` and `build/release` of the releas
 python3 -m tools.bp2bst.android AOSP --checkout     # get these files into the directory AOSP
 python3 -m tools.bp2bst.android AOSP --selection    # update elements/x86_64 and elements/arm64
 python3 -m tools.bp2bst.android AOSP --native       # write elements/android, for the phone
+python3 -m tools.bp2bst.android AOSP --java         # the same for Java, Kotlin and apps
 python3 -m tools.bp2bst.android AOSP libz@android_x86_64_silvermont_shared    # or only some modules
 pytest tools
 ```
@@ -108,11 +109,40 @@ bst --max-jobs 4 --builders 8 build android/native.bst
 python3 -m tools.bp2bst.check_files AOSP --cache CACHE    # compare with the out/ of a Soong build in AOSP
 ```
 
-All of it builds, except for seven stub libraries without any symbols, for which the linker refuses Soong's commands, too. In the comparison of 2026-12-25, 119,121 files were identical to Soong's and 261 (0.2%) different. These come from 59 elements. The rest of them only use something from those.
+All of it builds, except for seven stub libraries without any symbols, for which the linker refuses Soong's commands, too. In the comparison of 2026-12-26, 119,291 files were identical to Soong's and 91 (0.1%) different.
 
-Known differences that are left: Python programs are scripts here and archives in Soong, the order of the lines in some generated `mod.rs` files varies, and the output of clang for one object file of `libvixl` and six BPF programs depends on the C library that clang runs on. Six elements of Cronet still have to be looked into.
+The cause of each is known. Python programs are scripts here and archives in Soong (40 files), `libchrome` has the names of temporary directories in it (25), and the output of clang for BPF programs and `libvixl` depends on the C library that clang runs on (16). The rest is the name and the time of the build (7), and the order of the lines in generated `mod.rs` files (3).
 
 The planning can be checked without building anything, against lists from a Soong run: see `tools/bp2bst/check.py`.
+
+## Java and apps of a phone
+
+All Java, Kotlin and apps of the x86_64 phone build, and the files that Soong installs on the phone for them are identical to Soong's, but for two that belong to the images:
+
+| Installed files | Identical | Different | Missing |
+|---|---|---|---|
+| Apps (`.apk`) | 122 | 0 | 2 |
+| Java archives (`.jar`), such as `framework.jar` and `services.jar` | 43 | 0 | 0 |
+| Code compiled ahead of time (`.odex`, `.vdex`, `.art`, `.oat`) and its profiles | 369 | 0 | 0 |
+
+- The missing ones are `BuildManifest.apk` and `BuildManifestSystemExt.apk`, which Soong makes with the images.
+- The lists of the hidden API (`hiddenapi-flags.csv`, `hiddenapi-stub-flags.txt`) are identical too.
+- For 15 `.vdex` files of the boot image, Soong installs a copy that it validated. The content is the same as here.
+- The APEX packages are not built yet, so what is in them was not compared as installed. Nothing was run.
+
+Of all the Java archives that are made on the way, 12,624 are identical and 63 differ: by the folder of the sources, by time stamps, by one name that `javac` chooses, and by the notice described below. Resource packages differ where `aapt2` writes the name of the build into them (`eng` or `bst`).
+
+`elements/android/java.bst` is every library, app and API description that the phone needs, about 11,000 elements with the tools. Three parts are split off from the element of a module, as there would be circles otherwise:
+
+- `dexpreopt`: ahead-of-time compilation, which needs the compiled boot class path.
+- `with-hidden-api`: marks the hidden API in `.dex` files. The list of it is made from the same modules.
+- `r8`: the rules for R8 in a library for the build machine, as R8 is made of such libraries itself.
+
+`tools/bp2bst/java_actions.py` works out the steps, and `java_steps.py` has a command for each kind of step. `python3 -m tools.bp2bst.check java-commands` compares them with Soong's.
+
+The notice of licences in libcore (`gen_notice`) is a stand-in: it joins the licence texts of libcore only. Soong's covers everything the libraries are made from. So `libcore-NOTICES.txt`, and the stubs of the ART module that contain it, differ from Soong's until there is metadata about licences.
+
+Soong leaves out resource files that are links to other files, without a message. In `ServiceConnectivityResources` these are the settings for five mobile networks (`mcc310-mnc590`, `mcc310-mnc599`, `mcc311-mnc270`, `mcc311-mnc280` and `mcc311-mnc480`). It is probably a mistake there, but the generator does the same so that the files can be compared.
 
 ## Comparing with Soong
 
@@ -166,7 +196,7 @@ Buildbarn and remote execution were **not revisited** for Android 17. The earlie
 
 - [x] Planning: the same modules, variants and dependencies as Soong's
 - [x] Native code: C, C++, generated sources, AIDL, Rust and the tools for these
-- [ ] Java and apps
+- [x] Java and apps
 - [ ] Packaging: APEX, SELinux policy and partition images
 - [ ] Booting the phone
 - [ ] Remote execution

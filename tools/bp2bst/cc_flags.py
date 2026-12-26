@@ -5,14 +5,16 @@ GenerateAndroidBuildActions(). Paths are relative to the top of the tree, as in 
 where Soong puts them, below out/soong/.intermediates. "check commands" compares this with a Soong build.
 """
 
+import functools
 import os
 import re
 from dataclasses import dataclass, field, replace
-from typing import Dict, Iterable, List, NamedTuple, Optional, Set, Tuple
+from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Set, Tuple
 
 from .cc_deps import (BINARY_TYPES, BUILTINS, CC_TYPES, HEADER_TYPES, OBJECT_TYPES, TEST_LIBRARY_TYPES, TEST_TYPES,
                       CcVariant, Dep, _has_optimizations, _is_llndk, _is_public_stub, _Lists,
                       native_api_level)
+from .java_deps import JAVA_TYPES
 from .other_deps import GENRULE_TYPES, OtherResolver
 from .properties import Properties
 from .rust_deps import SOURCE_TYPES
@@ -268,13 +270,15 @@ class CcFlags:
         self._exports: Dict[Tuple[int, CcVariant], Exports] = {}
         self._edges: Dict[Tuple[int, CcVariant], List[Edge]] = {}
         self._sources: Dict[Tuple[int, CcVariant], List[str]] = {}
+        # Finds the files of a Java module with a tag like ".jar": see java_actions.py
+        self.java_outputs: Optional[Callable[[TreeModule, CcVariant, str], List[str]]] = None
         self._globs: Dict[str, List[str]] = {}
 
     # ---- Files ---------------------------------------------------------------
 
     def out_dir(self, module: TreeModule, variant: CcVariant, *parts: str) -> str:
         """Where a module puts its files."""
-        name = self.resolver.tree.unique_name(module)
+        name = self.resolver.tree.output_name(module)
         return os.path.normpath(os.path.join(INTERMEDIATES, module.path, name, variant.name, *parts))
 
     def ndk_file(self, module: TreeModule, variant: CcVariant, name: str) -> str:
@@ -295,37 +299,56 @@ class CcFlags:
         return list(dict.fromkeys(
             Dir(os.path.normpath(os.path.join(module.path, name)), os.path.normpath(name)) for name in names))
 
-    def _files(self, pattern: str) -> List[str]:
+    def glob(self, pattern: str) -> List[str]:
         if pattern not in self._globs:
             self._globs[pattern] = self.settings.files(pattern) if re.search(r"[*?\[]", pattern) else [pattern]
         return self._globs[pattern]
 
     def expand(self, module: TreeModule, variant: CcVariant, names: List[str], excluded: List[str]) -> List[str]:
-        """The files that a list like srcs stands for."""
+        """The files that a list like srcs stands for, each once. See PathsForModuleSrc()."""
         left_out = {p for name in excluded for p in self._expand_name(module, variant, name)}
-        return [p for name in names for p in self._expand_name(module, variant, name) if p not in left_out]
+        return list(dict.fromkeys(
+            p for name in names for p in self._expand_name(module, variant, name) if p not in left_out))
 
     def _expand_name(self, module: TreeModule, variant: CcVariant, name: str) -> List[str]:
         match = re.match(r"((?://[^:]*)?):([^:{}]+)(?:\{(.*)\})?$", name)
         if match is None:
             return [Source(p, os.path.relpath(p, module.path))
-                    for p in self._files(os.path.normpath(os.path.join(module.path, name)))]
+                    for p in self.glob(os.path.normpath(os.path.join(module.path, name)))]
         found, resolved = self.resolver.resolve(
             module, variant, Dep("source", f"{match[1]}:{match[2]}" if match[1] else match[2]))
         if found is None:
             return []
+        if self.java_outputs is not None and found.type in JAVA_TYPES | {"aconfig_declarations_group"}:
+            return self.java_outputs(found, resolved, match[3] or "")
+        if found.type == "xsd_config" and (match[3] == "java" or module.type in JAVA_TYPES | {"filegroup"}):
+            return [self.xsd_srcjar(found)]
+        if found.type == "java_system_features_srcs" and match[3] == ".proguardFlagsFiles":
+            return [Source(self.gen_dir(found, resolved, "proguard.options"), "proguard.options")]
         key = (id(found), resolved)
         if key not in self._sources:
             self._sources[key] = []  # for those that name themselves
             self._sources[key] = self.outputs(found, resolved)
         return self._sources[key]
 
+    @functools.cached_property
+    def device_common(self) -> CcVariant:
+        """For properties such as "device_common_srcs", which can be of a module for the build machine."""
+        return CcVariant(self.resolver.common_target(device=True))
+
     def outputs(self, module: TreeModule, variant: CcVariant) -> List[str]:
         properties = self.resolver.properties(module, variant.target)
         if module.type == "filegroup":
             root = os.path.join(module.path, properties.string("path"))
             return [Source(p, os.path.relpath(p, root) if properties.string("path") else p.relative) for p in
-                    self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))]
+                    self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))
+                    + self.expand(module, self.device_common, properties.strings("device_common_srcs"), [])]
+        if module.type == "cc_preprocess_no_configuration":
+            source, = self.expand(module, variant, properties.strings("srcs"), [])
+            return [Source(self.out_dir(module, variant, os.path.basename(source)), os.path.basename(source))]
+        if module.type == "gen_notice":
+            name = properties.string("stem", module.name) + properties.string("suffix")
+            return [Source(self.out_dir(module, variant, name), name)]
         if module.type == "gensrcs":
             names = [self._output_name(properties, p) for p in
                      self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))]
@@ -350,6 +373,13 @@ class CcFlags:
             return [Source(self.gen_dir(module, NO_VARIANT, n), n) for n in names]
         if module.type == "hidl_gen_rule":
             return [Source(self.gen_dir(module, NO_VARIANT, n), n) for n in properties.strings("outputs")]
+        if module.type == "sysprop_java_gen_rule":
+            names = [os.path.splitext(p)[0] + ".srcjar" for p in
+                     self.expand(module, variant, properties.strings("srcs"), [])]
+            return [Source(self.gen_dir(module, variant, "sysprop", n), n) for n in names]
+        if module.type == "java_system_features_srcs":
+            name = properties.string("full_class_name").rpartition(".")[2] + ".java"
+            return [Source(self.gen_dir(module, variant, name), name)]
         if module.type == "xsd_config":
             return self.xsd_outputs(module, properties)
         if module.type in ("llvm_tblgen", "clang_tblgen"):
@@ -406,6 +436,12 @@ class CcFlags:
             stem, f"{stem}_enums"]
         names = [directory + n + extension for n in names]
         return [Source(self.gen_dir(module, NO_VARIANT, "cpp", n), n) for n in names]
+
+    def xsd_srcjar(self, module: TreeModule) -> Source:
+        """The Java sources of an xsd_config."""
+        package = self.resolver.properties(module, self.device_common.target).string("package_name")
+        name = f"{package.replace('.', '_')}_xsdcgen.srcjar"
+        return Source(self.gen_dir(module, NO_VARIANT, "java", name), name)
 
     def sources(self, module: TreeModule, variant: CcVariant) -> List[str]:
         """The files to compile, or to generate those from, without the ones of only static or shared libraries."""
@@ -511,6 +547,10 @@ class CcFlags:
                 ranks.append(5)  # a static program has the C library on its own and in the group at the end
             found += [(r, order.get((r, dep.name), index), Edge(dep, other, resolved, reexport, r in (5, 6))) for r in ranks]
         return [edge for _, _, edge in sorted(found, key=lambda e: e[:2])]
+
+    def stubs_of(self, module: TreeModule, variant: CcVariant, other: TreeModule, resolved: CcVariant) -> CcVariant:
+        """The variant of a shared library that another one uses."""
+        return self._stubs(module, self.resolver.properties(module, variant.target), variant, other, resolved)
 
     def _stubs(self, module: TreeModule, properties: Properties, variant: CcVariant, other: TreeModule,
                resolved: CcVariant) -> CcVariant:

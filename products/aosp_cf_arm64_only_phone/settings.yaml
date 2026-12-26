@@ -2,6 +2,8 @@
 release_config: cp4a
 build_variant: userdebug
 AAPTCharacteristics: default
+AAPTConfig:
+- en_US,af_ZA,am_ET,ar_EG,ar_XB,as_IN,az_AZ,be_BY,bg_BG,bn_BD,bs_BA,ca_ES,cs_CZ,da_DK,de_DE,el_GR,en_AU,en_CA,en_GB,en_IN,en_XA,es_ES,es_US,et_EE,eu_ES,fa_IR,fi_FI,fr_CA,fr_FR,gl_ES,gu_IN,hi_IN,hr_HR,hu_HU,hy_AM,in_ID,is_IS,it_IT,iw_IL,ja_JP,ka_GE,kk_KZ,km_KH,kn_IN,ko_KR,ky_KG,lo_LA,lt_LT,lv_LV,mk_MK,ml_IN,mn_MN,mr_IN,ms_MY,my_MM,nb_NO,ne_NP,nl_NL,or_IN,pa_IN,pl_PL,pt_BR,pt_PT,ro_RO,ru_RU,si_LK,sk_SK,sl_SI,sq_AL,sr_Latn_RS,sr_RS,sv_SE,sw_TZ,ta_IN,te_IN,th_TH,tl_PH,tr_TR,uk_UA,ur_PK,uz_UZ,vi_VN,zh_CN,zh_HK,zh_TW,zu_ZA,en_XC,
 AfdoProfiles:
 - keystore2://toolchain/pgo-profiles/sampling:keystore2
 - libandroid_runtime://toolchain/pgo-profiles/sampling:libandroid_runtime
@@ -71,6 +73,35 @@ ApexBootJars:
 - com.android.virt:framework-virtualization
 - com.android.webapp:framework-webapp
 - com.android.wifi:framework-wifi
+ApexStandaloneSystemServerJars:
+- com.android.bt:service-bluetooth
+- com.android.devicelock:service-devicelock
+- com.android.os.statsd:service-statsd
+- com.android.scheduling:service-scheduling
+- com.android.tethering:service-connectivity
+- com.android.uwb:service-uwb
+- com.android.wifi:service-wifi
+- com.android.profiling:service-profiling
+- com.android.uwb:service-ranging
+- com.android.uprobestats:service-uprobestats-bridge
+ApexSystemServerJars:
+- com.android.adservices:service-adservices
+- com.android.adservices:service-sdksandbox
+- com.android.appsearch:service-appsearch
+- com.android.art:service-art
+- com.android.compos:service-compos
+- com.android.configinfrastructure:service-configinfrastructure
+- com.android.crashrecovery:service-crashrecovery
+- com.android.healthfitness:service-healthfitness
+- com.android.media:service-media-s
+- com.android.npumanager:service-npumanager
+- com.android.ondevicepersonalization:service-ondevicepersonalization
+- com.android.permission:service-permission
+- com.android.profiling:service-anomaly-detector
+- com.android.rkpd:service-rkp
+- com.android.telephonycore:service-telecom
+- com.android.virt:service-virtualization
+AppsDefaultVersionName: '17'
 BoardSepolicyVers: '202604'
 BootJars:
 - com.android.art:core-oj
@@ -114,6 +145,10 @@ CFIIncludePaths:
 - system/keymaster
 - system/nfc
 - system/security
+ConfiguredJarLocationOverrides:
+- platform:framework-minus-apex:platform:framework
+- platform:core-icu4j-host:com.android.i18n:core-icu4j
+- platform:conscrypt-host:com.android.conscrypt:conscrypt
 CrossHost: linux_musl
 CrossHostArch: arm64
 Debuggable: true
@@ -122,7 +157,11 @@ DeviceArchVariant: armv8-a
 DeviceCpuVariant: cortex-a53
 DeviceMaxPageSizeSupported: '16384'
 DeviceNoBionicPageSizeMacro: true
+DeviceResourceOverlays:
+- device/google/cuttlefish/shared/phone/overlay
 EnableCFI: true
+EnforceRROTargets:
+- '*'
 Eng: false
 HostArch: x86_64
 HostSecondaryArch: x86
@@ -139,6 +178,9 @@ MemtagHeapAsyncIncludePaths:
 - system/bpf
 - system/netd/netutil_wrappers
 - system/netd/server
+Platform_sdk_extension_version: 24
+Platform_sdk_version_full: '37.2'
+Platform_version_name: '17'
 PlatformSepolicyCompatVersions:
 - '31.0'
 - '32.0'
@@ -146,8 +188,37 @@ PlatformSepolicyCompatVersions:
 - '34.0'
 - '202404'
 - '202504'
-Platform_sdk_extension_version: 24
-Platform_sdk_version_full: '37.2'
+ProductCopyFiles:
+- frameworks/native/data/etc/android.software.sip.voip.xml:vendor/etc/permissions/android.software.sip.voip.xml
+- frameworks/native/data/etc/handheld_core_hardware.xml:vendor/etc/permissions/handheld_core_hardware.xml
+- frameworks/native/data/etc/android.hardware.fingerprint.xml:vendor/etc/permissions/android.hardware.fingerprint.xml
+- frameworks/native/data/etc/android.hardware.bluetooth_le.channel_sounding.xml:vendor/etc/permissions/android.hardware.bluetooth_le.channel_sounding.xml
+- frameworks/native/data/etc/android.hardware.sensor.ambient_temperature.xml:vendor/etc/permissions/android.hardware.sensor.ambient_temperature.xml
+- frameworks/native/data/etc/android.hardware.sensor.barometer.xml:vendor/etc/permissions/android.hardware.sensor.barometer.xml
+- frameworks/native/data/etc/android.hardware.sensor.gyroscope.xml:vendor/etc/permissions/android.hardware.sensor.gyroscope.xml
+- frameworks/native/data/etc/android.hardware.sensor.light.xml:vendor/etc/permissions/android.hardware.sensor.light.xml
+- frameworks/native/data/etc/android.hardware.sensor.proximity.xml:vendor/etc/permissions/android.hardware.sensor.proximity.xml
+- frameworks/native/data/etc/android.hardware.sensor.relative_humidity.xml:vendor/etc/permissions/android.hardware.sensor.relative_humidity.xml
+- frameworks/native/data/etc/android.hardware.ethernet.xml:vendor/etc/permissions/android.hardware.ethernet.xml
+- frameworks/native/data/etc/android.hardware.usb.host.xml:vendor/etc/permissions/android.hardware.usb.host.xml
+- frameworks/native/data/etc/android.hardware.wifi.direct.xml:vendor/etc/permissions/android.hardware.wifi.direct.xml
+- frameworks/native/data/etc/android.hardware.wifi.passpoint.xml:vendor/etc/permissions/android.hardware.wifi.passpoint.xml
+- frameworks/native/data/etc/android.hardware.wifi.xml:vendor/etc/permissions/android.hardware.wifi.xml
+- frameworks/native/data/etc/android.software.credentials.xml:vendor/etc/permissions/android.software.credentials.xml
+- frameworks/native/data/etc/android.software.ipsec_tunnels.xml:vendor/etc/permissions/android.software.ipsec_tunnels.xml
+- frameworks/native/data/etc/android.software.verified_boot.xml:vendor/etc/permissions/android.software.verified_boot.xml
+- frameworks/native/data/etc/android.hardware.keystore.app_attest_key.xml:vendor/etc/permissions/android.hardware.keystore.app_attest_key.xml
+- frameworks/native/data/etc/android.software.device_id_attestation.xml:vendor/etc/permissions/android.software.device_id_attestation.xml
+- frameworks/native/data/etc/android.hardware.npu.xml:vendor/etc/permissions/android.hardware.npu.xml
+- frameworks/native/data/etc/android.hardware.uwb.xml:vendor/etc/permissions/android.hardware.uwb.xml
+- frameworks/native/data/etc/android.hardware.camera.concurrent.xml:vendor/etc/permissions/android.hardware.camera.concurrent.xml
+- frameworks/native/data/etc/android.hardware.camera.flash-autofocus.xml:vendor/etc/permissions/android.hardware.camera.flash-autofocus.xml
+- frameworks/native/data/etc/android.hardware.camera.front.xml:vendor/etc/permissions/android.hardware.camera.front.xml
+- frameworks/native/data/etc/android.hardware.camera.full.xml:vendor/etc/permissions/android.hardware.camera.full.xml
+- frameworks/native/data/etc/android.hardware.camera.raw.xml:vendor/etc/permissions/android.hardware.camera.raw.xml
+- frameworks/native/data/etc/android.hardware.touchscreen.multitouch.distinct.xml:vendor/etc/permissions/android.hardware.touchscreen.multitouch.distinct.xml
+- frameworks/native/data/etc/android.hardware.biometrics.face.xml:vendor/etc/permissions/android.hardware.biometrics.face.xml
+- frameworks/native/data/etc/aosp_excluded_hardware.xml:vendor/etc/permissions/aosp_excluded_hardware.xml
 ReleaseAconfigValueSets:
 - aconfig_value_set-platform_build_release-ap3a
 - aconfig_value_set-platform_build_release-ap4a
@@ -169,7 +240,18 @@ ReleaseAconfigValueSets:
 - aconfig_value_set-platform_build_release-cp4a
 SelinuxIgnoreNeverallows: false
 Shipping_api_level: '37'
+SystemServerApps:
+- SettingsProvider
+- WallpaperBackup
+- FusedLocation
+- InputDevices
+- KeyChain
+- TelecomShim
+SystemServerJars:
+- platform:com.android.location.provider
+- platform:services
 Unbundled_build: false
+UncompressPrivAppDex: true
 VendorApiLevel: '202604'
 VendorVars:
   ANDROID:

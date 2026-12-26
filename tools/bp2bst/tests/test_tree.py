@@ -52,6 +52,16 @@ class TestTree(unittest.TestCase):
         with self.assertRaises(EvalError):
             tree.evaluate(tree.find("y"), BuildConfig())
 
+    def test_defaults_of_aidl_interface(self):
+        tree = self._load({
+            "Android.bp": 'cc_defaults { name: "c", min_sdk_version: "30" }\n'
+                          'aidl_interface_defaults { name: "a", imports: ["i"] }\n'
+                          'aidl_interface { name: "x", defaults: ["c", "a"] }\n',
+        })
+        evaluated = tree.evaluate(tree.find("x_interface"), BuildConfig())
+        self.assertIsNone(evaluated.get("min_sdk_version"))
+        self.assertEqual(self._strings(tree, "x_interface", "imports"), ["i"])
+
     def test_namespaces(self):
         module = 'cc_library { name: "x", stem: "%s" }\n'
         tree = self._load({

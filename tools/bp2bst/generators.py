@@ -36,6 +36,7 @@ class Step:
     language: str = ""
     response: Optional[str] = None  # the content of $out.rsp
     suffix: str = ".rsp"  # or another file next to the output
+    response_file: str = ""  # or one elsewhere
 
 
 @dataclass
@@ -105,15 +106,21 @@ def one_line(command: str) -> str:
     return f'bash -c "$(printf {shlex.quote(command)})"'
 
 
-def in_sbox(command: str, directory: str, outs: List[str]) -> str:
+def in_sbox(command: str, directory: str, outs: List[str], copied: Iterable[str] = ()) -> str:
     """Have the outputs written where Soong's sandbox has them, as generated files quote their own names.
 
-    The command runs in a directory with links to the tree, but with an out/ that it can write to.
+    The command runs in a directory with links to the tree, but with an out/ that it can write to. If it also writes
+    next to its input, only copies of the files in "copied" are in out/soong.
     """
     made = [out.replace(directory, SBOX_OUT, 1) for out in outs]
+    command, links = command.replace(directory, SBOX_OUT), ' && ln -s "$PWD"/out/* $T/out'
+    if re.search(rf"-D {re.escape(SBOX_OUT)}(?![\w./-])", command):  # all of out/ goes into an archive
+        links = ' && export TOP="$PWD"'
+        command = re.sub(r"(?<![\w./-])out/(host|soong)/", r"$TOP/out/\1/", command)
     folders = " ".join(unique(map(os.path.dirname, made)))
-    return ('T=$(mktemp -d) && ln -s "$PWD"/* $T && rm $T/out && mkdir $T/out && ln -s "$PWD"/out/* $T/out && '
-            f"(cd $T && mkdir -p {folders} && {command.replace(directory, SBOX_OUT)}) && "
+    copy = f"rm $T/out/soong && cp --parents {' '.join(copied)} $T && " if copied else ""
+    return ('T=$(mktemp -d) && ln -s "$PWD"/* $T && rm $T/out && mkdir $T/out' + links + " && "
+            f"{copy}(cd $T && mkdir -p {folders} && {command}) && "
             + " && ".join(f"mv $T/{a} {b}" for a, b in zip(made, outs)) + " && rm -r $T")
 
 
@@ -177,6 +184,28 @@ class Generators:
         command += [f"--group-cache {p}" for p in groups] + [f"--cache {out}"]
         ins = sources + values + groups + ([namespaces] if namespaces else []) + [self._tool("aconfig", module)]
         return Recipe([Step(" ".join(command), [out], ins, response=" ".join(options))])
+
+    def aconfig_dump(self, module: TreeModule, output: str) -> Recipe:
+        """The states of flags as text, for resources that depend on them."""
+        cache, tool = self._aconfig_cache(module), f"{HOST_OUT}/bin/aconfig"
+        return Recipe([Step(
+            f"{tool} dump-cache --dedup --format='{{fully_qualified_name}}:{{permission}}={{state:bool}}' "
+            f"--cache {cache} --out {output}", [output], [cache, self._tool("aconfig", module)])])
+
+    def aconfig_group(self, module: TreeModule, caches: List[str], output: str) -> Recipe:
+        """All flags of a group in one file."""
+        options = " ".join(f"--cache {p}" for p in caches)
+        return Recipe([Step(f"{HOST_OUT}/bin/aconfig dump-cache --dedup --format protobuf {options} --out {output}",
+                            [output], caches + [self._tool("aconfig", module)])])
+
+    def preprocess(self, module: TreeModule, properties: Properties, variant: CcVariant, clang: str) -> Recipe:
+        """See cc/cc_preprocess_no_configuration.go."""
+        source, = self.flags.expand(module, variant, properties.strings("srcs"), [])
+        output, = self.flags.outputs(module, variant)
+        compiler = "clang" if source.endswith(".c") else "clang++"
+        options = " ".join(properties.strings("cflags"))
+        return Recipe([Step(f"{clang}/{compiler} -c {options} -I{module.path} -o {output} {source}", [output], [source])],
+                      include_dirs=[module.path])
 
     @staticmethod
     def _yes(value) -> str:
@@ -413,7 +442,7 @@ class Generators:
         own = self._interface(module)
         language = own.string("language")
         outs = self.flags.outputs(module, NO_VARIANT)
-        if language not in ("c++-sources", "c++-headers"):
+        if language not in ("c++-sources", "c++-headers", "java", "java-constants"):
             raise Unsupported(f"HIDL in {language}")
         options, ins = [], self.flags._paths(module, own.strings("inputs")) + [self._tool("hidl-gen", module)]
         direct = [own.string("fq_name")] + own.strings("interfaces")
@@ -441,28 +470,66 @@ class Generators:
         if root is not None:
             options += ["-F"] if self._interface(root).bool("require_frozen") else []
         gen_dir = self.flags.gen_dir(module, NO_VARIANT)
-        return Recipe([Step(f"{HOST_OUT}/bin/hidl-gen -R -p . -d {gen_dir}/deps.d -o {gen_dir} -L {language} "
-                            f"{' '.join(dict.fromkeys(options))} {own.string('fq_name')}", outs, ins)])
+        place = f"{gen_dir}/srcs" if language == "java" else gen_dir
+        command = (f"{HOST_OUT}/bin/hidl-gen -R -p . -d {gen_dir}/deps.d -o {place} -L {language} "
+                   f"{' '.join(dict.fromkeys(options))} {own.string('fq_name')}")
+        if language == "java":
+            command += f" && {HOST_OUT}/bin/soong_zip -o {place}.srcjar -C {place} -D {place}"
+            ins.append(self._tool("soong_zip", module))
+        return Recipe([Step(command, outs, ins)])
 
     # ---- Others --------------------------------------------------------------
 
+    def notice(self, module: TreeModule) -> Recipe:
+        """The texts of licences.
+
+        Soong takes those of everything that a module is made from, in another layout. These are only the licences in the
+        directory of the module, until there is metadata about licences.
+        """
+        texts, variant = [], self.flags.device_common
+        for name in self.resolver.properties(module, variant.target).strings("for"):
+            found = self.resolver.find(name, module)
+            for licence in self.resolver.tree.all_modules():
+                if found is not None and licence.type == "license" and licence.path == found.path:
+                    own = self.resolver.properties(licence, variant.target)
+                    texts += self.flags.expand(licence, NO_VARIANT, own.strings("license_text"), [])
+        if not texts:
+            raise Unsupported("gen_notice without a licence")
+        output, = self.flags.outputs(module, variant)
+        return Recipe([Step(f"cat {' '.join(unique(texts))} > {output}", [output], unique(texts))])
+
     def xsd_config(self, module: TreeModule) -> Recipe:
         """The C++ sources and headers. See system/tools/xsdc/build/xsdc.go."""
+        own, sources = self._interface(module), self._xsd_files(module)
+        copy = self.flags.gen_dir(module, NO_VARIANT, f"{module.name}.xsd")
+        return Recipe([
+            Step(self._xsdc(own, sources[0], self.flags.gen_dir(module, NO_VARIANT, "cpp"), "-c"),
+                 self.flags.xsd_outputs(module, own) + self.flags.xsd_outputs(module, own, "include/", ".h"), sources),
+            Step(f"cp {sources[0]} {copy}", [copy], sources[:1])])
+
+    def xsd_java(self, module: TreeModule) -> Recipe:
+        """The Java sources. These are an element of their own, as few modules need them."""
+        sources, output = self._xsd_files(module), self.flags.xsd_srcjar(module)
+        directory = f"{os.path.dirname(output)}/xsdc"
+        return Recipe([Step(
+            f"mkdir -p {directory} && {self._xsdc(self._interface(module), sources[0], directory, '-j')} && "
+            f"{HOST_OUT}/bin/soong_zip -jar -o {output} -C {directory} -D {directory} && rm -r {directory}",
+            [output], [*sources, self._tool("soong_zip", module)])])
+
+    def _xsd_files(self, module: TreeModule) -> List[str]:
         own = self._interface(module)
-        out_dir = self.flags.gen_dir(module, NO_VARIANT, "cpp")
-        sources = self.flags.expand(module, NO_VARIANT, own.strings("srcs"), [])
+        return [*self.flags.expand(module, NO_VARIANT, own.strings("srcs"), []),
+                *self.flags.expand(module, NO_VARIANT, own.strings("include_files"), []), f"{HOST_OUT}/bin/xsdc"]
+
+    @staticmethod
+    def _xsdc(own: Properties, source: str, out_dir: str, language: str) -> str:
         options = ["-w"] if own.bool("gen_writer") else []
         options += [option for name, option in (
             ("nullability", "-n"), ("gen_has", "-g"), ("enums_only", "-e"), ("parser_only", "-x"),
             ("boolean_getter", "-b"), ("tinyxml", "-t")) if own.bool(name)]
         options += [f"-r {n}" for n in own.strings("root_elements")]
-        tool = f"{HOST_OUT}/bin/xsdc"
-        copy = self.flags.gen_dir(module, NO_VARIANT, f"{module.name}.xsd")
-        return Recipe([
-            Step(f"PATH={JDK}/bin:$PATH {tool} {sources[0]} -p {own.string('package_name')} -o {out_dir} -c "
-                 f"{' '.join(options)}", self.flags.xsd_outputs(module, own) + self.flags.xsd_outputs(module, own, "include/", ".h"),
-                 [*sources, *self.flags.expand(module, NO_VARIANT, own.strings("include_files"), []), tool]),
-            Step(f"cp {sources[0]} {copy}", [copy], sources[:1])])
+        return (f"PATH={JDK}/bin:$PATH {HOST_OUT}/bin/xsdc {source} -p {own.string('package_name')} -o {out_dir} "
+                f"{language} {' '.join(options)}")
 
     def ndk_headers(self) -> Recipe:
         """All those that the NDK consists of: see ndk_headers.go."""
@@ -580,6 +647,37 @@ class Generators:
             lines.append(f"pub mod {os.path.basename(directory)};")
         recipe.texts[outs[0]] = "\n".join(lines) + "\n"
         return recipe
+
+    def sysprop_java(self, module: TreeModule) -> Recipe:
+        """See sysprop_library.go."""
+        own, recipe = self._interface(module), Recipe()
+        tools = [self._tool(n, module) for n in ("sysprop_java", "soong_zip")]
+        paths = self.flags.expand(module, NO_VARIANT, own.strings("srcs"), [])
+        for path, out in zip(paths, self.flags.outputs(module, NO_VARIANT)):
+            recipe.steps.append(Step(
+                f"rm -rf {out}.tmp && mkdir -p {out}.tmp && "
+                f"{HOST_OUT}/bin/sysprop_java --scope {own.string('scope')} --java-output-dir {out}.tmp {path} && "
+                f"{HOST_OUT}/bin/soong_zip -jar -o {out} -C {out}.tmp -D {out}.tmp && rm -rf {out}.tmp",
+                [out], [path, *tools]))
+        return recipe
+
+    def system_features(self, module: TreeModule) -> Recipe:
+        """See systemfeatures/system_features.go."""
+        settings, prefix = self.flags.settings, "RELEASE_SYSTEM_FEATURE_"
+        out, = self.flags.outputs(module, NO_VARIANT)
+        rules = os.path.join(os.path.dirname(out), "proguard.options")
+        features = [f"--feature={name.removeprefix(prefix)}:{value}"
+                    for name, value in sorted(settings.release_flags.items()) if name.startswith(prefix)]
+        sources: Dict[str, str] = {}
+        for source, target in settings.copied_files:
+            if re.search(r"(^|/)etc/(permissions|sysconfig)/[^/]+\.xml$", target, re.IGNORECASE):
+                sources.setdefault(target, source)
+        files = sorted(set(sources.values()))
+        options = features + ["--readonly=true"] + [f"--unavailable-feature-xml-files={','.join(files)}"] * bool(files)
+        name = "systemfeatures-gen-tool"
+        return Recipe([Step(
+            f"PATH={JDK}/bin:$PATH {HOST_OUT}/bin/{name} {self._interface(module).string('full_class_name')} {' '.join(options)} "
+            f"--output={out} --output-proguard-rules={rules}", [out, rules], [*files, self._tool(name, module)])])
 
     def _aidl_rust(self, module: TreeModule, properties: Properties, outs: List[Source]) -> Recipe:
         """See aidl_rust_source_provider.go."""

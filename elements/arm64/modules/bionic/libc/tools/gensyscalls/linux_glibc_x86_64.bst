@@ -14,5 +14,5 @@ config:
   ninja-file: linux_glibc_x86_64.ninja
   output: out/soong/.intermediates/bionic/libc/tools/gensyscalls/linux_glibc_x86_64
   installs:
-    out/host/linux-x86/python/gensyscalls/gensyscalls.py: out/soong/.intermediates/bionic/libc/tools/gensyscalls/linux_glibc_x86_64/python/gensyscalls.py
+    out/host/linux-x86/python/gensyscalls/gensyscalls.pyc: out/soong/.intermediates/bionic/libc/tools/gensyscalls/linux_glibc_x86_64/python/gensyscalls.pyc
     out/host/linux-x86/bin/gensyscalls: out/soong/.intermediates/bionic/libc/tools/gensyscalls/linux_glibc_x86_64/gensyscalls

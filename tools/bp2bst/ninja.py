@@ -145,9 +145,12 @@ def read(paths: Iterable[str], needed: set, on_module) -> Dict[str, Dict]:
                     module["edges"].append(edge)
                 elif line.startswith("rule "):
                     name = line[len("rule "):].strip()
-                    # The rules of a module are its own
-                    target = module.setdefault("rules", {}).setdefault("m." + name.rpartition(".")[2], {}) \
-                        if module else rules[name]
+                    if module:
+                        # The rules of a module are its own. Two can have the same last part, as in "dexpreopt.services"
+                        own, short = module.setdefault("rules", {}), "m." + name.rpartition(".")[2]
+                        target = own[name if short in own else short] = {}
+                    else:
+                        target = rules[name]
                 elif " = " in line:
                     key, _, value = line.partition(" = ")
                     value = _MODULE_VARIABLE.sub(r"${m.\1}", value)

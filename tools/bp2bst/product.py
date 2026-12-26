@@ -24,16 +24,20 @@ from .variants import Target
 
 # The variables that from_soong_variables() uses, without the build flags, which come from the release configuration
 VARIABLES = [
-    "AAPTCharacteristics", "AfdoProfiles", "Always_use_prebuilt_sdks", "ApexBootJars", "BoardSepolicyVers", "BootJars",
-    "BuildFromSourceStub", "CFIExcludePaths", "CFIIncludePaths", "CrossHost", "CrossHostArch", "CrossHostSecondaryArch",
-    "Debuggable", "DeviceArch", "DeviceArchVariant", "DeviceCpuVariant", "DeviceKernelHeaders",
-    "DeviceMaxPageSizeSupported", "DeviceNoBionicPageSizeMacro", "DeviceSecondaryArch",
-    "DeviceSecondaryArchVariant", "DeviceSecondaryCpuVariant", "EnableCFI", "Eng", "HostArch", "HostSecondaryArch",
-    "MemtagHeapAsyncIncludePaths", "MemtagHeapExcludePaths", "MemtagHeapSyncIncludePaths",
-    "NativeBridgeArch", "NativeBridgeArchVariant", "NativeBridgeCpuVariant", "NativeBridgeSecondaryArch",
-    "NativeBridgeSecondaryArchVariant", "NativeBridgeSecondaryCpuVariant", "PlatformSepolicyCompatVersions",
-    "Platform_sdk_extension_version", "Platform_sdk_version_full", "ReleaseAconfigValueSets", "SanitizeDevice", "Shipping_api_level",
-    "SelinuxIgnoreNeverallows", "Unbundled_build", "VendorApiLevel", "VendorVars", "VendorVarTypes",
+    "AAPTCharacteristics", "AAPTConfig", "AAPTPreferredConfig", "AfdoProfiles", "Always_use_prebuilt_sdks",
+    "ApexBootJars", "ApexStandaloneSystemServerJars", "ApexSystemServerJars", "AppsDefaultVersionName", "BoardSepolicyVers", "BootJars", "BuildFromSourceStub",
+    "CertificateOverrides", "CFIExcludePaths", "CFIIncludePaths", "ConfiguredJarLocationOverrides", "CrossHost", "CrossHostArch",
+    "CrossHostSecondaryArch", "Debuggable", "DefaultAppCertificate", "DeviceArch", "DeviceArchVariant",
+    "DeviceCpuVariant", "DeviceKernelHeaders", "DeviceMaxPageSizeSupported", "DeviceNoBionicPageSizeMacro",
+    "DeviceResourceOverlays", "DeviceSecondaryArch", "DeviceSecondaryArchVariant", "DeviceSecondaryCpuVariant",
+    "EnableCFI", "EnforceRROExcludedOverlays", "EnforceRROTargets", "Eng", "HostArch", "HostSecondaryArch",
+    "ManifestPackageNameOverrides", "MemtagHeapAsyncIncludePaths", "MemtagHeapExcludePaths",
+    "MemtagHeapSyncIncludePaths", "NativeBridgeArch", "NativeBridgeArchVariant", "NativeBridgeCpuVariant",
+    "NativeBridgeSecondaryArch", "NativeBridgeSecondaryArchVariant", "NativeBridgeSecondaryCpuVariant",
+    "PackageNameOverrides", "Platform_sdk_extension_version", "Platform_sdk_version_full", "Platform_version_name",
+    "PlatformSepolicyCompatVersions", "ProductCopyFiles", "ProductResourceOverlays", "ReleaseAconfigValueSets",
+    "SanitizeDevice", "SelinuxIgnoreNeverallows", "Shipping_api_level", "StandaloneSystemServerJars", "SystemServerApps", "SystemServerJars", "Unbundled_build", "UncompressPrivAppDex", "VendorApiLevel",
+    "VendorVars", "VendorVarTypes",
 ]
 
 ARCHES_64_BIT = {"arm64", "riscv64", "x86_64"}
@@ -68,6 +72,9 @@ def _read_variables(paths: List[str]) -> Dict[str, Any]:
     for path in paths:
         with open(path, encoding="utf-8") as f:
             variables.update(json.load(f))
+    # Soong has these apart, with what else it needs to know of the partitions
+    partitions = variables.get("PartitionVarsForSoongMigrationOnlyDoNotUse") or {}
+    variables.setdefault("ProductCopyFiles", partitions.get("ProductCopyFiles") or [])
     return variables
 
 
@@ -118,6 +125,7 @@ def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, An
         aconfig_value_sets=(variables.get("ReleaseAconfigValueSets") or []) + [
             name for release in flags.get("RELEASE_ACONFIG_EXTRA_RELEASE_CONFIGS", "").split()
             for name in flags.get(f"RELEASE_ACONFIG_VALUE_SETS_{release}", "").split()],
+        minimize_java_debug_info=bool(variables.get("MinimizeJavaDebugInfo")),
         boot_jars=variables.get("BootJars") or [],
         apex_boot_jars=variables.get("ApexBootJars") or [],
         nonpublic_framework_api=bool(soong_config.get("ANDROID", {}).get("include_nonpublic_framework_api")),
@@ -128,6 +136,27 @@ def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, An
         page_size_macro=not variables.get("DeviceNoBionicPageSizeMacro"),
         kernel_headers=variables.get("DeviceKernelHeaders") or [],
         platform_sdk_version_full=str(variables.get("Platform_sdk_version_full") or ""),
+        aapt_config=variables.get("AAPTConfig") or [],
+        aapt_preferred_config=variables.get("AAPTPreferredConfig") or "",
+        apps_version_name=variables.get("AppsDefaultVersionName") or "",
+        platform_version_name=variables.get("Platform_version_name") or "",
+        device_overlays=variables.get("DeviceResourceOverlays") or [],
+        system_server_jars=variables.get("SystemServerJars") or [],
+        apex_system_server_jars=variables.get("ApexSystemServerJars") or [],
+        standalone_system_server_jars=variables.get("StandaloneSystemServerJars") or [],
+        apex_standalone_system_server_jars=variables.get("ApexStandaloneSystemServerJars") or [],
+        system_server_apps=variables.get("SystemServerApps") or [],
+        jar_locations={(a, b): (c, d) for a, b, c, d in (
+            entry.split(":") for entry in variables.get("ConfiguredJarLocationOverrides") or [])},
+        copied_files=[tuple(entry.split(":")[:2]) for entry in variables.get("ProductCopyFiles") or []],
+        product_overlays=variables.get("ProductResourceOverlays") or [],
+        enforce_rro_targets=variables.get("EnforceRROTargets") or [],
+        enforce_rro_excluded=variables.get("EnforceRROExcludedOverlays") or [],
+        app_certificate=variables.get("DefaultAppCertificate") or "",
+        uncompress_privileged_dex=bool(variables.get("UncompressPrivAppDex")),
+        manifest_package_names=variables.get("ManifestPackageNameOverrides") or [],
+        certificate_overrides=variables.get("CertificateOverrides") or [],
+        package_name_overrides=variables.get("PackageNameOverrides") or [],
         platform_sdk_extension_version=int(variables.get("Platform_sdk_extension_version") or 0),
     )
     return Product(_targets(variables), config, soong_config, settings)

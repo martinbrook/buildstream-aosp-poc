@@ -210,7 +210,7 @@ class Actions(CcActions):
             directory = f"{module.path}/{self.rust.version}/lib/rustlib/{self._triple(variant.target)}/lib"
             name = module.name.removeprefix("prebuilt_").replace(".rust_sysroot", "").replace(".linux-x86", "")
             pattern = f"{directory}/{name}-*" + (".so" if variant.rust == "dylib" else ".rlib")
-            files, directories = self.flags._files(pattern), [directory]
+            files, directories = self.flags.glob(pattern), [directory]
         else:
             files = self.flags.expand(module, variant, own.strings("srcs"), [])
             directories = self.flags._paths(module, own.strings("link_dirs"))

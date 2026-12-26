@@ -383,6 +383,13 @@ class Tree:
             return f"{module.name}.vndk.{version}.{arch}"
         return module.name
 
+    def output_name(self, module: TreeModule) -> str:
+        """The name of its output directory. Prebuilts that nothing is built instead of have a plain one."""
+        if module.is_prebuilt and not any(
+                module.name in self.modules.get(n, {}) for n in self.visible_namespaces(module.namespace)):
+            return module.name
+        return self.unique_name(module)
+
     # ---- Access --------------------------------------------------------------
 
     def all_modules(self):
@@ -428,6 +435,9 @@ class Tree:
             defaults = self.find(name, module.namespace)
             if defaults is None:
                 raise EvalError(f"{module}: no defaults {name}")
+            if module.type == "aidl_interface" and defaults.type != "aidl_interface_defaults":
+                # Soong passes on what both types of modules have, which is nothing that matters here
+                continue
             if not any(defaults is f for f in found):
                 found.append(defaults)
                 self._collect_defaults(defaults, self.own_properties(defaults, config), config, found)
