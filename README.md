@@ -75,6 +75,7 @@ android-tools/**             the compilers and tools of Android's prebuilts, and
 | `android-modules.yaml` | Which modules are kept in this repository |
 | `elements/x86_64/`, `elements/arm64/` | Generated from these, do not edit |
 | `elements/android-tools/` | Written by hand, as no `Android.bp` describes these tools |
+| `docs/plan.md` | The plan for replacing Soong, with its state and possible follow-up projects |
 | `examples/` | Our own programs, with an `Android.bp` like that of any module |
 | `products/` | The settings of the phones, and the images of the x86_64 one |
 | `manifests/` | The git projects of the Android release with their commits |
@@ -217,4 +218,4 @@ Buildbarn and remote execution were **not revisited** for Android 17. The earlie
 - [ ] Booting the phone
 - [ ] Remote execution
 
-Possible after that: a second output of the generator, for Bazel.
+The [plan](docs/plan.md) has the phases in detail. Possible after that: a second output of the generator, for Bazel, and building the compilers and tools from source too.
