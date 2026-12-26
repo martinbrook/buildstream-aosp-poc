@@ -11,7 +11,7 @@ from tools.bp2bst.cc_flags import CcFlags
 from tools.bp2bst.elements import Elements, response_escape
 from tools.bp2bst.evaluator import BuildConfig
 from tools.bp2bst.generate import Settings
-from tools.bp2bst.generators import Recipe, one_line
+from tools.bp2bst.generators import Recipe, Step, one_line
 from tools.bp2bst.git_tree import GitTree
 from tools.bp2bst.java_actions import JavaActions
 from tools.bp2bst.other_deps import OtherResolver
@@ -170,6 +170,37 @@ class ElementsTest(ProjectsTest):
         recipe, = elements.recipes.values()
         self.assertIn("{ CC_ARCH=x86_64 CC_NATIVE_BRIDGE= CC_MULTILIB=lib64 CC_OS=android && $CC_ARCH > ./out/o; }",
                       recipe.steps[0].command)
+
+    def test_makes(self):
+        elements = self._write('cc_library { name: "x", srcs: ["a.c"], PLAIN }', CcVariant(DEVICE, link="static"))
+        elements.recipes["out/y"] = Recipe([Step("", ["out/y/gen/a", "out/y/made"], [])], texts={"out/y/b": ""})
+        for path, expected in (("a", False), ("gen/a", True), ("gen", True), ("b", True), ("made/in/it", True),
+                               ("gen/c", False)):
+            self.assertEqual(elements._makes("out/y", f"out/y/{path}"), expected, path)
+
+    def test_made_for_java(self):
+        """The Java files of an xsd_config and the text of feature flags, which other modules don't need."""
+        elements = self._write("""
+            genrule { name: "x", out: ["o"], cmd: "touch $(out)" }
+            genrule { name: "xsdc", out: ["xsdc"], cmd: "" }
+            genrule { name: "soong_zip", out: ["soong_zip"], cmd: "" }
+            genrule { name: "aconfig", out: ["aconfig"], cmd: "" }
+            aconfig_declarations { name: "f", package: "p.f", srcs: ["a.c"] }
+            java_library { name: "j", srcs: [":s"] }
+            xsd_config { name: "s", srcs: ["a.xsd"], package_name: "p.q", root_elements: ["r"] }""", CcVariant(HOST))
+        top, tree = "out/soong/.intermediates/d", elements.resolver.tree
+        java = elements.flags.expand(tree.find("j"), elements.flags.device_common, [":s"], [])
+        self.assertEqual(java, [f"{top}/s/gen/java/p_q_xsdcgen.srcjar"])
+        directory = elements._owner(java[0])
+        self.assertEqual(directory, f"{top}/s/gen/java")
+        step, = elements._others[directory]().steps
+        self.assertEqual(step.outs, java)
+        self.assertIn(f"-p p.q -o {directory}/xsdc -j -r r && ", step.command)
+        text = elements.java.aconfig_dump(tree.find("f"))
+        self.assertEqual(text, f"{top}/f/aconfig-flags.txt")
+        self.assertEqual(elements._owner(text), f"{top}/f/aconfig-flags")
+        step, = elements._others[f"{top}/f/aconfig-flags"]().steps
+        self.assertEqual((step.outs, step.ins[0]), ([text], f"{top}/f/f.aconfig.pb"))
 
     def test_one_line(self):
         command = "printf '%s\\n' a | tr -d '\n' && echo \"$0\""
