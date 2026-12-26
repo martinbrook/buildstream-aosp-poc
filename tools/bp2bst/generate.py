@@ -83,6 +83,13 @@ class Settings:
     manifest_package_names: List[str] = field(default_factory=list)
     certificate_overrides: List[str] = field(default_factory=list)
     package_name_overrides: List[str] = field(default_factory=list)
+    # Jars that the system server loads, with the APEX or "platform" before each
+    system_server_jars: List[str] = field(default_factory=list)
+    apex_system_server_jars: List[str] = field(default_factory=list)
+    standalone_system_server_jars: List[str] = field(default_factory=list)
+    apex_standalone_system_server_jars: List[str] = field(default_factory=list)
+    # Those jars, and others, that are called differently on the device
+    jar_locations: Dict[Tuple[str, str], Tuple[str, str]] = field(default_factory=dict)
     # Files of the source that are in an image as they are, by their path in it
     copied_files: List[Tuple[str, str]] = field(default_factory=list)
     # Glob patterns relative to root, can be replaced for tests

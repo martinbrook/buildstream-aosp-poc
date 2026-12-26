@@ -17,6 +17,7 @@ from .tree import TreeModule
 
 if TYPE_CHECKING:
     from .java_actions import JavaActions
+    from .java_classpath import HiddenApi
     from .java_resources import Resources
 
 FUTURE = 10000
@@ -111,6 +112,11 @@ class JavaInfo:
     is_stub: Optional[bool] = None  # None if Soong doesn't know
     renames: Dict[str, str] = field(default_factory=dict)
     dex_jar: str = ""
+    boot_dex_jar: str = ""  # without what it says on who may use it
+    uncompressed_dex: bool = False
+    classes_jars: List[str] = field(default_factory=list)  # with the annotations that this comes from
+    boot_profile: str = ""
+    hidden_api: Optional["HiddenApi"] = None
     output: str = ""
     manifest: str = ""
     generated: List[str] = field(default_factory=list)  # .srcjar files
@@ -526,6 +532,10 @@ class JavaModule:
 
     def encode_dex(self, jar: str, uncompressed: bool) -> str:
         """Puts into a jar of the boot class path who may use what: see hiddenAPIEncodeDex()."""
+        info = self.info
+        info.boot_dex_jar, info.uncompressed_dex = jar, uncompressed
+        info.classes_jars = info.jars[:1] + [
+            p for kind, _, _, other, _ in self.deps if kind == "hidden api annotations" and other for p in other.jars]
         if self.module.name not in self.java.boot_jars:
             return jar
         output = self.out("hiddenapi", os.path.basename(jar))

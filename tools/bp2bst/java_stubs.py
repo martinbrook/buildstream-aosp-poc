@@ -76,8 +76,8 @@ class ApiLibrary(JavaModule):
         if rules:
             self.jarjar(compiled, jar, rules)
         output = self.add("merge_zips", self.out(name, f"{name}.jar"), [compiled] + found.get("static lib", []))
-        info.dex_jar = self.encode_dex(self.dex(output, flags.boot_classpath, False), True)
         info.header_jars = info.local_header_jars = info.jars = info.jars_with_resources = [output]
+        info.dex_jar = self.encode_dex(self.dex(output, flags.boot_classpath, False), True)
         info.unrenamed_header_jar = info.output = output
         info.static_header_jars = info.static_repackaged_header_jars = info.static_jars = DepSet([output])
         info.is_stub = True
@@ -380,8 +380,10 @@ class SdkLibrary(JavaModule):
         implementation = None if self.properties.bool("api_only") else self.resolver.find(f"{name}.impl", self.module)
         if implementation is not None:
             found = self.java.info(implementation, self.variant)
-            for key in ("header_jars", "jars", "jars_with_resources", "generated", "dex_jar", "output"):
+            for key in ("header_jars", "jars", "jars_with_resources", "generated", "dex_jar", "output",
+                        "boot_dex_jar", "uncompressed_dex"):
                 setattr(info, key, getattr(found, key))
+            info.classes_jars = found.jars
         for scope in API_SCOPES.values():
             stubs = self.resolver.find(f"{name}.stubs.source{scope.suffix}", self.module)
             if stubs is None:

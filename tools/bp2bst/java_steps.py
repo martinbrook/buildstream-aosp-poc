@@ -76,6 +76,8 @@ RULES: Dict[str, Tuple[str, Optional[str]]] = {
     "generateMetalavaFlagConfigRule": (f"{BIN}/aconfig-to-metalava-flags $args $in > $out", None),
     "generate_overlay_manifest": (f"python3 {RRO_MANIFEST} --package-info $in --partition $partition "
                                   "--priority $priority -o $out", None),
+    "hiddenAPIGenerateCSV": (f"{JAVA_PATH} {BIN}/class2nonsdklist --stub-api-flags $stubAPIFlags $in $outFlag $out", None),
+    "hiddenAPIGenerateIndex": (f"{BIN}/merge_csv --zip_input --key_field signature --output=$out $in", None),
     "hiddenAPIEncodeDex": (
         f'rm -rf $tmpDir && mkdir -p $tmpDir/dex-output && {BIN}/zipsync -d $tmpDir/dex-input -f "classes*.dex" $in && '
         "for f in $$(find $tmpDir/dex-input -maxdepth 1 -name 'classes*.dex' | sort); do "

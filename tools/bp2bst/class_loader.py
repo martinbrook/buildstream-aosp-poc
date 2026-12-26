@@ -43,7 +43,7 @@ class ClassLoaderContexts:
         return self._contexts[key]
 
     def _find(self, module: TreeModule, variant: CcVariant) -> List[Context]:
-        if module.type not in JAVA_TYPES - OTHER_TYPES or not variant.target.is_device:
+        if module.type not in (JAVA_TYPES - OTHER_TYPES) | {"sdk_library_xml"} or not variant.target.is_device:
             return []
         own = self.resolver.properties(module, variant.target)
         required, optional = own.strings("uses_libs"), own.strings("optional_uses_libs")

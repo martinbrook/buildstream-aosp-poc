@@ -22,7 +22,9 @@ from .generators import (
     one_line)
 from .git_tree import GitTree
 from .java_actions import JavaActions
+from .java_classpath import HIDDEN_API_FILES
 from .java_deps import BINARY_TYPES as JAVA_BINARY_TYPES, JAVA_TYPES
+from .java_module import FRAMEWORK_AIDL, HIDDEN_API_FLAGS, NON_UPDATABLE_FRAMEWORK_AIDL
 from .java_steps import UNUSED, UNUSED_ON_HOST, step_of, tools_of
 from .other_deps import GENRULE_TYPES
 from .properties import Properties
@@ -41,6 +43,10 @@ PY_RUN = ("import runpy, sys; del sys.path[0], sys.argv[0]; main = sys.argv.pop(
           "runpy._run_module_as_main(main, alter_argv=False)")
 API_LEVELS = "out/soong/api_levels.json"
 NDK_SYSROOT = "out/soong/ndk/sysroot"  # an element of its own has the headers in it
+FRAMEWORK_AIDL_FILES = {
+    FRAMEWORK_AIDL: ["android_stubs_current", "android_test_stubs_current", "android_system_stubs_current"],
+    NON_UPDATABLE_FRAMEWORK_AIDL: ["android_module_lib_stubs_current"]}
+LATE = "with-hidden-api"  # the part of a module that needs the lists of the hidden API
 BUILD_NUMBER = "out/soong/build_number.txt"  # goes into some of the programs
 
 # What the elements written by hand contain
@@ -129,6 +135,8 @@ def ninja_path(path: str) -> str:
 
 
 class Elements:
+    """Works out the elements for modules, and writes them."""
+
     def __init__(self, actions: Actions, java: JavaActions, files: GitTree, clang_dir: str, group: str = "android"):
         self.actions, self.java = actions, java
         self.group = group  # the directory for the elements
@@ -138,9 +146,16 @@ class Elements:
         self.generators = Generators(self.flags, self._tool)
         self.clang = f"{clang_dir}/bin"
         self._owners: Dict[str, Tuple[Optional[TreeModule], CcVariant]] = {}
-        self._ndk_files: Dict[str, str] = {}
+        self._elsewhere: Dict[str, str] = {}  # files outside of the directory of what makes them
         self._watch_directories()
-        self._owners[NDK_SYSROOT] = None, NO_VARIANT
+        self._late: Dict[str, Recipe] = {}
+        self._others = {NDK_SYSROOT: self.generators.ndk_headers}  # what no module makes
+        for path, libraries in FRAMEWORK_AIDL_FILES.items():
+            self._others[path] = functools.partial(self._framework_aidl, path, libraries)
+        boot = self.resolver.tree.find("platform-bootclasspath")
+        if boot is not None:
+            directory = self.flags.out_dir(boot, self.flags.device_common)
+            self._elsewhere.update(dict.fromkeys(HIDDEN_API_FILES, directory))
         self.recipes: Dict[str, Recipe] = {}
         self._headers: Dict[str, List[str]] = {}
         self._crates: Dict[str, Dict[str, None]] = {}  # the sources that each element for a crate has
@@ -161,14 +176,14 @@ class Elements:
         def owned_ndk_file(module: TreeModule, variant: CcVariant, name: str) -> str:
             path = ndk_file(module, variant, name)
             self._owners.setdefault(original(module, variant), (module, variant))
-            self._ndk_files[path] = original(module, variant)
+            self._elsewhere[path] = original(module, variant)
             return path
 
         self.flags.ndk_file = owned_ndk_file
 
     def _owner(self, path: str) -> Optional[str]:
-        path = self._ndk_files.get(path, path)
-        while path and path not in self._owners:
+        path = self._elsewhere.get(path, path)
+        while path and path not in self._owners and path not in self._others:
             path = path.rpartition("/")[0]
         return path or None
 
@@ -182,21 +197,22 @@ class Elements:
             if directory in self.recipes or directory in self.unsupported:
                 continue
             try:
-                recipe = self._recipe(*self._owners[directory])
+                recipe = (self._others[directory]() if directory in self._others else
+                          self._late[directory] if directory in self._late else self._recipe(*self._owners[directory]))
             except Unsupported as error:
                 self.unsupported[directory] = str(error)
                 continue
             self.recipes[directory] = recipe
             pending += self._needed(directory, recipe)
+            if f"{directory}/{LATE}" in self._late:
+                pending.append(f"{directory}/{LATE}")
 
     def _needed(self, directory: str, recipe: Recipe) -> List[str]:
         paths = [p for s in recipe.steps for p in s.ins] + recipe.uses + recipe.include_dirs + recipe.runtime
         owners = [self._owner(p) for p in unique(paths) if p.startswith("out/")]
         return [o for o in unique(owners) if o and o != directory]
 
-    def _recipe(self, module: Optional[TreeModule], variant: CcVariant) -> Recipe:
-        if module is None:
-            return self.generators.ndk_headers()
+    def _recipe(self, module: TreeModule, variant: CcVariant) -> Recipe:
         properties = self.resolver.properties(module, variant.target)
         if module.type in CC_TYPES | {"ndk_library"}:
             return self._native(module, properties, variant)
@@ -262,7 +278,7 @@ class Elements:
                 self._add_options(recipe, flags.link())
             recipe.steps.append(step)
         self._generated_sources(module, properties, variant, recipe)
-        if build.output in self._ndk_files:
+        if build.output in self._elsewhere:
             # That is a place outside of the output directory, so make it there and copy it
             made = self.flags.out_dir(module, variant, "ndk", os.path.basename(build.output))
             for step in recipe.steps:
@@ -418,6 +434,38 @@ class Elements:
                 recipe.steps.append(step)
         if not variant.target.is_device and (module.type in JAVA_BINARY_TYPES or module.name in JAVA_TOOLS):
             self._install_java(module, properties, variant, info.output, recipe)
+        if module.name != "platform-bootclasspath":
+            self._split(self.flags.out_dir(module, variant), recipe)
+        return recipe
+
+    def _split(self, directory: str, recipe: Recipe):
+        """Have an element of its own for what needs the lists of the hidden API, as these are made from the classes."""
+        late, steps = {HIDDEN_API_FLAGS}, Recipe()
+        for step in recipe.steps:
+            if late.intersection(step.ins):
+                late.update(step.outs)
+                steps.steps.append(step)
+        if steps.steps:
+            recipe.steps = [s for s in recipe.steps if s not in steps.steps]
+            owner = f"{directory}/{LATE}"
+            self._late[owner] = steps
+            self._owners[owner] = self._owners[directory]
+            self._elsewhere.update((p, owner) for s in steps.steps for p in s.outs)
+
+    def _framework_aidl(self, output: str, libraries: List[str]) -> Recipe:
+        """The parcelables in the API, for modules with AIDL files. See createFrameworkAidl() in java/sdk.go."""
+        recipe, parts = Recipe(), []
+        for name in libraries:
+            module = self.resolver.tree.find(name)
+            if module is None:
+                raise Unsupported(f"library {name}")
+            tool = self._tool("sdkparcelables", module)
+            for jar in self.java.info(module, self.flags.device_common).header_jars:
+                part = f"out/soong/aidl/{os.path.splitext(os.path.basename(jar))[0]}.aidl"
+                recipe.steps.append(Step(f"PATH={JDK}/bin:$PATH {HOST_OUT}/bin/sdkparcelables {jar} {part} "
+                                         "--guarantee_stable", [part], [jar, tool, f"{JDK}/bin/java"]))
+                parts.append(part)
+        recipe.steps.append(Step(f"cat {' '.join(parts)} | sort -u > {output}", [output], parts))
         return recipe
 
     def _install_java(self, module, properties: Properties, variant: CcVariant, output: str, recipe: Recipe):
@@ -708,7 +756,7 @@ class Elements:
 
     @functools.lru_cache(maxsize=None)
     def element_name(self, directory: str) -> str:
-        """For a directory below out/."""
+        """For a directory below out/, or a file that has an element of its own."""
         name = f"{self.group}/modules/" + os.path.relpath(directory, INTERMEDIATES)
         if len(name) > MAX_NAME:
             # BuildStream makes one directory name of it, which file systems limit to 255 bytes
