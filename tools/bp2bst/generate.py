@@ -68,6 +68,21 @@ class Settings:
     # What the boot image to test ART with has besides the boot class path: see art/build/boot
     art_test_jars: List[str] = field(
         default_factory=lambda: ["platform:core-icu4j-host", "platform:conscrypt-host"])
+    # Resources of apps: which of them to keep, and the directories with changes to them
+    aapt_config: List[str] = field(default_factory=list)
+    aapt_preferred_config: str = ""
+    apps_version_name: str = ""
+    platform_version_name: str = ""
+    device_overlays: List[str] = field(default_factory=list)
+    product_overlays: List[str] = field(default_factory=list)
+    enforce_rro_targets: List[str] = field(default_factory=list)
+    enforce_rro_excluded: List[str] = field(default_factory=list)
+    app_certificate: str = ""
+    uncompress_privileged_dex: bool = True
+    # From patterns for names of modules, as in "SystemUI:com.example.systemui"
+    manifest_package_names: List[str] = field(default_factory=list)
+    certificate_overrides: List[str] = field(default_factory=list)
+    package_name_overrides: List[str] = field(default_factory=list)
     # Glob patterns relative to root, can be replaced for tests
     find: Optional[Callable[[str], List[str]]] = None
 

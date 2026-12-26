@@ -17,6 +17,7 @@ from .tree import TreeModule
 
 if TYPE_CHECKING:
     from .java_actions import JavaActions
+    from .java_resources import Resources
 
 FUTURE = 10000
 LAMBDA_STUBS = "prebuilts/sdk/tools/core-lambda-stubs.jar"
@@ -34,12 +35,17 @@ METALAVA_VM = (
 class DepSet:
     """Paths of a module and of those that it needs, as in blueprint/depset."""
 
-    def __init__(self, direct: Iterable[str] = (), transitive: Iterable["DepSet"] = (), last: bool = False):
+    def __init__(self, direct: Iterable = (), transitive: Iterable["DepSet"] = (), last: bool = False,
+                 topological: bool = False):
         self.direct, self.transitive = list(direct), list(transitive)
-        self.last = last  # those of the module itself come after the others: POSTORDER
-        self._list: Optional[List[str]] = None
+        self.topological = topological  # what others need comes after all of those: TOPOLOGICAL
+        self.last = last or topological  # those of the module itself come after the others: POSTORDER
+        if topological:
+            self.direct.reverse()
+            self.transitive.reverse()
+        self._list: Optional[list] = None
 
-    def to_list(self) -> List[str]:
+    def to_list(self) -> list:
         if self._list is None:
             result: Dict[str, None] = {}
             seen: Set[int] = set()
@@ -55,7 +61,7 @@ class DepSet:
                     result.update(dict.fromkeys(node.direct))
 
             visit(self)
-            self._list = list(result)
+            self._list = list(reversed(result)) if self.topological else list(result)
         return list(self._list)
 
 
@@ -108,6 +114,9 @@ class JavaInfo:
     output: str = ""
     manifest: str = ""
     generated: List[str] = field(default_factory=list)  # .srcjar files
+    resources: Optional["Resources"] = None
+    flag_files: List[str] = field(default_factory=list)  # the flags that resources can depend on
+    jni_packages: List[str] = field(default_factory=list)  # with native libraries of an .aar
     tagged: Dict[str, List[str]] = field(default_factory=dict)  # other files, by their tags
     actions: List[Action] = field(default_factory=list)
 
@@ -170,6 +179,7 @@ class JavaModule:
         self.info = JavaInfo()
         self.stem = properties.string("stem") or module.name
         self.jar_name = f"{self.stem}.jar"
+        self.is_app = module.type == "android_app"
 
     def out(self, *parts: str) -> str:
         return self.flags.out_dir(self.module, self.variant, *parts)
@@ -196,9 +206,8 @@ class JavaModule:
         """The kind of each dependency, with the module and what it has: jars or, if it's not of Java, files."""
         result = []
         for dep in self.resolver.deps(self.module, self.variant):
-            if dep.kind in ("required", "lint check", "source", "uses library"):
-                if dep.kind != "uses library":
-                    continue
+            if dep.kind in ("required", "lint check", "source"):
+                continue
             found, variant = self.resolver.resolve(self.module, self.variant, dep)
             if found is None:
                 continue
@@ -368,7 +377,7 @@ class JavaModule:
         options = [o for o in options if o not in ("--debug", "--release")]
         if debug:
             options.append("--debug")
-        elif release or not self.optimized and (self.module.type == "android_app" or (
+        elif release or not self.optimized and (self.is_app or (
                 self.java.release_flag("RELEASE_D8_RELEASE_MODE_BY_DEFAULT") and self.module.type != "java_test")):
             options.append("--release")
         platform = self.sdk_version[0] in ("core_platform", "test", "test_frameworks_core", "private")
@@ -379,7 +388,7 @@ class JavaModule:
             options.append("--verbose-synthetic-names")
         options.insert(0, "-JDcom.android.tools.r8.enableListIterationRewriting=1")
         if level == FUTURE:
-            level, platform = int(self.java.settings.platform_sdk_version_full.partition(".")[0]), True
+            level = int(self.java.settings.platform_sdk_version_full.partition(".")[0])
         return options + [f"--min-api {level}"] + ["--android-platform-build"] * platform
 
     @functools.cached_property
@@ -388,7 +397,7 @@ class JavaModule:
         own = self.properties.group("optimize")
         disabled = self.properties.bool("is_stubs_module") or (
             own.bool("force_disabled_with_source_stubs") and not self.java.settings.build_from_text_stub)
-        return not disabled and own.bool("enabled", self.module.type == "android_app")
+        return not disabled and own.bool("enabled", self.is_app)
 
     def _dex_values(self, uncompressed: bool) -> Dict[str, str]:
         return {
@@ -416,7 +425,7 @@ class JavaModule:
             profile: List[str]):
         """See r8Flags()."""
         own, flag = self.properties.group("optimize"), self.java.release_flag
-        app = self.module.type == "android_app"
+        app = self.is_app
         stable = self.sdk_version[0] not in ("core_platform", "test", "test_frameworks_core", "private")
         first = []
         if not stable or self.sdk_version[0] == "system-server":

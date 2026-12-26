@@ -24,16 +24,20 @@ from .variants import Target
 
 # The variables that from_soong_variables() uses, without the build flags, which come from the release configuration
 VARIABLES = [
-    "AAPTCharacteristics", "AfdoProfiles", "Always_use_prebuilt_sdks", "ApexBootJars", "BoardSepolicyVers", "BootJars",
-    "BuildFromSourceStub", "CFIExcludePaths", "CFIIncludePaths", "CrossHost", "CrossHostArch", "CrossHostSecondaryArch",
-    "Debuggable", "DeviceArch", "DeviceArchVariant", "DeviceCpuVariant", "DeviceKernelHeaders",
-    "DeviceMaxPageSizeSupported", "DeviceNoBionicPageSizeMacro", "DeviceSecondaryArch",
-    "DeviceSecondaryArchVariant", "DeviceSecondaryCpuVariant", "EnableCFI", "Eng", "HostArch", "HostSecondaryArch",
-    "MemtagHeapAsyncIncludePaths", "MemtagHeapExcludePaths", "MemtagHeapSyncIncludePaths",
-    "NativeBridgeArch", "NativeBridgeArchVariant", "NativeBridgeCpuVariant", "NativeBridgeSecondaryArch",
-    "NativeBridgeSecondaryArchVariant", "NativeBridgeSecondaryCpuVariant", "PlatformSepolicyCompatVersions",
-    "Platform_sdk_extension_version", "Platform_sdk_version_full", "ReleaseAconfigValueSets", "SanitizeDevice", "Shipping_api_level",
-    "SelinuxIgnoreNeverallows", "Unbundled_build", "VendorApiLevel", "VendorVars", "VendorVarTypes",
+    "AAPTCharacteristics", "AAPTConfig", "AAPTPreferredConfig", "AfdoProfiles", "Always_use_prebuilt_sdks",
+    "ApexBootJars", "AppsDefaultVersionName", "BoardSepolicyVers", "BootJars", "BuildFromSourceStub",
+    "CertificateOverrides", "CFIExcludePaths", "CFIIncludePaths", "CrossHost", "CrossHostArch",
+    "CrossHostSecondaryArch", "Debuggable", "DefaultAppCertificate", "DeviceArch", "DeviceArchVariant",
+    "DeviceCpuVariant", "DeviceKernelHeaders", "DeviceMaxPageSizeSupported", "DeviceNoBionicPageSizeMacro",
+    "DeviceResourceOverlays", "DeviceSecondaryArch", "DeviceSecondaryArchVariant", "DeviceSecondaryCpuVariant",
+    "EnableCFI", "EnforceRROExcludedOverlays", "EnforceRROTargets", "Eng", "HostArch", "HostSecondaryArch",
+    "ManifestPackageNameOverrides", "MemtagHeapAsyncIncludePaths", "MemtagHeapExcludePaths",
+    "MemtagHeapSyncIncludePaths", "NativeBridgeArch", "NativeBridgeArchVariant", "NativeBridgeCpuVariant",
+    "NativeBridgeSecondaryArch", "NativeBridgeSecondaryArchVariant", "NativeBridgeSecondaryCpuVariant",
+    "PackageNameOverrides", "Platform_sdk_extension_version", "Platform_sdk_version_full", "Platform_version_name",
+    "PlatformSepolicyCompatVersions", "ProductResourceOverlays", "ReleaseAconfigValueSets", "SanitizeDevice",
+    "SelinuxIgnoreNeverallows", "Shipping_api_level", "Unbundled_build", "UncompressPrivAppDex", "VendorApiLevel",
+    "VendorVars", "VendorVarTypes",
 ]
 
 ARCHES_64_BIT = {"arm64", "riscv64", "x86_64"}
@@ -129,6 +133,19 @@ def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, An
         page_size_macro=not variables.get("DeviceNoBionicPageSizeMacro"),
         kernel_headers=variables.get("DeviceKernelHeaders") or [],
         platform_sdk_version_full=str(variables.get("Platform_sdk_version_full") or ""),
+        aapt_config=variables.get("AAPTConfig") or [],
+        aapt_preferred_config=variables.get("AAPTPreferredConfig") or "",
+        apps_version_name=variables.get("AppsDefaultVersionName") or "",
+        platform_version_name=variables.get("Platform_version_name") or "",
+        device_overlays=variables.get("DeviceResourceOverlays") or [],
+        product_overlays=variables.get("ProductResourceOverlays") or [],
+        enforce_rro_targets=variables.get("EnforceRROTargets") or [],
+        enforce_rro_excluded=variables.get("EnforceRROExcludedOverlays") or [],
+        app_certificate=variables.get("DefaultAppCertificate") or "",
+        uncompress_privileged_dex=bool(variables.get("UncompressPrivAppDex")),
+        manifest_package_names=variables.get("ManifestPackageNameOverrides") or [],
+        certificate_overrides=variables.get("CertificateOverrides") or [],
+        package_name_overrides=variables.get("PackageNameOverrides") or [],
         platform_sdk_extension_version=int(variables.get("Platform_sdk_extension_version") or 0),
     )
     return Product(_targets(variables), config, soong_config, settings)

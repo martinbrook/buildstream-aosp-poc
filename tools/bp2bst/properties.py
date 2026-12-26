@@ -143,6 +143,14 @@ class Properties:
         result._target = self._target
         return result
 
+    def replaced(self, others: "Properties") -> "Properties":
+        """A copy with the values of others, where they have one."""
+        names = {p.name for p in others.map.properties}
+        result = self.of(ast.MapExpr([p for p in self.map.properties if p.name not in names or p.name == "name"]
+                                     + [p for p in others.map.properties if p.name not in ("name", "base")]))
+        result._target = self._target
+        return result
+
     def group(self, name: str) -> "Properties":
         """The properties in a map, such as those in static: { ... }."""
         return self.of(self.map.get(name))

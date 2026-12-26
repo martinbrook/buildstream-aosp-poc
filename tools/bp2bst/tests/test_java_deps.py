@@ -70,7 +70,7 @@ class JavaDepsTest(unittest.TestCase):
         self.assertEqual(deps["jni"], {"j": "android_x86_64_sdk_shared"})
         self.assertEqual(deps["source"], {"key": ""})
         self.assertEqual(deps["framework resources"], {"framework-res": None})
-        self.assertIn("android.test.base", deps["uses library"])
+        self.assertIn("android.test.base", deps["compat library"])
         self.assertEqual(self._deps(text, name="y")["overridden"], {"x": "android_common_y"})
 
     def test_fragment(self):

@@ -2,6 +2,8 @@
 release_config: cp4a
 build_variant: userdebug
 AAPTCharacteristics: default
+AAPTConfig:
+- en_US,af_ZA,am_ET,ar_EG,ar_XB,as_IN,az_AZ,be_BY,bg_BG,bn_BD,bs_BA,ca_ES,cs_CZ,da_DK,de_DE,el_GR,en_AU,en_CA,en_GB,en_IN,en_XA,es_ES,es_US,et_EE,eu_ES,fa_IR,fi_FI,fr_CA,fr_FR,gl_ES,gu_IN,hi_IN,hr_HR,hu_HU,hy_AM,in_ID,is_IS,it_IT,iw_IL,ja_JP,ka_GE,kk_KZ,km_KH,kn_IN,ko_KR,ky_KG,lo_LA,lt_LT,lv_LV,mk_MK,ml_IN,mn_MN,mr_IN,ms_MY,my_MM,nb_NO,ne_NP,nl_NL,or_IN,pa_IN,pl_PL,pt_BR,pt_PT,ro_RO,ru_RU,si_LK,sk_SK,sl_SI,sq_AL,sr_Latn_RS,sr_RS,sv_SE,sw_TZ,ta_IN,te_IN,th_TH,tl_PH,tr_TR,uk_UA,ur_PK,uz_UZ,vi_VN,zh_CN,zh_HK,zh_TW,zu_ZA,en_XC,
 AfdoProfiles:
 - keystore2://toolchain/pgo-profiles/sampling:keystore2
 - libandroid_runtime://toolchain/pgo-profiles/sampling:libandroid_runtime
@@ -71,6 +73,7 @@ ApexBootJars:
 - com.android.virt:framework-virtualization
 - com.android.webapp:framework-webapp
 - com.android.wifi:framework-wifi
+AppsDefaultVersionName: '17'
 BoardSepolicyVers: '202604'
 BootJars:
 - com.android.art:core-oj
@@ -122,7 +125,11 @@ DeviceArchVariant: armv8-a
 DeviceCpuVariant: cortex-a53
 DeviceMaxPageSizeSupported: '16384'
 DeviceNoBionicPageSizeMacro: true
+DeviceResourceOverlays:
+- device/google/cuttlefish/shared/phone/overlay
 EnableCFI: true
+EnforceRROTargets:
+- '*'
 Eng: false
 HostArch: x86_64
 HostSecondaryArch: x86
@@ -139,6 +146,9 @@ MemtagHeapAsyncIncludePaths:
 - system/bpf
 - system/netd/netutil_wrappers
 - system/netd/server
+Platform_sdk_extension_version: 24
+Platform_sdk_version_full: '37.2'
+Platform_version_name: '17'
 PlatformSepolicyCompatVersions:
 - '31.0'
 - '32.0'
@@ -146,8 +156,6 @@ PlatformSepolicyCompatVersions:
 - '34.0'
 - '202404'
 - '202504'
-Platform_sdk_extension_version: 24
-Platform_sdk_version_full: '37.2'
 ReleaseAconfigValueSets:
 - aconfig_value_set-platform_build_release-ap3a
 - aconfig_value_set-platform_build_release-ap4a
@@ -170,6 +178,7 @@ ReleaseAconfigValueSets:
 SelinuxIgnoreNeverallows: false
 Shipping_api_level: '37'
 Unbundled_build: false
+UncompressPrivAppDex: true
 VendorApiLevel: '202604'
 VendorVars:
   ANDROID:

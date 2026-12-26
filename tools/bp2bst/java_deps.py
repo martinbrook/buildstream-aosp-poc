@@ -172,7 +172,7 @@ class JavaResolver(NativeResolver):
         targets = [t for t in self.targets if t.is_device == device and not t.host_cross and not t.native_bridge]
         return choose_targets("first", targets, False)[0]
 
-    def _app_targets(self, module: TreeModule, properties: Properties, variant: CcVariant) -> List[Target]:
+    def app_targets(self, module: TreeModule, properties: Properties, variant: CcVariant) -> List[Target]:
         """The architectures that an app has native code for."""
         device = variant.target.is_device
         own = properties.target("android" if device else "host").string("compile_multilib")
@@ -307,8 +307,8 @@ class JavaResolver(NativeResolver):
     def _uses_library(self, module: TreeModule, properties: Properties, compat: bool) -> List[Dep]:
         names = properties.strings("uses_libs")
         names += [n for n in properties.strings("optional_uses_libs") if self.find(n, module) is not None]
-        return [Dep("uses library", n) for n in
-                names + (COMPAT_LIBRARIES + OPTIONAL_COMPAT_LIBRARIES if compat else [])]
+        return [Dep("uses library", n) for n in names] + [
+            Dep("compat library", n) for n in (COMPAT_LIBRARIES + OPTIONAL_COMPAT_LIBRARIES if compat else [])]
 
     def _uses_library_of(self, module: TreeModule, properties: Properties, libs: List[str]) -> List[Dep]:
         """The implementations of the shared libraries that a module only has the stubs of."""
@@ -351,7 +351,7 @@ class JavaResolver(NativeResolver):
         result = self._uses_library(module, properties, False) + self._module(module, properties, variant)
         result.append(Dep("header jar", properties.string("header_jar_override").lstrip(":")))
         if module.type == "java_test_host":
-            for target in self._app_targets(module, properties, variant):
+            for target in self.app_targets(module, properties, variant):
                 result += [Dep("data", n, target=target) for n in properties.strings("data_native_bins")]
                 result += [Dep("jni", n, "shared", target=target) for n in properties.strings("jni_libs")]
             devices = [t for t in self.targets if t.is_device and not t.native_bridge]
@@ -417,7 +417,7 @@ class JavaResolver(NativeResolver):
             "vendor", "proprietary", "soc_specific", "device_specific", "product_specific"))
         embeds = properties.bool("use_embedded_native_libs") or properties.bool("updatable") \
             or module.type != "android_app"
-        for target in self._app_targets(module, properties, variant):
+        for target in self.app_targets(module, properties, variant):
             result += [Dep("jni", n, "shared", target=target, sdk=use_sdk and embeds and not unbundled)
                        for n in properties.strings("jni_libs")]
         result += [Dep("instrumentation for", properties.string("instrumentation_for"))]
