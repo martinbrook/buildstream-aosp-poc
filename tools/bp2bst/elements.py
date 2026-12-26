@@ -82,6 +82,7 @@ PROVIDED = {
         "extract_jar_packages", "merge_zips", "package_check", "soong_zip", "split_zips", "zip2zip", "zipsync")},
     f"{HOST_OUT}/bin/kernel_modules_builder": "android-tools/packaging-tools.bst",
     **{f"{HOST_OUT}/bin/{name}": "android-tools/licence-tools.bst" for name in ("build_license_metadata", "htmlnotice")},
+    f"{HOST_OUT}/bin/textnotice": "android-tools/textnotice.bst",
     "/bin/": "android-tools/apexer-commands.bst",
     API_LEVELS: "android-tools/base.bst",
     BUILD_NUMBER: "android-tools/base.bst",
@@ -327,7 +328,7 @@ class Elements:
                   "hidl_gen_rule": self.generators.hidl_gen_rule, "xsd_config": self.generators.xsd_config,
                   "sysprop_java_gen_rule": self.generators.sysprop_java,
                   "java_system_features_srcs": self.generators.system_features,
-                  "gen_notice": self.generators.notice,
+                  "gen_notice": lambda m: Recipe([self.licenses.text(m, self.flags.outputs(m, variant)[0])]),
                   "llvm_tblgen": self.generators.tblgen, "clang_tblgen": self.generators.tblgen}
         if module.type in simple:
             return simple[module.type](module)

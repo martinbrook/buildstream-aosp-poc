@@ -15,7 +15,7 @@ from typing import Callable, Dict, Iterable, List, Set, Tuple
 
 from .cc_deps import BIONIC, CC_TYPES, CcVariant
 from .cc_flags import NO_VARIANT, CcFlags
-from .generators import HOST_OUT, Step
+from .generators import HOST_OUT, Step, Unsupported
 from .git_tree import GitTree
 from .java_deps import APP_TYPES, JAVA_TYPES
 from .rust_deps import RUST_TYPES
@@ -208,6 +208,32 @@ class Licenses:
         prefixes = " ".join(f"--strip_prefix {p}" for p in strip)
         return self._read(module, "htmlnotice", directory, output, [own, *parts], lines,
                           f"--product {module.name} {prefixes} {root}")
+
+    def text(self, module: TreeModule, output: str) -> Step:
+        """The licences of some libraries: see gen_notice.go."""
+        variant, product = self.flags.device_common, f"out/target/product/{self.resolver.settings.variables['DeviceName']}"
+        directory, names = os.path.join(os.path.dirname(output), "licenses"), []
+        used, lines, roots = [], [], []
+        for name in self.resolver.properties(module, variant.target).strings("for"):
+            found = self.resolver.find(name, module)
+            if found is None:
+                raise Unsupported(f"notice for {name}")
+            names.append(name)
+            own = self.resolver.properties(found, variant.target)
+            parts = self._made_of([(found, variant)])
+            paths = self._paths(f"{directory}/{name}", parts)
+            # The page names what has no package by this directory
+            root = f"{directory}/{name}/{os.path.basename(self.flags.out_dir(found, variant))}/meta_lic"
+            jars = [f"out/host/linux-x86/framework/{name}-hostdex.jar"] * own.bool("hostdex")
+            jars.append(f"{product}/system/framework/{name}.jar")
+            itself = self._part(found, variant)
+            used += [itself, *parts]
+            lines += [*map(self._write, paths, parts), self._write(
+                root, itself, [*(f"-d {p}" for p in paths), *(f"-i {p}" for p in jars)])]
+            roots.append(root)
+        prefixes = f"--strip_prefix {product}/ --strip_prefix out/"
+        return self._read(module, "textnotice", directory, output, used, lines,
+                          f"--product {names[0]} {prefixes} {' '.join(roots)}")
 
     @staticmethod
     def _paths(directory: str, parts: List[Part]) -> List[str]:

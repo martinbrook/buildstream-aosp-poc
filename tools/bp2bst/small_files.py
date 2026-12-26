@@ -56,7 +56,7 @@ CLANG_ARCHES = {"arm64": "aarch64", "x86": "i686"}
 # What gen_build_prop.py expects of the settings of the product, and reads whether it is there or not
 PRODUCT_LISTS = ["BuildVersionTags", "DeviceAbi", "OemProperties", "ProductDefaultWifiChannels", "ProductLocales",
                  "SanitizeDevice", "Platform_version_active_codenames", "PRODUCT_ODM_PROPERTIES",
-                 "PRODUCT_SYSTEM_DEFAULT_PROPERTIES"]
+                 "PRODUCT_PROPERTY_OVERRIDES", "PRODUCT_SYSTEM_DEFAULT_PROPERTIES"]
 PRODUCT_TEXTS = [
     "AAPTCharacteristics", "AbOtaPartitions", "BoardPlatform", "BoardShippingApiLevel", "BootloaderBoardName",
     "BuildId", "BuildType", "DefaultAppCertificate", "DeviceAbiList", "DeviceAbiList32", "DeviceAbiList64",
@@ -416,7 +416,7 @@ class SmallFiles:
             theirs = found and self._properties(found, variant)
             if theirs and (theirs.group("llndk").string("symbol_file") or theirs.bool("is_llndk")):
                 suffix = f"-{CLANG_ARCHES.get(variant.target.arch, variant.target.arch)}-android"
-                names.append((theirs.string("stem") or name) + suffix * name.startswith("libclang_rt.") + ".so")
+                names.append((theirs.string("stem") or name + suffix * name.startswith("libclang_rt.")) + ".so")
         return Recipe(texts={self._output(module, variant): "\n".join(sorted(set(names))) + "\n"})
 
     def _sanitizer_libraries(self, module: TreeModule, own: Properties, variant: CcVariant) -> Recipe:

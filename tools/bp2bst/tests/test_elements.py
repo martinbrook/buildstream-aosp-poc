@@ -111,7 +111,7 @@ class ElementsTest(ProjectsTest):
     def _write(self, text, variant):
         tree = Tree()
         tree.add_files({"d": parse_string(text.replace("PLAIN", PLAIN))})
-        settings = Settings(find=self.files.find)
+        settings = Settings(find=self.files.find, variables={"DeviceName": "phone"})
         resolver = OtherResolver(tree, BuildConfig(), settings, [HOST, DEVICE])
         flags = CcFlags(resolver, NoDefaults())
         elements = Elements(Actions(flags, ""), JavaActions(flags, ""), self.files, "clang")
@@ -238,11 +238,16 @@ class ElementsTest(ProjectsTest):
         elements = self._write("""
             license { name: "l", license_text: ["LICENSE", "NOTICE"] }
             genrule { name: "x", out: ["o"], cmd: "touch $(out)" }
-            java_library { name: "j", srcs: ["A.java"] }
+            java_library { name: "j", srcs: ["A.java"], static_libs: ["k"], libs: ["m"], hostdex: true, licenses: ["l"] }
+            java_library { name: "k", srcs: ["K.java"], licenses: ["l2"] }
+            java_library { name: "m", srcs: ["M.java"], licenses: ["l3"] }
+            license { name: "l2", license_text: ["K"] } license { name: "l3", license_text: ["M"] }
             gen_notice { name: "n", for: ["j"], stem: "N", suffix: ".txt" }""", CcVariant(HOST))
-        step, = elements.generators.notice(elements.resolver.tree.find("n")).steps
+        step, = elements._recipe(elements.resolver.tree.find("n"), elements.flags.device_common).steps
         self.assertEqual(step.outs, ["out/soong/.intermediates/d/n/android_common/N.txt"])
-        self.assertEqual(step.ins, ["d/LICENSE", "d/NOTICE"])
+        self.assertEqual([p for p in step.ins if p.startswith("d/")], ["d/K", "d/LICENSE", "d/NOTICE"])
+        self.assertIn("-i out/host/linux-x86/framework/j-hostdex.jar -i out/target/product/phone/", step.response)
+        self.assertEqual(step.directories, ("d/.git",))
 
     def test_unzip(self):
         elements = self._write("""

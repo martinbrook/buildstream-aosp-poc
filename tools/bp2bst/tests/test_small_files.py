@@ -72,14 +72,16 @@ class SmallFilesTest(unittest.TestCase):
         text, = self._recipe('product_config { name: "x" }').texts.values()
         config = json.loads(text)
         self.assertEqual((config["Platform_sdk_version"], config["ProductLocales"], config["Eng"]), ("37", [], False))
+        self.assertEqual(config["PRODUCT_PROPERTY_OVERRIDES"], [])
 
     def test_names_of_sanitizers(self):
         text, = self._recipe("""
-            llndk_libraries_txt { name: "x", deps: ["libclang_rt.asan", "libc", "other"] }
+            llndk_libraries_txt { name: "x", deps: ["libclang_rt.asan", "libclang_rt.scudo", "libc", "other"] }
+            cc_prebuilt_library_shared { name: "libclang_rt.scudo", stem: "own-name", llndk: { symbol_file: "a" } }
             cc_prebuilt_library_shared { name: "libclang_rt.asan", llndk: { symbol_file: "a" } }
             cc_library { name: "libc", llndk: { symbol_file: "a" } }
             cc_library { name: "other" }""").texts.values()
-        self.assertEqual(text, "libc.so\nlibclang_rt.asan-x86_64-android.so\n")
+        self.assertEqual(text, "libc.so\nlibclang_rt.asan-x86_64-android.so\nown-name.so\n")
 
     def test_metadata_of_interfaces(self):
         flags = self._flags("""
