@@ -32,6 +32,7 @@ from .other_deps import OtherResolver
 from .product import load_product
 from .rust_actions import Actions
 from .rust_deps import RUST_TYPES
+from .sepolicy import POLICY_TYPES
 
 
 # Stubs without any symbol, for which the linker refuses the version script. Nothing uses them, and Soong only plans them
@@ -62,6 +63,8 @@ def main():
                         help="all modules in C, C++ and Rust that the device needs, as android/native.bst")
     parser.add_argument("--java", action="store_true",
                         help="all modules in Java and Kotlin, and apps, that the device needs, as android/java.bst")
+    parser.add_argument("--packaging", action="store_true",
+                        help="the SELinux policy, and later the packages and images, as android/packaging.bst")
     parser.add_argument("--selection", action="store_true", help="those of android-modules.yaml")
     parser.add_argument("--checkout", action="store_true", help="get the files of AOSP first")
     parser.add_argument("--product-dir", default="products/aosp_cf_x86_64_only_phone")
@@ -87,7 +90,7 @@ def main():
             failed |= generate(args, files, parser)
         return failed
     args.group = "android"
-    return generate(args, files, parser) if args.modules or args.native or args.java else 0
+    return generate(args, files, parser) if args.modules or args.native or args.java or args.packaging else 0
 
 
 def generate(args, files: GitTree, parser: argparse.ArgumentParser) -> int:
@@ -122,11 +125,12 @@ def generate(args, files: GitTree, parser: argparse.ArgumentParser) -> int:
             parser.error(f"there is no {argument}")
         elements.add(module, variant)
     groups = {}
-    if args.native or args.java:
+    if args.native or args.java or args.packaging:
         target = resolver.common_target(device=True)
         graph = walk(resolver, [(m, CcVariant(target)) for m in tree.all_modules() if m.type == "android_device"])
         kinds = [("native", CC_TYPES | RUST_TYPES | BPF_TYPES | {"ndk_library"})] * args.native
-        for group, types in kinds + [("java", JAVA_TYPES)] * args.java:
+        kinds += [("java", JAVA_TYPES)] * args.java + [("packaging", POLICY_TYPES)] * args.packaging
+        for group, types in kinds:
             groups[group] = []
             for node in graph.deps:
                 module, variant = graph.modules[node], graph.variants[node]

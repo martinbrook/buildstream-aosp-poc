@@ -38,6 +38,32 @@ VARIABLES = [
     "PlatformSepolicyCompatVersions", "ProductCopyFiles", "ProductResourceOverlays", "ReleaseAconfigValueSets",
     "SanitizeDevice", "SelinuxIgnoreNeverallows", "Shipping_api_level", "StandaloneSystemServerJars", "SystemServerApps", "SystemServerJars", "Unbundled_build", "UncompressPrivAppDex", "VendorApiLevel",
     "VendorVars", "VendorVarTypes",
+    # For the policy, the packages and the images, by these names in Settings.variables
+    "BuildId", "Platform_display_version_name", "Platform_sdk_version", "Platform_sdk_codename",
+    "Platform_sdk_final", "Platform_base_sdk_extension_version", "Platform_version_active_codenames",
+    "Platform_version_all_preview_codenames", "Platform_security_patch", "Platform_preview_sdk_version",
+    "Platform_version_last_stable", "Platform_version_known_codenames", "BuildType", "DeviceName",
+    "DeviceProduct", "DeviceAbi", "NativeBridgeAbi", "DefaultSystemDevCertificate",
+    "MainlineSepolicyDevCertificates", "MainlineBluetoothSepolicyDevCertificates",
+    "MainlineNfcSepolicyDevCertificates", "ExtraVndkVersions", "DeviceSystemSdkVersions",
+    "Platform_systemsdk_versions", "DeviceCheckPrebuiltMaxPageSize", "BuildingVendorImage", "BuildingOdmImage",
+    "BuildingRecoveryImage", "BoardVendorSepolicyDirs", "SystemExtPublicSepolicyDirs",
+    "SystemExtPrivateSepolicyDirs", "BoardPlatform", "PlatformSepolicyVersion", "WithDexpreopt",
+    "ProductPrivateSepolicyDirs", "ProductSoongDefinedSystemImage", "DefaultApexPayloadType",
+    "BoardMoveRecoveryResourcesToVendorBoot", "BuildDebugfsRestrictionsEnabled",
+    "RequiresInsecureExecmemForSwiftshader", "ProductManufacturer", "ProductBrand", "ProductDevice",
+    "ProductModel", "CheckVendorSeappViolations", "ProductPropFiles", "VendorPropFiles", "EnableUffdGc",
+    "BoardAvbSystemAddHashtreeFooterArgs", "BoardAvbEnable", "ProductManifestFiles", "SystemExtManifestFiles",
+    "DeviceManifestFiles", "EnforceSELinuxTrebleLabeling", "BuildOTAPackage", "InternalBootconfig",
+    "DeviceAbiList", "DeviceAbiList64", "Dex2oatTargetCpuVariantRuntime", "Dex2oatTargetInstructionSetFeatures",
+    "ShippingApiLevel", "SystemBrand", "SystemDevice", "SystemManufacturer", "SystemModel", "SystemName",
+    "PRODUCT_SYSTEM_PROPERTIES", "PRODUCT_SYSTEM_EXT_PROPERTIES", "PRODUCT_VENDOR_PROPERTIES",
+    "PRODUCT_PRODUCT_PROPERTIES", "PRODUCT_DEFAULT_PROPERTY_OVERRIDES", "BootloaderBoardName",
+    "RecoveryPixelFormat", "AbOtaUpdater", "AbOtaPartitions", "UseDynamicPartitions", "VendorSecurityPatch",
+    "VendorImageFileSystemType", "UsesProductImage", "BoardSepolicyM4Defs", "BoardOdmSepolicyDirs",
+    "ProductPublicSepolicyDirs", "SystemExtSepolicyPrebuiltApiDirs", "ProductSepolicyPrebuiltApiDirs",
+    "BuildBrokenTrebleSyspropNeverallow", "BuildBrokenEnforceSyspropOwner", "BuildBrokenVendorPropertyNamespace",
+    "ClangCoverage", "GcovCoverage", "RestrictsAshmemUsage",
 ]
 
 ARCHES_64_BIT = {"arm64", "riscv64", "x86_64"}
@@ -111,6 +137,7 @@ def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, An
     if variables.get("Shipping_api_level"):
         config.product_variables["shipping_api_level"] = str(variables["Shipping_api_level"])
     settings = Settings(
+        variables=variables,
         aapt_characteristics=variables.get("AAPTCharacteristics") or "",
         build_from_text_stub=not variables.get("BuildFromSourceStub"),
         release_flags=flags,

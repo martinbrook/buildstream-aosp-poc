@@ -31,6 +31,7 @@ from .other_deps import GENRULE_TYPES
 from .properties import Properties
 from .rust_actions import Actions
 from .rust_deps import BINARY_TYPES as RUST_BINARY_TYPES, RUST_TYPES, SOURCE_TYPES
+from .sepolicy import POLICY_TYPES, SePolicy
 from .tree import TreeModule
 
 PYTHON = "prebuilts/build-tools/linux-x86/bin/py3-cmd"
@@ -163,6 +164,7 @@ class Elements:
         self.resolver = actions.resolver
         self.files = files
         self.generators = Generators(self.flags, self._tool)
+        self.sepolicy = SePolicy(self.flags, self._tool)
         self.clang = f"{clang_dir}/bin"
         self._owners: Dict[str, Tuple[Optional[TreeModule], CcVariant]] = {}
         self._elsewhere: Dict[str, str] = {}  # files outside of the directory of what makes them
@@ -271,6 +273,8 @@ class Elements:
             return self._genrule(module, properties, variant)
         if module.type in BPF_TYPES:
             return self.generators.bpf(module, properties, variant)
+        if module.type in POLICY_TYPES:
+            return self.sepolicy.recipe(module, variant)
         if module.type == "gensrcs":
             return self.generators.gensrcs(module, properties, variant, lambda srcs, outs: self._command(
                 module, properties, variant, srcs, outs))

@@ -272,6 +272,8 @@ class CcFlags:
         self._sources: Dict[Tuple[int, CcVariant], List[str]] = {}
         # Finds the files of a Java module with a tag like ".jar": see java_actions.py
         self.java_outputs: Optional[Callable[[TreeModule, CcVariant, str], List[str]]] = None
+        # The same for modules of other types: see sepolicy.py
+        self.file_types: Dict[str, Callable[[TreeModule, CcVariant, str], List[str]]] = {}
         self._globs: Dict[str, List[str]] = {}
 
     # ---- Files ---------------------------------------------------------------
@@ -321,6 +323,8 @@ class CcFlags:
             return []
         if self.java_outputs is not None and found.type in JAVA_TYPES | {"aconfig_declarations_group"}:
             return self.java_outputs(found, resolved, match[3] or "")
+        if found.type in self.file_types:
+            return self.file_types[found.type](found, resolved, match[3] or "")
         if found.type == "xsd_config" and (match[3] == "java" or module.type in JAVA_TYPES | {"filegroup"}):
             return [self.xsd_srcjar(found)]
         if found.type == "java_system_features_srcs" and match[3] == ".proguardFlagsFiles":
