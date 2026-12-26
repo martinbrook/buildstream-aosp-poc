@@ -129,6 +129,10 @@ Once Cuttlefish boots, the next step is to build `kw_arm64` with BuildStream. Th
 
 It is done when the files match the Soong build and the home screen comes up in the browser page and reacts to touch. It will be slower than Cuttlefish, because unkernel emulates the processor.
 
+A first look found the parts it takes from other projects, such as Mesa, the display composer, audio and key services, in `android-17.0.0_r2`. One flag setting and one source patch have to move along; the patch is in the network program loader (`NetBpfLoad.cpp`), because unkernel can't compile eBPF programs.
+
+**It needs disk space first.** The second Soong build needs much more than the 105 GB that were free on 26 December, so space has to be cleared or added before step 1.
+
 The Android Emulator would be another product of its own. It adds less, because it is x86_64 like Cuttlefish, so it is not planned.
 
 ## Possible follow-up project: Bazel
