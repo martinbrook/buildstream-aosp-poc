@@ -194,7 +194,7 @@ class ResourceModule(JavaModule):
 
         That includes what is in links to directories. Links to files are left out.
         """
-        links, result = self.java.settings.links(directory), []
+        links, result = self.java.settings.links_below(directory), []
         for path in self.flags.glob(f"{directory}/**/*"):
             if path in links:
                 result += [path + p.removeprefix(links[path]) for p in self._below(links[path])]

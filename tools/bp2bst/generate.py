@@ -101,13 +101,28 @@ class Settings:
     # Glob patterns relative to root, can be replaced for tests
     find: Optional[Callable[[str], List[str]]] = None
     # The symbolic links below a directory, with what they lead to
-    links: Callable[[str], Dict[str, str]] = field(default=lambda directory: {})
+    links: Optional[Callable[[str], Dict[str, str]]] = None
 
     def files(self, pattern: str) -> List[str]:
         if self.find:
             return self.find(pattern)
         found = glob.glob(os.path.join(self.root, pattern), recursive=True)
-        return sorted((os.path.relpath(p, self.root) for p in found if not os.path.isdir(p)), key=glob_order)
+        # Like Soong, this does not follow links to directories, but lists them as files
+        links = self.links_below(re.split(r"[*?\[]", pattern)[0].rpartition("/")[0]) if "**" in pattern else {}
+        paths = {os.path.relpath(p, self.root) for p in found if os.path.islink(p) or not os.path.isdir(p)}
+        return sorted((p for p in paths if not any(p.startswith(f"{d}/") for d in links)), key=glob_order)
+
+    def links_below(self, directory: str) -> Dict[str, str]:
+        """The symbolic links below a directory, with the paths that they lead to."""
+        if self.links or self.find:
+            return self.links(directory) if self.links else {}
+        result = {}
+        for parent, directories, files in os.walk(os.path.join(self.root, directory)):
+            for path in (os.path.join(parent, name) for name in directories + files):
+                if os.path.islink(path):
+                    target = os.path.normpath(os.path.join(parent, os.readlink(path)))
+                    result[os.path.relpath(path, self.root)] = os.path.relpath(target, self.root)
+        return result
 
 
 def glob_order(path: str) -> Tuple[List[str], str]:

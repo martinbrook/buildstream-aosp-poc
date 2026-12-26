@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""What genrules use of unzip, which Soong takes from the machine that it runs on."""
+
+import argparse
+import fnmatch
+import os
+import sys
+import zipfile
+
+parser = argparse.ArgumentParser()
+parser.add_argument("-p", action="store_true", help="write the files to the standard output")
+parser.add_argument("-q", action="store_true", help="accepted, as this never prints names")
+parser.add_argument("-o", action="store_true", help="accepted, as this always overwrites files")
+parser.add_argument("-d", default=".", help="directory to write to")
+parser.add_argument("archive")
+parser.add_argument("names", nargs="*")
+args = parser.parse_intermixed_args()
+
+with zipfile.ZipFile(args.archive) as archive:
+    entries = [e for e in archive.infolist() if not args.names
+               or any(fnmatch.fnmatchcase(e.filename, name) for name in args.names)]
+    if not entries:
+        sys.exit(11)
+    for entry in entries:
+        if not args.p:
+            path = archive.extract(entry, args.d)
+            if entry.external_attr >> 16:
+                os.chmod(path, entry.external_attr >> 16 & 0o777)
+        elif not entry.is_dir():
+            sys.stdout.buffer.write(archive.read(entry))

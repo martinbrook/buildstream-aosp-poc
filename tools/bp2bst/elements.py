@@ -54,8 +54,11 @@ R8_RULES = "extractR8Rules"
 HEADERS_ONLY = {"http_engine_java_classes_stub"}
 BUILD_NUMBER = "out/soong/build_number.txt"  # goes into some of the programs
 
+UNZIP = "prebuilts/build-tools/path/linux-x86/unzip"
+
 # What the elements written by hand contain
 PROVIDED = {
+    UNZIP: "android-tools/unzip.bst",
     "prebuilts/clang/host/linux-x86/clang-r596125/lib/libclang.so": "android-tools/libclang.bst",
     "prebuilts/clang/host/linux-x86/": "android-tools/clang.bst",
     "prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8/": "android-tools/host-sysroot.bst",
@@ -732,6 +735,8 @@ class Elements:
         copied = [p for p in srcs if p.startswith("out/soong/")] if module.name in WRITES_NEXT_TO_INPUT else []
         command = in_sbox(f"{{ {one_line(command.rstrip('; '))}; }}", self.flags.gen_dir(module, variant),
                           list(map(str, outs)), copied)
+        if re.search(r"(^|[\s;&|])unzip ", command):
+            tools = tools + [UNZIP]
         if any(t.endswith(".jar") for t in tools):
             command = f'export PATH="$PWD/{JDK}/bin:$PATH" && {command}'
         if properties.bool("uses_order_only_build_number_file"):

@@ -212,6 +212,16 @@ class ElementsTest(ProjectsTest):
         self.assertEqual(step.outs, ["out/soong/.intermediates/d/n/android_common/N.txt"])
         self.assertEqual(step.ins, ["d/LICENSE", "d/NOTICE"])
 
+    def test_unzip(self):
+        elements = self._write("""
+            genrule { name: "x", srcs: ["a.c"], out: ["o"], cmd: "unzip -p $(in) b > $(out)" }
+            genrule { name: "y", out: ["o"], cmd: "touch $(out)" }""", CcVariant(HOST))
+        for name, expected in (("x", True), ("y", False)):
+            module = elements.resolver.tree.find(name)
+            step, = elements._genrule(module, elements.resolver.properties(module, HOST), CcVariant(HOST)).steps
+            self.assertEqual(expected, "prebuilts/build-tools/path/linux-x86/unzip" in step.ins)
+        self.assertEqual("android-tools/unzip.bst", elements._provider("prebuilts/build-tools/path/linux-x86/unzip"))
+
     def test_library_with_only_headers(self):
         for name, expected in (("j", True), ("http_engine_java_classes_stub", False)):
             elements = self._write("""
