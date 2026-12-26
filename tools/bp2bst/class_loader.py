@@ -1,7 +1,7 @@
 """The libraries that an app or another module gets through <uses-library>: see class_loader_context.go."""
 
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Dict, List, Tuple
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from .cc_deps import CcVariant
 from .java_deps import BINARY_TYPES, JAVA_TYPES, OPTIONAL_COMPAT_LIBRARIES, is_shared_library
@@ -35,6 +35,7 @@ class ClassLoaderContexts:
     def __init__(self, java: "JavaActions"):
         self.java, self.resolver = java, java.resolver
         self._contexts: Dict[Tuple[int, CcVariant], List[Context]] = {}
+        self._missing: Dict[Tuple[int, CcVariant], List[str]] = {}
 
     def of(self, module: TreeModule, variant: CcVariant) -> List[Context]:
         key = (id(module), variant)
@@ -80,8 +81,9 @@ class ClassLoaderContexts:
                 result += [replace(c) for c in self.of(found, other) if c.name not in names]
         return result
 
-    def _properties(self, module: TreeModule):
-        return self.resolver.properties(module, self.resolver.common_target(device=True))
+    def _properties(self, module: TreeModule, variant: Optional[CcVariant] = None):
+        return self.resolver.properties(
+            module, variant.target if variant else self.resolver.common_target(device=True))
 
     def _implemented_by(self, module: TreeModule) -> str:
         """The shared library that a module is a part of, such as its stubs."""
@@ -99,15 +101,18 @@ class ClassLoaderContexts:
         return self._properties(module).string("provides_uses_lib")
 
     def missing(self, module: TreeModule, variant: CcVariant) -> List[str]:
-        """The optional libraries that are not in the source tree."""
-        own = self.resolver.properties(module, variant.target)
-        result = [n for n in own.strings("optional_uses_libs") if self.resolver.find(n, module) is None]
-        for dep in self.resolver.deps(module, variant):
-            found, other = self.resolver.resolve(module, variant, dep)
-            if found is not None and found.type in JAVA_TYPES - BINARY_TYPES - OTHER_TYPES and dep.kind != "source":
-                result += [n for n in self._properties(found).strings("optional_uses_libs")
-                           if self.resolver.find(n, found) is None]
-        return list(dict.fromkeys(result))
+        """The optional libraries of a module, and of those that it uses, that are not in the source tree."""
+        key = (id(module), variant)
+        if key not in self._missing:
+            self._missing[key] = []  # in case of a circle
+            result = [n for n in self._properties(module, variant).strings("optional_uses_libs")
+                      if self.resolver.find(n, module) is None]
+            for dep in self.resolver.deps(module, variant) if module.type not in SDK_LIBRARY_TYPES else ():
+                found, other = self.resolver.resolve(module, variant, dep)
+                if found is not None and found.type in JAVA_TYPES - BINARY_TYPES - OTHER_TYPES and dep.kind != "source":
+                    result += self.missing(found, other)
+            self._missing[key] = list(dict.fromkeys(result))
+        return self._missing[key]
 
 
 def without(contexts: List[Context], excluded: List[str]) -> List[Context]:
