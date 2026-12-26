@@ -30,7 +30,7 @@ import os
 import re
 import sys
 
-from . import check_commands
+from . import check_commands, check_java
 from . import product as products
 from .cc_deps import CC_TYPES, CcVariant
 from .evaluator import EvalError
@@ -437,6 +437,13 @@ def check_options(args):
     check_commands.check(args, product, tree, resolver, targets, arches, parse_variant)
 
 
+def check_java_options(args):
+    product = load_product(args)
+    tree = load_tree(args, product)
+    resolver = OtherResolver(tree, product.config, product.settings, product.targets)
+    check_java.check(args, product, tree, resolver, parse_java_variant)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -469,17 +476,18 @@ def main():
     walked.add_argument("--save", help="write the names and variants to a file")
     walked.add_argument("--top", type=int, default=100)
     walked.set_defaults(func=check_walk)
-    options = commands.add_parser("commands")
-    options.add_argument("aosp")
-    options.add_argument("reference")
-    options.add_argument("commands")
-    options.add_argument("modules", nargs="*")
-    options.add_argument("--images", help="only the images of the product, with the settings of the reference")
-    options.add_argument("--product-dir", help="use our product, such as products/aosp_cf_x86_64_only_phone")
-    options.add_argument("--product", default="aosp_cf_x86_64_only_phone", help="for the names of overlays")
-    options.add_argument("--examples", type=int, default=3)
-    options.add_argument("--top", type=int, default=40)
-    options.set_defaults(func=check_options)
+    for name, function in (("commands", check_options), ("java-commands", check_java_options)):
+        options = commands.add_parser(name)
+        options.add_argument("aosp")
+        options.add_argument("reference")
+        options.add_argument("commands")
+        options.add_argument("modules", nargs="*")
+        options.add_argument("--images", help="only the images of the product, with the settings of the reference")
+        options.add_argument("--product-dir", help="use our product, such as products/aosp_cf_x86_64_only_phone")
+        options.add_argument("--product", default="aosp_cf_x86_64_only_phone", help="for the names of overlays")
+        options.add_argument("--examples", type=int, default=3)
+        options.add_argument("--top", type=int, default=40)
+        options.set_defaults(func=function)
     reachable = commands.add_parser("reachable")
     reachable.add_argument("reference")
     reachable.add_argument("modules", nargs="*")

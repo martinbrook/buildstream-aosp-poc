@@ -118,6 +118,7 @@ def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, An
         aconfig_value_sets=(variables.get("ReleaseAconfigValueSets") or []) + [
             name for release in flags.get("RELEASE_ACONFIG_EXTRA_RELEASE_CONFIGS", "").split()
             for name in flags.get(f"RELEASE_ACONFIG_VALUE_SETS_{release}", "").split()],
+        minimize_java_debug_info=bool(variables.get("MinimizeJavaDebugInfo")),
         boot_jars=variables.get("BootJars") or [],
         apex_boot_jars=variables.get("ApexBootJars") or [],
         nonpublic_framework_api=bool(soong_config.get("ANDROID", {}).get("include_nonpublic_framework_api")),

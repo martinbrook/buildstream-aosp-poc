@@ -8,11 +8,12 @@ where Soong puts them, below out/soong/.intermediates. "check commands" compares
 import os
 import re
 from dataclasses import dataclass, field, replace
-from typing import Dict, Iterable, List, NamedTuple, Optional, Set, Tuple
+from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Set, Tuple
 
 from .cc_deps import (BINARY_TYPES, BUILTINS, CC_TYPES, HEADER_TYPES, OBJECT_TYPES, TEST_LIBRARY_TYPES, TEST_TYPES,
                       CcVariant, Dep, _has_optimizations, _is_llndk, _is_public_stub, _Lists,
                       native_api_level)
+from .java_deps import JAVA_TYPES
 from .other_deps import GENRULE_TYPES, OtherResolver
 from .properties import Properties
 from .rust_deps import SOURCE_TYPES
@@ -268,6 +269,8 @@ class CcFlags:
         self._exports: Dict[Tuple[int, CcVariant], Exports] = {}
         self._edges: Dict[Tuple[int, CcVariant], List[Edge]] = {}
         self._sources: Dict[Tuple[int, CcVariant], List[str]] = {}
+        # Finds the files of a Java module with a tag like ".jar": see java_actions.py
+        self.java_outputs: Optional[Callable[[TreeModule, CcVariant, str], List[str]]] = None
         self._globs: Dict[str, List[str]] = {}
 
     # ---- Files ---------------------------------------------------------------
@@ -295,7 +298,7 @@ class CcFlags:
         return list(dict.fromkeys(
             Dir(os.path.normpath(os.path.join(module.path, name)), os.path.normpath(name)) for name in names))
 
-    def _files(self, pattern: str) -> List[str]:
+    def glob(self, pattern: str) -> List[str]:
         if pattern not in self._globs:
             self._globs[pattern] = self.settings.files(pattern) if re.search(r"[*?\[]", pattern) else [pattern]
         return self._globs[pattern]
@@ -309,11 +312,13 @@ class CcFlags:
         match = re.match(r"((?://[^:]*)?):([^:{}]+)(?:\{(.*)\})?$", name)
         if match is None:
             return [Source(p, os.path.relpath(p, module.path))
-                    for p in self._files(os.path.normpath(os.path.join(module.path, name)))]
+                    for p in self.glob(os.path.normpath(os.path.join(module.path, name)))]
         found, resolved = self.resolver.resolve(
             module, variant, Dep("source", f"{match[1]}:{match[2]}" if match[1] else match[2]))
         if found is None:
             return []
+        if self.java_outputs is not None and found.type in JAVA_TYPES:
+            return self.java_outputs(found, resolved, match[3] or "")
         key = (id(found), resolved)
         if key not in self._sources:
             self._sources[key] = []  # for those that name themselves

@@ -59,6 +59,7 @@ class Settings:
     # Whether the stubs of the APIs are made from the sources for droidstubs
     droidstubs_from_source: bool = False
     incremental_kotlin: bool = False
+    minimize_java_debug_info: bool = False
     # The aconfig_value_sets with the flags of the release
     aconfig_value_sets: List[str] = field(default_factory=list)
     # The boot class path, as in "platform:framework" or "com.android.art:core-oj"
