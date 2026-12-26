@@ -113,10 +113,14 @@ def in_sbox(command: str, directory: str, outs: List[str], copied: Iterable[str]
     next to its input, only copies of the files in "copied" are in out/soong.
     """
     made = [out.replace(directory, SBOX_OUT, 1) for out in outs]
+    command, links = command.replace(directory, SBOX_OUT), ' && ln -s "$PWD"/out/* $T/out'
+    if re.search(rf"-D {re.escape(SBOX_OUT)}(?![\w./-])", command):  # all of out/ goes into an archive
+        links = ' && export TOP="$PWD"'
+        command = re.sub(r"(?<![\w./-])out/(host|soong)/", r"$TOP/out/\1/", command)
     folders = " ".join(unique(map(os.path.dirname, made)))
     copy = f"rm $T/out/soong && cp --parents {' '.join(copied)} $T && " if copied else ""
-    return ('T=$(mktemp -d) && ln -s "$PWD"/* $T && rm $T/out && mkdir $T/out && ln -s "$PWD"/out/* $T/out && '
-            f"{copy}(cd $T && mkdir -p {folders} && {command.replace(directory, SBOX_OUT)}) && "
+    return ('T=$(mktemp -d) && ln -s "$PWD"/* $T && rm $T/out && mkdir $T/out' + links + " && "
+            f"{copy}(cd $T && mkdir -p {folders} && {command}) && "
             + " && ".join(f"mv $T/{a} {b}" for a, b in zip(made, outs)) + " && rm -r $T")
 
 

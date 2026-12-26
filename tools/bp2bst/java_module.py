@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Dict, Iterable, List, Optional, Set, Tuple
 
-from .cc_actions import Action
+from .cc_actions import Action, unique
 from .cc_deps import CcVariant
 from .cc_flags import Source
 from .generate import SDK_CODENAMES
@@ -208,7 +208,7 @@ class JavaModule:
         return self.flags.expand(self.module, self.variant, names, list(excluded))
 
     def directories(self, names: List[str]) -> List[str]:
-        return [os.path.normpath(os.path.join(self.module.path, n)) for n in names]
+        return unique(os.path.normpath(os.path.join(self.module.path, n)) for n in names)
 
     @functools.cached_property
     def deps(self) -> List[Tuple[str, TreeModule, CcVariant, Optional[JavaInfo], List[str]]]:

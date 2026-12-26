@@ -82,6 +82,9 @@ PROVIDED = {
 }
 # Libraries that are run with "java -jar"
 JAVA_TOOLS = {"jarjar", "turbine"}
+# Tools that make names from their arguments. For these, generated files have "./" in front, as in Soong's sandbox. That
+# makes no difference for others, but would build nearly everything again.
+USES_ARGUMENTS = {"protologtool"}
 WRITES_NEXT_TO_INPUT = {"remote-color-resources-arsc-zip"}
 MAX_COMMAND = 100000  # Linux allows 128 KB
 JAR_WRAPPER = "build/soong/scripts/jar-wrapper.sh"
@@ -795,6 +798,11 @@ class Elements:
             labels[name] = self._genrule_sources(module, properties, self.flags.device_common, [name])
         for path in outs:
             labels[path.relative] = [path]
+        prefixed = USES_ARGUMENTS.intersection(properties.strings("tools"))
+
+        def input_path(path: str) -> str:
+            return f"./{path}" if prefixed and path.startswith("out/soong/") and path not in outs else path
+
         gen_dir = self.flags.gen_dir(module, variant, *(["gensrcs"] if module.type == "gensrcs" else []))
 
         def replacement(match):
@@ -806,8 +814,8 @@ class Elements:
                 paths = labels.get(label.strip() or first)
                 if paths is None:
                     raise Unsupported(f"genrule with label {label}")
-                return " ".join(map(shell_escape, paths))
-            values = {"in": srcs, "out": outs, "genDir": [gen_dir]}
+                return " ".join(shell_escape(input_path(p)) for p in paths)
+            values = {"in": list(map(input_path, srcs)), "out": outs, "genDir": [gen_dir]}
             if kind not in values:
                 raise Unsupported(f"genrule with $({name})")
             return " ".join(map(shell_escape, values[kind]))

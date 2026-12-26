@@ -12,7 +12,7 @@ from tools.bp2bst.cc_flags import CcFlags
 from tools.bp2bst.elements import Elements, response_escape
 from tools.bp2bst.evaluator import BuildConfig
 from tools.bp2bst.generate import Settings
-from tools.bp2bst.generators import Recipe, Step, one_line
+from tools.bp2bst.generators import Recipe, Step, in_sbox, one_line
 from tools.bp2bst.git_tree import GitTree
 from tools.bp2bst.java_actions import JavaActions
 from tools.bp2bst.java_module import JavaInfo
@@ -230,6 +230,33 @@ class ElementsTest(ProjectsTest):
             self._write(f'genrule {{ name: "x", out: ["o"], cmd: "{command}touch $(out)" }}', CcVariant(HOST))
             element = self._element("android/modules/d/x/linux_glibc_x86_64.bst")
             self.assertEqual(expected, element["config"].get("directories"))
+
+    def test_sandbox_without_other_output(self):
+        """When all of the output directory goes into an archive, nothing else may be in it."""
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "out", "host"))
+            os.makedirs(os.path.join(root, "out", "x"))
+            with open(os.path.join(root, "out", "host", "input"), "w", encoding="utf-8") as f:
+                f.write("text")
+            for option, expected in (("-D out/x", "host.txt o "), ("-D out/x/sub", "host host.txt o x ")):
+                command = f"cat out/host/input > out/x/host.txt && touch out/x/o && : {option} && " \
+                          "ls out/x | tr '\\n' ' ' > $R"
+                subprocess.run(["sh", "-ec", in_sbox(command, "out/x", ["out/x/o"])], cwd=root, check=True,
+                               env={**os.environ, "R": os.path.join(root, "names")})
+                with open(os.path.join(root, "names"), encoding="utf-8") as f:
+                    self.assertEqual(expected, f.read())
+
+    def test_names_from_arguments(self):
+        for tool, prefix in (("protologtool", "./"), ("other", "")):
+            elements = self._write("""
+                genrule { name: "x", out: ["o"], cmd: "touch $(out)" }
+                genrule { name: "z", srcs: [":y", "a.c"], tools: ["TOOL"], out: ["o"], cmd: "$(location) $(in) $(location :y)" }
+                genrule { name: "y", out: ["g"], cmd: "touch $(out)" }
+                genrule { name: "TOOL", out: ["TOOL"], cmd: "touch $(out)" }""".replace("TOOL", tool), CcVariant(HOST))
+            module, variant = elements.resolver.tree.find("z"), CcVariant(HOST)
+            command, _ = elements._command(module, elements.resolver.properties(module, HOST), variant, [
+                "out/soong/g", "d/a.c"], elements.flags.outputs(module, variant))
+            self.assertIn(f" {prefix}out/soong/g d/a.c {prefix}out/soong/.intermediates/d/y/", command)
 
     def test_unused_steps(self):
         """These are only made when another step of the module reads their files."""
