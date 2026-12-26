@@ -24,6 +24,8 @@ BIN = f"{HOST_OUT}/bin"
 BIONIC = {"libc", "libm", "libdl", "libdl_android", "linker", "libclang_rt.hwasan", "libc_hwasan"}
 IMAGE_TYPES = {"vbmeta", "bootimg", "avb_add_hash_footer", "avb_gen_vbmeta_image"}
 BPF_TYPES = {"bpf", "libbpf_prog"}
+# What apexer runs by its full path for EROFS
+EROFS_COMMANDS = ["/bin/cp", "/bin/ls"]
 # What apexer runs
 APEXER_TOOLS = ["apexer", "avbtool", "e2fsdroid", "mke2fs", "resize2fs", "sefcontext_compile", "make_f2fs", "sload_f2fs",
                 "mkfs.erofs", "zipalign"]
@@ -474,7 +476,7 @@ class Apexes:
             options += [f"--erofs_compress_hints {p}" for p in hints]
             if erofs.number("pcluster_size"):
                 options.append(f"--erofs_pcluster_size {erofs.number('pcluster_size')}")
-            needed += hints
+            needed += [*hints, *EROFS_COMMANDS]
 
         tools = f"{BIN}:{SDK_TOOLS}"
         needed += [modes, contexts, key, public, notice, *android_manifest, f"{SDK_TOOLS}/aapt2",

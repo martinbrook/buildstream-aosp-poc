@@ -82,6 +82,7 @@ PROVIDED = {
         "extract_jar_packages", "merge_zips", "package_check", "soong_zip", "split_zips", "zip2zip", "zipsync")},
     f"{HOST_OUT}/bin/kernel_modules_builder": "android-tools/packaging-tools.bst",
     **{f"{HOST_OUT}/bin/{name}": "android-tools/licence-tools.bst" for name in ("build_license_metadata", "htmlnotice")},
+    "/bin/": "android-tools/apexer-commands.bst",
     API_LEVELS: "android-tools/base.bst",
     BUILD_NUMBER: "android-tools/base.bst",
     f"{JDK}/": "android-tools/jdk.bst",
