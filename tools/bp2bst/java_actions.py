@@ -17,6 +17,7 @@ from .java_classpath import (
 from .java_compile import Compile, Converter, GenruleCombiner, Import, SystemModulesBuild
 from .java_deps import BINARY_TYPES, IMPORT_TYPES, LIBRARY_TYPES, parse_sdk_version
 from .java_module import JavaInfo
+from .java_preopt import BootImages, Preopt
 from .java_stubs import ApiLibrary, DroidStubs, SdkLibrary
 from .properties import Properties
 from .rust_actions import Actions
@@ -29,7 +30,8 @@ APPS = {"android_library": AndroidLibrary, "android_library_import": LibraryImpo
 CLASS_PATHS = {
     "bootclasspath_fragment": BootFragment, "platform_bootclasspath": PlatformBootClassPath,
     "systemserverclasspath_fragment": SystemServerClassPath, "platform_systemserverclasspath": SystemServerClassPath,
-    "platform_compat_config": CompatConfig, "sdk_library_xml": LibraryPermissions}
+    "platform_compat_config": CompatConfig, "sdk_library_xml": LibraryPermissions,
+    "dex_bootjars": BootImages}
 
 
 class JavaActions:
@@ -43,6 +45,7 @@ class JavaActions:
         self._infos: Dict[Tuple[int, CcVariant], JavaInfo] = {}
         self.native = Actions(flags, soong_dir)
         self.contexts = ClassLoaderContexts(self)
+        self.preopt = Preopt(self)
         flags.java_outputs = self.outputs
 
     @functools.cached_property
@@ -65,28 +68,27 @@ class JavaActions:
     def boot_jars(self) -> Set[str]:
         return {jar.partition(":")[2] for jar in self.settings.boot_jars + self.settings.apex_boot_jars}
 
-    @functools.cached_property
-    def _apex_server_jars(self) -> Set[str]:
-        """The jars of the system server that are in an APEX."""
-        target = self.resolver.common_target(device=True)
-        result: Set[str] = set()
-        for module in self.resolver.tree.all_modules():
-            if module.type == "systemserverclasspath_fragment":
-                own = self.resolver.properties(module, target)
-                result.update(own.strings("contents") + own.strings("standalone_contents"))
-        return result
-
     def is_preopted(self, module: TreeModule, properties: Properties) -> bool:
         """Whether the platform's variant of a library is compiled ahead of time: see dexpreoptDisabled()."""
         return (module.type != "java_test" and properties.group("dex_preopt").bool("enabled", True)
                 and properties.bool("installable", module.type in BINARY_TYPES | {"android_app"})
-                and module.name not in self._apex_server_jars)
+                and module.name not in self.preopt.apex_server_jars)
 
     def level_of(self, module: TreeModule, target: Target) -> str:
         """The oldest version of Android that a module is for."""
         own = self.resolver.properties(module, target)
         return self.codename_level(own.string("min_sdk_version") or parse_sdk_version(own.string("sdk_version"))[1]
                                    or "current")
+
+    @staticmethod
+    def partition(properties: Properties) -> str:
+        """Where a module is installed."""
+        for partition, names in (
+                ("vendor", ("vendor", "proprietary", "soc_specific")), ("odm", ("device_specific",)),
+                ("product", ("product_specific",)), ("system_ext", ("system_ext_specific",))):
+            if any(properties.bool(n) for n in names):
+                return partition
+        return "system"
 
     @staticmethod
     def codename_level(level: str) -> str:

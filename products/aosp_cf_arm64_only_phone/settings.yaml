@@ -77,18 +77,19 @@ ApexStandaloneSystemServerJars:
 - com.android.bt:service-bluetooth
 - com.android.devicelock:service-devicelock
 - com.android.os.statsd:service-statsd
-- com.android.profiling:service-profiling
 - com.android.scheduling:service-scheduling
 - com.android.tethering:service-connectivity
-- com.android.uprobestats:service-uprobestats-bridge
-- com.android.uwb:service-ranging
 - com.android.uwb:service-uwb
 - com.android.wifi:service-wifi
+- com.android.profiling:service-profiling
+- com.android.uwb:service-ranging
+- com.android.uprobestats:service-uprobestats-bridge
 ApexSystemServerJars:
 - com.android.adservices:service-adservices
 - com.android.adservices:service-sdksandbox
 - com.android.appsearch:service-appsearch
 - com.android.art:service-art
+- com.android.compos:service-compos
 - com.android.configinfrastructure:service-configinfrastructure
 - com.android.crashrecovery:service-crashrecovery
 - com.android.healthfitness:service-healthfitness
@@ -99,6 +100,7 @@ ApexSystemServerJars:
 - com.android.profiling:service-anomaly-detector
 - com.android.rkpd:service-rkp
 - com.android.telephonycore:service-telecom
+- com.android.virt:service-virtualization
 AppsDefaultVersionName: '17'
 BoardSepolicyVers: '202604'
 BootJars:
@@ -145,6 +147,8 @@ CFIIncludePaths:
 - system/security
 ConfiguredJarLocationOverrides:
 - platform:framework-minus-apex:platform:framework
+- platform:core-icu4j-host:com.android.i18n:core-icu4j
+- platform:conscrypt-host:com.android.conscrypt:conscrypt
 CrossHost: linux_musl
 CrossHostArch: arm64
 Debuggable: true
@@ -236,6 +240,13 @@ ReleaseAconfigValueSets:
 - aconfig_value_set-platform_build_release-cp4a
 SelinuxIgnoreNeverallows: false
 Shipping_api_level: '37'
+SystemServerApps:
+- SettingsProvider
+- WallpaperBackup
+- FusedLocation
+- InputDevices
+- KeyChain
+- TelecomShim
 SystemServerJars:
 - platform:com.android.location.provider
 - platform:services

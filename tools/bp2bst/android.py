@@ -116,7 +116,8 @@ def generate(args, files: GitTree, parser: argparse.ArgumentParser) -> int:
         name, _, variant = argument.partition("@")
         module = tree.find(name)
         java = module is not None and module.type in JAVA_TYPES
-        variant = parse_java_variant(variant, targets, []) if java else parse_variant(variant, targets, arches)
+        common = {(t.os, "common"): t for t in map(resolver.common_target, (True, False))}
+        variant = parse_java_variant(variant, common, []) if java else parse_variant(variant, targets, arches)
         if module is None or variant is None:
             parser.error(f"there is no {argument}")
         elements.add(module, variant)

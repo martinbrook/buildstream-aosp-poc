@@ -29,12 +29,16 @@ def options_of(command):
     return [o for word in command for o in (word.split() if word.startswith("FLAGS=") else [word]) if o.startswith("-")]
 
 
-def sandboxed_command(aosp, command):
-    """The command that Soong runs in a sandbox. It is in a file, and has other paths for the results."""
+def sandboxed_command(aosp, command, written):
+    """The command that Soong runs in a sandbox. It is in a file, and has other paths for the results.
+
+    That file is copied from another one, which is also there if Soong didn't run the command.
+    """
     match = re.search(r"--manifest (\S+\.textproto)", command)
-    if not match or not os.path.exists(os.path.join(aosp, match[1])):
-        return command
-    text = text_of(aosp, match[1])
+    path = match and next((p for p in (match[1], written.get(match[1], "")) if os.path.isfile(os.path.join(aosp, p))), None)
+    if not path:
+        return command.replace("prebuilts/build-tools/path/linux-x86/", "")
+    text = text_of(aosp, path)
     parts = re.findall(r'^\s*command:\s*"((?:[^"\\]|\\.)*)"', text, re.M)
     command = " && ".join(re.sub(r"\\(.)", r"\1", part) for part in parts)
     moved = re.search(r'from:\s*"out/([^"]*)"\s*to:\s*"([^"]*)"', text)
@@ -46,7 +50,10 @@ def sandboxed_command(aosp, command):
 def compare(report, label, info, module, words_of, aosp):
     """Whether the files are made by the same rules, from the same files and with the same variables."""
     ours = {out: action for action in info.actions for out in action.outs}
-    done = set()
+    done, written = set(), {}
+    for edge in module["edges"]:
+        if RULES.get(edge["rule"].rpartition(".")[2]) == "writeFile":
+            written[" ".join(words_of(edge["outs"][0]))] = " ".join(words_of(edge["ins"][0]))
     for edge in module["edges"]:
         rule = RULES.get(edge["rule"].rpartition(".")[2], edge["rule"].rpartition(".")[2])
         outs, ins = ([" ".join(words_of(p)) for p in edge[key]] for key in ("outs", "ins"))
@@ -61,9 +68,10 @@ def compare(report, label, info, module, words_of, aosp):
             continue
         report.compare(f"{rule} inputs", label, [action.rule] + action.ins, [rule] + ins)
         if edge["rule"].startswith(OWN_RULE):
-            command = module.get("rules", {}).get(OWN_RULE + rule, {}).get("command", "")
+            rules = module.get("rules", {})
+            command = (rules.get(edge["rule"]) or rules.get(OWN_RULE + rule, {})).get("command", "")
             report.compare(f"{rule} command", label, options_of(words(action.vars.get("command", ""))),
-                           options_of(words(sandboxed_command(aosp, " ".join(words_of(command))))))
+                           options_of(words(sandboxed_command(aosp, " ".join(words_of(command)), written))))
             continue
         for name in sorted((set(action.vars) | set(edge["vars"])) - {"description", "tags"}):
             report.compare(f"{rule} {name}", label, words(action.vars.get(name, "")),

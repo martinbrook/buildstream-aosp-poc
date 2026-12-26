@@ -11,7 +11,7 @@ from .cc_deps import CcVariant
 from .cc_flags import Source
 from .generate import SDK_CODENAMES
 from .generators import HOST_OUT, JDK
-from .java_deps import JAVA_TYPES, JavaSdk, parse_sdk_version
+from .java_deps import BINARY_TYPES, JAVA_TYPES, JavaSdk, parse_sdk_version
 from .properties import Properties
 from .tree import TreeModule
 
@@ -124,6 +124,7 @@ class JavaInfo:
     flag_files: List[str] = field(default_factory=list)  # the flags that resources can depend on
     jni_packages: List[str] = field(default_factory=list)  # with native libraries of an .aar
     tagged: Dict[str, List[str]] = field(default_factory=dict)  # other files, by their tags
+    installs: List[Tuple[str, str]] = field(default_factory=list)  # other files, with their paths on the device
     actions: List[Action] = field(default_factory=list)
 
 
@@ -523,6 +524,10 @@ class JavaModule:
         return Proguard(DepSet(files, rules, last=True), DepSet(included, more, last=True),
                         DepSet(files if export else (), rules if export else exported, last=True),
                         DepSet(included if export else (), more if export else more_exported, last=True))
+
+    @property
+    def is_installable(self) -> bool:
+        return self.properties.bool("installable", self.is_app or self.module.type in BINARY_TYPES)
 
     def _uncompressed(self) -> bool:
         """See shouldUncompressDex()."""

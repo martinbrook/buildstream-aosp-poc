@@ -25,6 +25,7 @@ from .java_actions import JavaActions
 from .java_classpath import HIDDEN_API_FILES
 from .java_deps import BINARY_TYPES as JAVA_BINARY_TYPES, JAVA_TYPES
 from .java_module import FRAMEWORK_AIDL, HIDDEN_API_FLAGS, NON_UPDATABLE_FRAMEWORK_AIDL
+from .java_preopt import ASSUMED, COLLECTOR, KERNEL, OPTIONS, PROFILE_CODE, SERVER_JARS
 from .java_steps import UNUSED, UNUSED_ON_HOST, step_of, tools_of
 from .other_deps import GENRULE_TYPES
 from .properties import Properties
@@ -46,7 +47,8 @@ NDK_SYSROOT = "out/soong/ndk/sysroot"  # an element of its own has the headers i
 FRAMEWORK_AIDL_FILES = {
     FRAMEWORK_AIDL: ["android_stubs_current", "android_test_stubs_current", "android_system_stubs_current"],
     NON_UPDATABLE_FRAMEWORK_AIDL: ["android_module_lib_stubs_current"]}
-LATE = "with-hidden-api"  # the part of a module that needs the lists of the hidden API
+# The parts of a module that need the lists of the hidden API, or the compiled boot class path
+LATE, PREOPT = "with-hidden-api", "dexpreopt"
 BUILD_NUMBER = "out/soong/build_number.txt"  # goes into some of the programs
 
 # What the elements written by hand contain
@@ -151,7 +153,13 @@ class Elements:
         self._late: Dict[str, Recipe] = {}
         self._others = {NDK_SYSROOT: self.generators.ndk_headers}  # what no module makes
         for path, libraries in FRAMEWORK_AIDL_FILES.items():
-            self._others[path] = functools.partial(self._framework_aidl, path, libraries)
+            self._elsewhere[path] = os.path.splitext(path)[0]
+            self._others[self._elsewhere[path]] = functools.partial(self._framework_aidl, path, libraries)
+        for name, apex in self.java.preopt.server_classpath.items():
+            self._elsewhere[f"{SERVER_JARS}/{name}.jar"] = f"{SERVER_JARS}/{name}"
+            self._others[f"{SERVER_JARS}/{name}"] = functools.partial(self._server_jar, apex, name)
+        self._others[self.java.preopt.boot.top] = self._boot_images
+        self._others[OPTIONS] = self._preopt_options
         boot = self.resolver.tree.find("platform-bootclasspath")
         if boot is not None:
             directory = self.flags.out_dir(boot, self.flags.device_common)
@@ -204,8 +212,7 @@ class Elements:
                 continue
             self.recipes[directory] = recipe
             pending += self._needed(directory, recipe)
-            if f"{directory}/{LATE}" in self._late:
-                pending.append(f"{directory}/{LATE}")
+            pending += [f"{directory}/{part}" for part in (LATE, PREOPT) if f"{directory}/{part}" in self._late]
 
     def _needed(self, directory: str, recipe: Recipe) -> List[str]:
         paths = [p for s in recipe.steps for p in s.ins] + recipe.uses + recipe.include_dirs + recipe.runtime
@@ -439,18 +446,56 @@ class Elements:
         return recipe
 
     def _split(self, directory: str, recipe: Recipe):
-        """Have an element of its own for what needs the lists of the hidden API, as these are made from the classes."""
-        late, steps = {HIDDEN_API_FLAGS}, Recipe()
-        for step in recipe.steps:
-            if late.intersection(step.ins):
+        """Have elements of their own for what needs others that are made from this one.
+
+        These are the lists of the hidden API, and the compiled boot class path.
+        """
+        late, parts = {HIDDEN_API_FLAGS}, {}
+        for step in list(recipe.steps):
+            if step.outs[0].startswith(f"{directory}/{PREOPT}/"):
+                owner = f"{directory}/{PREOPT}"
+            elif step.outs[0].startswith(self.java.preopt.boot.top + "/"):
+                owner = self.java.preopt.boot.top
+            elif late.intersection(step.ins):
+                owner = f"{directory}/{LATE}"
                 late.update(step.outs)
-                steps.steps.append(step)
-        if steps.steps:
-            recipe.steps = [s for s in recipe.steps if s not in steps.steps]
-            owner = f"{directory}/{LATE}"
-            self._late[owner] = steps
+                self._elsewhere.update(dict.fromkeys(step.outs, owner))
+            else:
+                continue
+            parts.setdefault(owner, Recipe()).steps.append(step)
+            recipe.steps.remove(step)
+        for path in [p for p in recipe.texts if p.startswith(f"{directory}/{PREOPT}/")]:
+            parts[f"{directory}/{PREOPT}"].texts[path] = recipe.texts.pop(path)
+        self._late.update(parts)
+        for owner in parts:
             self._owners[owner] = self._owners[directory]
-            self._elsewhere.update((p, owner) for s in steps.steps for p in s.outs)
+
+    def _boot_images(self) -> Recipe:
+        module = self.resolver.tree.find("dex_bootjars")
+        if module is None:
+            raise Unsupported("dex_bootjars")
+        self._recipe(module, self.flags.device_common)
+        return self._late[self.java.preopt.boot.top]
+
+    def _server_jar(self, apex: str, name: str) -> Recipe:
+        jar = self.java.preopt.jar_of(apex, name)
+        return Recipe([Step(f"cp {jar} {SERVER_JARS}/{name}.jar", [f"{SERVER_JARS}/{name}.jar"], [jar])])
+
+    def _preopt_options(self) -> Recipe:
+        """Options for dex2oat, which depend on the version of the kernel. See dexpreopt/config.go."""
+        root = self.resolver.tree.find("dex_bootjars")
+        kernel = self.java.preopt.kernel
+        level = self.java.settings.platform_sdk_version_full.partition(".")[0]
+        extract, lz4, construct, dex2oat = (
+            self._tool(n, root) for n in ("extract_kernel", "lz4", "construct_uffd_gc_flag", "dex2oatd"))
+        programs = f"{HOST_OUT}/bin"
+        value = f"--assume-value=Landroid/os/Build$VERSION;->SDK_INT:{level}"
+        return Recipe([
+            Step(f"{programs}/extract_kernel --tools lz4:{programs}/lz4 --input {kernel} --output-release {KERNEL}",
+                 [KERNEL], [kernel, extract, lz4]),
+            Step(f"{programs}/construct_uffd_gc_flag {KERNEL} {COLLECTOR}", [COLLECTOR], [KERNEL, construct]),
+            Step(f"{programs}/dex2oatd --help 2>&1 | grep -q -- --assume-value && echo -n '{value}' > {ASSUMED}",
+                 [ASSUMED], [dex2oat])], texts={PROFILE_CODE: ""})
 
     def _framework_aidl(self, output: str, libraries: List[str]) -> Recipe:
         """The parcelables in the API, for modules with AIDL files. See createFrameworkAidl() in java/sdk.go."""
@@ -623,6 +668,8 @@ class Elements:
                        f"CC_OS={target.os} && {command}")
         # Many write the name of the output into it, and some write files that they do not list
         command = in_sbox(f"{{ {one_line(command.rstrip('; '))}; }}", self.flags.gen_dir(module, variant), list(map(str, outs)))
+        if any(t.endswith(".jar") for t in tools):
+            command = f'export PATH="$PWD/{JDK}/bin:$PATH" && {command}'
         if properties.bool("uses_order_only_build_number_file"):
             command = f"export OUT_DIR=out && {command}"
             tools = tools + [BUILD_NUMBER]
@@ -650,9 +697,15 @@ class Elements:
         tools = []
         for name in properties.strings("tools"):
             label = name.removeprefix(":")
-            path = self._tool(label.partition("{")[0].rpartition(":")[2], module)
+            tool = label.partition("{")[0].rpartition(":")[2]
+            path = self._tool(tool, module)
             tools.append(path)
-            labels[label] = labels[f":{label}"] = [f"{HOST_OUT}/bin/{os.path.basename(path)}"]
+            if path.endswith(".jar"):
+                binary = self.resolver.find(tool, module).type in JAVA_BINARY_TYPES
+                path = f"bin/{tool}" if binary else f"framework/{os.path.basename(path)}"
+            else:
+                path = f"bin/{os.path.basename(path)}"
+            labels[label] = labels[f":{label}"] = [f"{HOST_OUT}/{path}"]
             first = first or label
         for name in properties.strings("tool_files"):
             labels[name] = self.flags._expand_name(module, variant, name)
@@ -981,6 +1034,9 @@ class Elements:
         if files:
             lines += ["- kind: aosp_tree", "  files:"] + [f"  - {_quote(p)}" for p in files]
         lines += ["", "config:", f"  ninja-file: {_quote(os.path.basename(ninja))}", f"  output: {_quote(directory)}"]
+        elsewhere = {p: p for p in made if not p.startswith(directory + "/")}
+        if elsewhere.keys() - recipe.installs.keys():
+            recipe.installs.update(sorted(elsewhere.items()))
         if recipe.installs:
             lines += ["  installs:"] + [f"    {_quote(k)}: {_quote(v)}" for k, v in recipe.installs.items()]
         self._write(root, name, "\n".join(lines) + "\n")

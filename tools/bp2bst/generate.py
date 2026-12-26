@@ -88,6 +88,12 @@ class Settings:
     apex_system_server_jars: List[str] = field(default_factory=list)
     standalone_system_server_jars: List[str] = field(default_factory=list)
     apex_standalone_system_server_jars: List[str] = field(default_factory=list)
+    # Ahead-of-time compilation: apps to compile in full, and which filter dex2oat has for others and for the system server
+    system_server_apps: List[str] = field(default_factory=list)
+    compiler_filter: str = ""
+    server_compiler_filter: str = ""
+    boot_image_flags: str = "--generate-mini-debug-info"
+    boot_image_profiles: List[str] = field(default_factory=lambda: ["frameworks/base/boot/boot-image-profile.txt"])
     # Those jars, and others, that are called differently on the device
     jar_locations: Dict[Tuple[str, str], Tuple[str, str]] = field(default_factory=dict)
     # Files of the source that are in an image as they are, by their path in it

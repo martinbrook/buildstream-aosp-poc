@@ -532,11 +532,7 @@ class LibraryPermissions(JavaModule):
     def run(self) -> JavaInfo:
         own = self.properties
         name = own.string("lib_name")
-        partition = next((p for p, properties in (
-            ("vendor", ("vendor", "proprietary", "soc_specific")), ("odm", ("device_specific",)),
-            ("product", ("product_specific",)), ("system_ext", ("system_ext_specific",)))
-            if any(own.bool(n) for n in properties)), "system")
-        place = f"/apex/{self.variant.apex}/javalib" if self.variant.apex else f"/{partition}/framework"
+        place = f"/apex/{self.variant.apex}/javalib" if self.variant.apex else f"/{self.java.partition(own)}/framework"
         values = {"name": name, "file": f"{place}/{name}.jar"}
         for key in ("on_bootclasspath_since", "on_bootclasspath_before", "min_device_sdk", "max_device_sdk"):
             values[key.replace("_", "-")] = str(self.java.codename_level(own.string(key)))

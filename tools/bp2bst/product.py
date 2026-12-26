@@ -36,7 +36,7 @@ VARIABLES = [
     "NativeBridgeSecondaryArch", "NativeBridgeSecondaryArchVariant", "NativeBridgeSecondaryCpuVariant",
     "PackageNameOverrides", "Platform_sdk_extension_version", "Platform_sdk_version_full", "Platform_version_name",
     "PlatformSepolicyCompatVersions", "ProductCopyFiles", "ProductResourceOverlays", "ReleaseAconfigValueSets",
-    "SanitizeDevice", "SelinuxIgnoreNeverallows", "Shipping_api_level", "StandaloneSystemServerJars", "SystemServerJars", "Unbundled_build", "UncompressPrivAppDex", "VendorApiLevel",
+    "SanitizeDevice", "SelinuxIgnoreNeverallows", "Shipping_api_level", "StandaloneSystemServerJars", "SystemServerApps", "SystemServerJars", "Unbundled_build", "UncompressPrivAppDex", "VendorApiLevel",
     "VendorVars", "VendorVarTypes",
 ]
 
@@ -145,6 +145,7 @@ def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, An
         apex_system_server_jars=variables.get("ApexSystemServerJars") or [],
         standalone_system_server_jars=variables.get("StandaloneSystemServerJars") or [],
         apex_standalone_system_server_jars=variables.get("ApexStandaloneSystemServerJars") or [],
+        system_server_apps=variables.get("SystemServerApps") or [],
         jar_locations={(a, b): (c, d) for a, b, c, d in (
             entry.split(":") for entry in variables.get("ConfiguredJarLocationOverrides") or [])},
         copied_files=[tuple(entry.split(":")[:2]) for entry in variables.get("ProductCopyFiles") or []],

@@ -8,6 +8,7 @@ from .cc_deps import CcVariant
 from .cc_flags import shell_escape
 from .generators import Unsupported
 from .java_compile import Compile
+from .java_preopt import Dexpreopt
 from .java_module import DepSet, JavaInfo, Proguard
 from .java_resources import Node, ResourceModule, Resources
 from .rust_deps import RUST_TYPES
@@ -150,6 +151,7 @@ class App(ResourceModule, Compile):
         extra = self.product_flags(product) + self.package_flags(own.bool("rename_resources_package", True))
         resources = self.build_resources(
             extra, contexts=contexts, final=not (self.shrinks_optimized and self.optimized))
+        self.merged_manifest = resources.merged_manifest
         needed = []
         if own.bool("enforce_uses_libs", True):
             needed.append(self._check_manifest(resources.merged_manifest))
@@ -189,6 +191,14 @@ class App(ResourceModule, Compile):
             ".aapt.jar": [resources.r_jar], ".apk": signed[:1], ".pcc.apk": signed[1:2],
             ".export-package.apk": [resources.package], ".manifest.xml": [resources.manifest]})
         return info
+
+    def preopt(self, jar: str, uncompressed: bool):
+        own, name = self.properties, self.file_name
+        location = f"/{self.java.partition(own)}/{'priv-app' if own.bool('privileged') else 'app'}/{name}/{name}.apk"
+        self.info.installs += Dexpreopt(
+            self, self.module.name, jar, location, uncompressed, self.merged_manifest,
+            self.out("enforce_uses_libraries.status") if own.bool("enforce_uses_libs", True) else "",
+            self.rewritten_profile).run()
 
     @property
     def own_name(self) -> str:

@@ -17,6 +17,7 @@ from .cc_deps import CcVariant
 from .cc_flags import Source, shell_escape
 from .generators import HOST_OUT, JDK, Unsupported
 from .java_deps import BINARY_TYPES, KOTLIN
+from .java_preopt import Dexpreopt
 from .java_module import (
     FUTURE, LAMBDA_STUBS, DepSet, JavaFlags, JavaInfo, JavaModule, Proguard, SystemModules, base_of, join_paths,
     match_escape, replace_extension, shards)
@@ -851,7 +852,24 @@ class Compile(JavaModule):
             output = self.combine(self.out("dex-withres", self.jar_name), [output] + resources)
             if uncompressed:
                 output = self.add("zipalign", self.out("dex-withres-aligned", self.jar_name), [output])
-        return self.encode_dex(output, uncompressed)
+        output = self.encode_dex(output, uncompressed)
+        self.preopt(output, uncompressed)
+        return output
+
+    def preopt(self, jar: str, uncompressed: bool):
+        """Compile it ahead of time."""
+        own, preopt, name = self.properties, self.java.preopt, self.module.name
+        if own.string("sdk_library"):
+            name = name.removesuffix(".impl")
+        apex = preopt.apex_server_jars.get(name)
+        location = preopt.location(apex, name) if apex else f"/{self.java.partition(own)}/framework/{self.jar_name}"
+        self.info.installs += Dexpreopt(self, name, jar, location, uncompressed, profile=self.rewritten_profile).run()
+
+    @property
+    def rewritten_profile(self) -> str:
+        """That for the classes under the names that R8 gave them."""
+        own = self.properties.group("dex_preopt")
+        return self.out("profile.prof.txt") if own.bool("enable_profile_rewriting") else ""
 
 
 class Import(JavaModule):
@@ -911,7 +929,10 @@ class Import(JavaModule):
             if other is not None and kind in ("bootclasspath", "lib", "sdk lib"):
                 (boot if kind == "bootclasspath" else libraries).extend(other.header_jars)
         uncompressed = self._uncompressed()
-        return self.encode_dex(self.dex(jar, boot + libraries, uncompressed), uncompressed)
+        output = self.encode_dex(self.dex(jar, boot + libraries, uncompressed), uncompressed)
+        location = f"/{self.java.partition(self.properties)}/framework/{self.jar_name}"
+        self.info.installs += Dexpreopt(self, self.module.name, output, location, uncompressed).run()
+        return output
 
 
 class GenruleCombiner(JavaModule):
