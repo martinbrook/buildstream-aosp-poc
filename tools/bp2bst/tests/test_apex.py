@@ -111,7 +111,7 @@ class ApexTest(unittest.TestCase):
 
     def test_links_of_programs(self):
         apexes, own = self._apexes(), self._own('suffix: "64", symlinks: ["a"], symlink_preferred_arch: true')
-        self.assertEqual(apexes._symlinks(SimpleNamespace(name="p"), own, CcVariant(DEVICE)), ["a64", "p"])
+        self.assertEqual(apexes.symlinks(SimpleNamespace(name="p"), own, CcVariant(DEVICE)), ["a64", "p"])
 
 
 if __name__ == "__main__":

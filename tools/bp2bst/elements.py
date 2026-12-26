@@ -18,10 +18,13 @@ from .apex import Apexes
 from .cc_actions import Action, unique
 from .cc_deps import BINARY_TYPES, CC_TYPES, CcVariant, Dep, _is_llndk, _is_public_stub, native_api_level
 from .cc_flags import BPF_TYPES, INTERMEDIATES, NO_VARIANT, CcFlags, Source, shell_escape
+from .filesystems import LOG_TAGS, Filesystems
 from .generators import (
     BUILD_TOOLS, HOST_OUT, JDK, RUST_TOOLCHAIN, SBOX_OUT, Generators, Recipe, Step, Unsupported, in_sbox,
     one_line)
 from .git_tree import GitTree
+from .images import Images
+from .installs import Installs
 from .java_actions import JavaActions
 from .java_classpath import HIDDEN_API_FILES
 from .java_deps import BINARY_TYPES as JAVA_BINARY_TYPES, JAVA_TYPES
@@ -29,7 +32,7 @@ from .java_module import FRAMEWORK_AIDL, HIDDEN_API_FLAGS, NON_UPDATABLE_FRAMEWO
 from .licenses import Licenses
 from .java_preopt import ASSUMED, COLLECTOR, EMPTY, KERNEL, OPTIONS, PROFILE_CODE, SERVER_JARS
 from .java_steps import UNUSED, step_of, tools_of
-from .other_deps import GENRULE_TYPES
+from .other_deps import FILESYSTEM_TYPES, GENRULE_TYPES
 from .properties import Properties
 from .rust_actions import Actions
 from .rust_deps import BINARY_TYPES as RUST_BINARY_TYPES, RUST_TYPES, SOURCE_TYPES
@@ -172,6 +175,10 @@ class Elements:
         self.small_files = SmallFiles(self.flags, self._tool)
         self.licenses = Licenses(self.flags, files, self._tool)
         self.apexes = Apexes(self.flags, java, actions.build, self._tool, self.licenses, self._java_step)
+        installs = Installs(self.flags, java, self.small_files, self.apexes, self.licenses)
+        self.filesystems = Filesystems(self.flags, installs, self.apexes, self.small_files, self._tool)
+        self.images = Images(self.flags, self.filesystems, self.small_files, self._tool)
+        self.flags.file_types.update(dict.fromkeys(BINARY_TYPES | RUST_BINARY_TYPES, self._program))
         self.clang = f"{clang_dir}/bin"
         self._owners: Dict[str, Tuple[Optional[TreeModule], CcVariant]] = {}
         self._elsewhere: Dict[str, str] = {}  # files outside of the directory of what makes them
@@ -187,6 +194,8 @@ class Elements:
         self._others[self.java.preopt.boot.top] = self._boot_images
         self._others[OPTIONS] = self._preopt_options
         self._others[BUILD_INFO] = self.small_files.build_info
+        self._elsewhere[LOG_TAGS] = os.path.splitext(LOG_TAGS)[0]
+        self._others[self._elsewhere[LOG_TAGS]] = self.filesystems.log_tags
         boot = self.resolver.tree.find("platform-bootclasspath")
         if boot is not None:
             directory = self.flags.out_dir(boot, self.flags.device_common)
@@ -285,8 +294,12 @@ class Elements:
             return self.sepolicy.recipe(module, variant)
         if module.type in self.small_files.makers:
             return self.small_files.recipe(module, variant)
-        if module.type == "apex":
+        if module.type in ("apex", "apex_vndk"):
             return self.apexes.recipe(module, variant)
+        if module.type in FILESYSTEM_TYPES:
+            return self.filesystems.recipe(module, variant)
+        if module.type in self.images.makers:
+            return self.images.recipe(module, variant)
         if module.type == "gensrcs":
             return self.generators.gensrcs(module, properties, variant, lambda srcs, outs: self._command(
                 module, properties, variant, srcs, outs))
@@ -749,6 +762,11 @@ class Elements:
         if self.resolver.properties(found, target).bool("symlink_preferred_arch"):  # this name is a link, see _install()
             return self.actions.build(found, CcVariant(target)).output
         return self.flags.out_dir(found, CcVariant(target), name)
+
+    def _program(self, module: TreeModule, variant: CcVariant, tag: str) -> List[Source]:
+        """A program as a source of another module."""
+        output = self.apexes.output(module, variant)
+        return [Source(output, os.path.basename(output))]
 
     def _genrule(self, module, properties: Properties, variant: CcVariant) -> Recipe:
         if properties.strings("common_os_srcs"):

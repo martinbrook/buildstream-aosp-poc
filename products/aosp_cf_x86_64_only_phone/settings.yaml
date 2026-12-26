@@ -768,6 +768,8 @@ DefaultApexPayloadType: ext4
 BoardMoveRecoveryResourcesToVendorBoot: true
 BuildDebugfsRestrictionsEnabled: true
 RequiresInsecureExecmemForSwiftshader: true
+ProductLocales:
+- en-US
 ProductManufacturer: Google
 ProductBrand: generic
 ProductDevice: vsoc_x86_64_only

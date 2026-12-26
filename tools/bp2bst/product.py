@@ -51,7 +51,7 @@ VARIABLES = [
     "SystemExtPrivateSepolicyDirs", "BoardPlatform", "PlatformSepolicyVersion", "WithDexpreopt",
     "ProductPrivateSepolicyDirs", "ProductSoongDefinedSystemImage", "DefaultApexPayloadType",
     "BoardMoveRecoveryResourcesToVendorBoot", "BuildDebugfsRestrictionsEnabled",
-    "RequiresInsecureExecmemForSwiftshader", "ProductManufacturer", "ProductBrand", "ProductDevice",
+    "RequiresInsecureExecmemForSwiftshader", "ProductLocales", "ProductManufacturer", "ProductBrand", "ProductDevice",
     "ProductModel", "CheckVendorSeappViolations", "ProductPropFiles", "VendorPropFiles", "EnableUffdGc",
     "BoardAvbSystemAddHashtreeFooterArgs", "BoardAvbEnable", "ProductManifestFiles", "SystemExtManifestFiles",
     "DeviceManifestFiles", "EnforceSELinuxTrebleLabeling", "BuildOTAPackage", "InternalBootconfig",
@@ -138,6 +138,8 @@ def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, An
         platform_sdk_version=int(str(variables.get("Platform_sdk_version_full") or "0").partition(".")[0]),
         always_use_prebuilt_sdks=bool(variables.get("Always_use_prebuilt_sdks")),
     )
+    if variables.get("Platform_sdk_extension_version"):
+        config.product_variables["platform_sdk_extension_version"] = int(variables["Platform_sdk_extension_version"])
     if variables.get("Shipping_api_level"):
         config.product_variables["shipping_api_level"] = str(variables["Shipping_api_level"])
     settings = Settings(

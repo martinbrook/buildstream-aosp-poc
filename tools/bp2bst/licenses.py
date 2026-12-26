@@ -8,14 +8,17 @@ the same rules to find what is part of it, and then has the same program read on
 """
 
 import os
+import shlex
 import urllib.parse
 from dataclasses import dataclass
 from typing import Callable, Dict, Iterable, List, Set, Tuple
 
-from .cc_deps import CcVariant
-from .cc_flags import NO_VARIANT, CcFlags, shell_escape
+from .cc_deps import BIONIC, CC_TYPES, CcVariant
+from .cc_flags import NO_VARIANT, CcFlags
 from .generators import HOST_OUT, Step
 from .git_tree import GitTree
+from .java_deps import JAVA_TYPES
+from .rust_deps import RUST_TYPES
 from .tree import TreeModule
 
 Node = Tuple[TreeModule, CcVariant]
@@ -23,10 +26,12 @@ Node = Tuple[TreeModule, CcVariant]
 # Modules that have no licences themselves
 EXEMPT = {"license", "license_kind", "gen_notice"}
 # Dependencies that are only used while running or building, so that they are not a part of the module
-DYNAMIC = {"sanitizer", "lib", "sdk lib", "java 9 lib", "bootclasspath", "system modules", "proguard", "uses library",
-           "compat library", "jni", "boot jar", "hidden api stubs"}
+DYNAMIC = {"sanitizer", "lib", "sdk lib", "java 9 lib", "bootclasspath", "system modules", "uses library",
+           "compat library", "jni", "boot jar", "fragment", "hidden api stubs"}
 TOOLCHAIN = {"tool", "plugin", "exported plugin", "errorprone plugin", "kotlin plugin", "compose plugin", "lint check",
              "java strict plugin", "kotlin strict plugin"}
+# These know which prebuilts are used instead of the sources, and depend on the list of those
+COMPILER, CONTRIBUTIONS = "dex2oatd", "all_apex_contributions"
 # Installed along with the module, or not a dependency in Soong
 UNRELATED = {"required", "own static", "own stubs"}
 # What is installed along with the module, and so is listed for packages as if it were in them
@@ -106,13 +111,41 @@ class Licenses:
                 other, theirs = self.resolver.resolve(module, variant, dep)
                 if other is None or other.type in EXEMPT:
                     continue
-                if not (dep.kind in DYNAMIC | TOOLCHAIN or dep.kind == "shared" or dep.rust == "dylib"):
+                part_of_it = (dep.kind not in DYNAMIC | TOOLCHAIN or dep.kind == "tool" and module.type in RUST_TYPES
+                              or dep.kind == "lib" and module.type == "java_sdk_library")
+                if part_of_it and dep.kind != "shared" and dep.rust != "dylib":
                     made_from.append((other, theirs))
-                if dep.kind in INSTALLED or dep.kind == "shared" or (
-                        dep.kind == "implementation" and module.type == "java_sdk_library"):
+                if not self.only_in_packages(other, theirs) and (dep.kind in INSTALLED or dep.kind == "shared" or (
+                        dep.kind == "implementation" and module.type == "java_sdk_library")):
                     installed.append((other, theirs))
+            for name in self._prebuilts_of(module):
+                other = self.resolver.find(name, module)
+                if other is not None and self.resolver.properties(other, variant.target).bool("enabled", True):
+                    made_from.append((other, variant))
             self._deps[key] = made_from, installed
         return self._deps[key]
+
+    def only_in_packages(self, module: TreeModule, variant: CcVariant) -> bool:
+        """Whether a module is never installed itself, as only packages may have it: see markPlatformAvailability()."""
+        if (variant.apex or not variant.target.is_device or variant.image == "recovery"
+                or module.type not in CC_TYPES | RUST_TYPES | JAVA_TYPES):
+            return False
+        own = self.resolver.properties(module, variant.target)
+        available = own.strings("apex_available") + (
+            own.group("shared").strings("apex_available") if variant.link == "shared" else [])
+        bootstrap = module.name in BIONIC and not self.resolver.config.release_flags.get("RELEASE_DEPRECATE_RUNTIME_APEX")
+        return bool(available) and "//apex_available:platform" not in available and not bootstrap
+
+    @staticmethod
+    def _prebuilts_of(module: TreeModule) -> List[str]:
+        """What Soong adds to choose between sources and prebuilts: see PrebuiltSourceDepsMutator()."""
+        if module.is_prebuilt or module.type == "bootclasspath_fragment":
+            return [CONTRIBUTIONS]
+        return [f"prebuilt_{module.name}"]
+
+    def installed_along(self, module: TreeModule, variant: CcVariant) -> List[Node]:
+        """What is installed along with a module, without what it only names as required."""
+        return self._deps_of(module, variant)[1]
 
     @staticmethod
     def _closure(start: Iterable[Node], more: Callable[[TreeModule, CcVariant], Iterable[Node]]) -> List[Node]:
@@ -133,6 +166,10 @@ class Licenses:
         """
         direct = [(m, v) for dep in self.resolver.deps(package, variant) if dep.kind not in UNRELATED
                   for m, v in [self.resolver.resolve(package, variant, dep)] if m is not None and m.type not in EXEMPT]
+        # Every package can compile code, so it depends on the compiler
+        compiler = self.resolver.find(COMPILER, package)
+        if compiler is not None:
+            direct.append((compiler, CcVariant(self.resolver.first_target(device=False))))
         listed = self._closure(direct, lambda m, v: self._deps_of(m, v)[1])
         result: Set[Part] = set()
         for module, theirs in self._closure(listed, lambda m, v: self._deps_of(m, v)[0]):
@@ -160,7 +197,7 @@ class Licenses:
         def write(path: str, part: Part, more: Iterable[str] = ()) -> str:
             values = [("-r", part.project), ("-p", part.licence.package), *(("-k", k) for k in part.licence.kinds),
                       *(("-c", c) for c in part.licence.conditions), *(("-n", t) for t in part.licence.texts)]
-            options = [f"{name} {shell_escape(value)}" for name, value in values if value]
+            options = [f"{name} {shlex.quote(value)}" for name, value in values if value]
             return f"mkdir -p {os.path.dirname(path)} && {HOST_OUT}/bin/build_license_metadata -o {path} " + " ".join(
                 [*options, *more])
 
@@ -168,7 +205,7 @@ class Licenses:
         projects = sorted({p for part in [own, *parts] for p in (
             part.project, *(self.files.project_of(f) or "" for f in part.licence.files)) if p})
         lines = [f"mkdir -p {' '.join(f'{p}/.git' for p in projects)}", *map(write, paths, parts)]
-        lines.append(write(root, own, [*(f"-d {p}" for p in paths), *(f"-i {shell_escape(p)}" for p in installed),
+        lines.append(write(root, own, [*(f"-d {p}" for p in paths), *(f"-i {shlex.quote(p)}" for p in installed),
                                        "--is_container"]))
         prefixes = " ".join(f"--strip_prefix {p}" for p in strip)
         needed = sorted({f for part in [own, *parts] for f in part.licence.files} | {

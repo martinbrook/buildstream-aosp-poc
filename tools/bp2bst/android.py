@@ -28,7 +28,7 @@ from .git_tree import GitTree
 from .graph import walk
 from .java_actions import JavaActions
 from .java_deps import JAVA_TYPES
-from .other_deps import OtherResolver
+from .other_deps import FILESYSTEM_TYPES, OtherResolver
 from .product import load_product
 from .rust_actions import Actions
 from .rust_deps import RUST_TYPES
@@ -64,7 +64,8 @@ def main():
     parser.add_argument("--java", action="store_true",
                         help="all modules in Java and Kotlin, and apps, that the device needs, as android/java.bst")
     parser.add_argument("--packaging", action="store_true",
-                        help="the SELinux policy and small files as android/packaging.bst, and the packages as android/apexes.bst")
+                        help="the SELinux policy and small files as android/packaging.bst, "
+                             "the packages as android/apexes.bst and the images as android/images.bst")
     parser.add_argument("--selection", action="store_true", help="those of android-modules.yaml")
     parser.add_argument("--checkout", action="store_true", help="get the files of AOSP first")
     parser.add_argument("--product-dir", default="products/aosp_cf_x86_64_only_phone")
@@ -130,7 +131,8 @@ def generate(args, files: GitTree, parser: argparse.ArgumentParser) -> int:
         graph = walk(resolver, [(m, CcVariant(target)) for m in tree.all_modules() if m.type == "android_device"])
         kinds = [("native", CC_TYPES | RUST_TYPES | BPF_TYPES | {"ndk_library"})] * args.native
         kinds += [("java", JAVA_TYPES)] * args.java
-        kinds += [("packaging", POLICY_TYPES | elements.small_files.makers.keys()), ("apexes", {"apex"})] * args.packaging
+        kinds += [("packaging", POLICY_TYPES | elements.small_files.makers.keys()), ("apexes", {"apex", "apex_vndk"}),
+                  ("images", FILESYSTEM_TYPES | elements.images.makers.keys())] * args.packaging
         for group, types in kinds:
             groups[group] = []
             for node in graph.deps:

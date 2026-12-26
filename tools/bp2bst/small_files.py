@@ -52,7 +52,8 @@ SANITIZERS = ["asan", "hwasan", "ubsan_standalone", "tsan", "scudo"]
 CLANG_ARCHES = {"arm64": "aarch64", "x86": "i686"}
 # What gen_build_prop.py expects of the settings of the product, and reads whether it is there or not
 PRODUCT_LISTS = ["BuildVersionTags", "DeviceAbi", "OemProperties", "ProductDefaultWifiChannels", "ProductLocales",
-                 "SanitizeDevice", "Platform_version_active_codenames"]
+                 "SanitizeDevice", "Platform_version_active_codenames", "PRODUCT_ODM_PROPERTIES",
+                 "PRODUCT_SYSTEM_DEFAULT_PROPERTIES"]
 PRODUCT_TEXTS = [
     "AAPTCharacteristics", "AbOtaPartitions", "BoardPlatform", "BoardShippingApiLevel", "BootloaderBoardName",
     "BuildId", "BuildType", "DefaultAppCertificate", "DeviceAbiList", "DeviceAbiList32", "DeviceAbiList64",
@@ -84,7 +85,7 @@ class SmallFiles:
             "build_flags_json": self._build_flags, "build_prop": self._build_prop, "install_symlink": self._nothing,
             "kernel_config": self._kernel_config, "linker_config": self._linker_config,
             "llndk_libraries_txt": self._llndk_libraries, "otacerts_zip": self._ota_certificates,
-            "prebuilt_kernel_modules": self._kernel_modules, "product_config": self._product_config,
+            "prebuilt_apex": self._copy, "prebuilt_kernel_modules": self._kernel_modules, "product_config": self._product_config,
             "raw_binary": self._raw_binary, "recovery_build_prop": self._recovery_prop,
             "sanitizer_libraries_txt": self._sanitizer_libraries, "vintf_compatibility_matrix": self._matrix,
             "vintf_data": self._vintf_data, "vintf_fragment": self._vintf_fragment}
@@ -95,7 +96,8 @@ class SmallFiles:
         return made if isinstance(made, Recipe) else Recipe(made)
 
     def _properties(self, module: TreeModule, variant: CcVariant) -> Properties:
-        return self.resolver.properties(module, variant.target)
+        first = module.type == "prebuilt_apex"  # these are for all architectures, but name a file for each
+        return self.resolver.properties(module, self.resolver.first_target(device=True) if first else variant.target)
 
     def _files(self, module: TreeModule, variant: CcVariant, names: List[str]) -> List[Source]:
         return self.flags.expand(module, variant, [n for n in names if n], [])
@@ -110,7 +112,7 @@ class SmallFiles:
 
     def outputs(self, module: TreeModule, variant: CcVariant, tag: str) -> List[Source]:
         own, kind = self._properties(module, variant), module.type
-        if kind in PREBUILT_TYPES or kind in ("sh_binary", "adb_keys"):
+        if kind in PREBUILT_TYPES or kind in ("sh_binary", "adb_keys", "prebuilt_apex"):
             return [Source(out, os.path.basename(out)) for _, out in self.copies(module, own, variant)]
         if kind == "install_symlink":
             return []
@@ -233,7 +235,7 @@ class SmallFiles:
         options = [f"{k}={v}" for k, v in info.items()] + [f"--prop-files={p}" for p in files]
         kernel = KERNEL if self.variables.get("EnableUffdGc") == "default" else ""
         commands = [
-            f"{BIN}/gen_build_prop --build-username={BUILD_USER} --partition={partition} {' '.join(options)} --out={out}",
+            f"OUT_DIR=out {BIN}/gen_build_prop --build-username={BUILD_USER} --partition={partition} {' '.join(options)} --out={out}",
             f"{BIN}/post_process_props --sdk-version {self.variables['Platform_sdk_version']} "
             f"--kernel-version-file-for-uffd-gc {kernel or repr('')} {' '.join([out, *own.strings('block_list')])}"]
         sources = []
@@ -388,7 +390,8 @@ class SmallFiles:
     def linker_config(self, module: TreeModule, sources: List[str], out: str, provided: Tuple[str, ...] = (),
                       required: Tuple[str, ...] = ()) -> Step:
         """See BuildLinkerConfig()."""
-        commands = [f"{BIN}/conv_linker_config proto --force -s {':'.join(sources)} -o {out}.0"]
+        option = f"-s {':'.join(sources)} " if sources else ""
+        commands = [f"{BIN}/conv_linker_config proto --force {option}-o {out}.0"]
         for key, names in (("provideLibs", provided), ("requireLibs", required)):
             if names:
                 last = len(commands) - 1

@@ -163,6 +163,11 @@ class Properties:
         value = self.map.get(name)
         return value.value if isinstance(value, ast.IntExpr) else default
 
+    def number(self, name: str) -> str:
+        """A number as text, which is empty if there is none."""
+        value = self.map.get(name)
+        return str(value.value) if isinstance(value, ast.IntExpr) else ""
+
     def strings(self, name: str) -> List[str]:
         return extract_string_list(self.map.get(name))
 
