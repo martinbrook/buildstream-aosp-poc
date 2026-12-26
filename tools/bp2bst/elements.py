@@ -50,6 +50,8 @@ FRAMEWORK_AIDL_FILES = {
 # The parts of a module that need the lists of the hidden API, or the compiled boot class path
 LATE, PREOPT = "with-hidden-api", "dexpreopt"
 R8_RULES = "extractR8Rules"
+# Libraries that others only compile against. The compiler does not accept their source, and Soong never gives it to it.
+HEADERS_ONLY = {"http_engine_java_classes_stub"}
 BUILD_NUMBER = "out/soong/build_number.txt"  # goes into some of the programs
 
 # What the elements written by hand contain
@@ -472,6 +474,8 @@ class Elements:
                 recipe.steps.append(self._java_step(action, module))
         if not variant.target.is_device and (module.type in JAVA_BINARY_TYPES or module.name in JAVA_TOOLS):
             self._install_java(module, properties, variant, info.output, recipe)
+        if module.name in HEADERS_ONLY:
+            recipe.steps = [s for s in recipe.steps if all("/turbine" in o for o in s.outs)]
         if module.name != "platform-bootclasspath":
             self._split(self.flags.out_dir(module, variant), recipe)
         return recipe

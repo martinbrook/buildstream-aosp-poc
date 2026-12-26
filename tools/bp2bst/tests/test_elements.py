@@ -212,6 +212,21 @@ class ElementsTest(ProjectsTest):
         self.assertEqual(step.outs, ["out/soong/.intermediates/d/n/android_common/N.txt"])
         self.assertEqual(step.ins, ["d/LICENSE", "d/NOTICE"])
 
+    def test_library_with_only_headers(self):
+        for name, expected in (("j", True), ("http_engine_java_classes_stub", False)):
+            elements = self._write("""
+                genrule { name: "x", out: ["o"], cmd: "touch $(out)" }
+                java_library { name: "NAME", srcs: ["A.java"], sdk_version: "none", system_modules: "none" }
+                """.replace("NAME", name), CcVariant(HOST))
+            variant = elements.flags.device_common
+            module = elements.resolver.tree.find(name)
+            elements._tool = lambda *_: "tool"
+            made = {os.path.basename(os.path.dirname(o)) for step in elements._java(
+                module, elements.resolver.properties(module, variant.target), variant).steps for o in step.outs}
+            with self.subTest(name=name):
+                self.assertIn("turbine-combined", made)
+                self.assertEqual("javac" in made, expected)
+
     def test_one_line(self):
         command = "printf '%s\\n' a | tr -d '\n' && echo \"$0\""
         self.assertEqual(one_line("a b"), "a b")
