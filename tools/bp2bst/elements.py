@@ -147,6 +147,11 @@ def ninja_escape(text: str) -> str:
     return text.replace("$", "$$").replace("\n", " ")
 
 
+def printf_escape(text: str) -> str:
+    """Text as an argument for %b of printf, which understands octal escapes."""
+    return re.sub(r"[^\w /=#{}:.-]", lambda m: "".join(f"\\0{b:03o}" for b in m[0].encode()), text)
+
+
 def response_escape(options: str) -> str:
     """Options for a shell as options for a response file, where LLVM reads backslashes inside single quotes too."""
     return re.sub(r"""\\.|'[^']*'|"(?:[^"\\]|\\.)*\"""",
@@ -1250,8 +1255,7 @@ class Elements:
         generated = [p for s in recipe.steps if not s.language for p in s.outs if "/gen/" in p]
         generated += [p for p in recipe.texts if "/gen/" in p]
         for path, text in recipe.texts.items():
-            # printf understands octal escapes in its argument for %b
-            content = re.sub(r"[^\w /=#{}:.-]", lambda m: "".join(f"\\0{b:03o}" for b in m[0].encode()), text)
+            content = printf_escape(text)
             command, response = f"printf %b '{content}' > {path} && chmod +x {path}", []
             if len(content) > MAX_COMMAND:
                 command = f'printf %b "$(cat {path}.rsp)" > {path} && chmod +x {path}'
@@ -1268,12 +1272,17 @@ class Elements:
                 continue
             if step.response is not None and len(step.outs) > 1:
                 outs = outs.replace(" ", " | ", 1)  # the name of the response file comes from the first
-            lines += ["", f"build {outs}: {'run' if step.response is None else 'run_rsp'} {ins}",
-                      f"  cmd = {ninja_escape(step.command)}"]
-            if step.response is not None:
-                lines += [f"  response = {ninja_escape(step.response)}", f"  suffix = {step.suffix}"]
-                if step.response_file:
-                    lines.append(f"  rspfile = {ninja_escape(step.response_file)}")
+            command, response, file = step.command, step.response, step.response_file
+            if response and "\n" in response:
+                # Ninja has no line breaks in variables
+                path = file or f"{step.outs[0]}{step.suffix}"
+                command = f'printf %b "$(cat {path}.escaped)" > {path} && {command}'
+                response, file = printf_escape(response), f"{path}.escaped"
+            lines += ["", f"build {outs}: {'run' if response is None else 'run_rsp'} {ins}", f"  cmd = {ninja_escape(command)}"]
+            if response is not None:
+                lines += [f"  response = {ninja_escape(response)}", f"  suffix = {step.suffix}"]
+                if file:
+                    lines.append(f"  rspfile = {ninja_escape(file)}")
         return "\n".join(lines) + "\n"
 
 
