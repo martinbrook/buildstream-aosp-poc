@@ -185,7 +185,13 @@ class GitTree:
         return position < len(files) and files[position] == path
 
     def find(self, pattern: str) -> List[str]:
-        """The files that match a pattern, in the order of Soong: those in a directory before those below it."""
+        """The files that match a pattern, in the order of Soong: those in a directory before those below it.
+
+        Links to directories are followed where the pattern names them, not where it has a wildcard.
+        """
         directory = re.split(r"[*?\[]", pattern)[0].rpartition("/")[0]
-        expression = _pattern(pattern)
-        return sorted((p for p in self.below(directory) if expression.fullmatch(p)), key=glob_order)
+        expression, real = _pattern(pattern), self.real_path(directory)
+        found = self.below(real)
+        if real != directory:
+            found = [os.path.join(directory, os.path.relpath(p, real)) for p in found]
+        return sorted((p for p in found if expression.fullmatch(p)), key=glob_order)

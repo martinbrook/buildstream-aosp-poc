@@ -90,6 +90,10 @@ class GitTreeTest(ProjectsTest):
         self.assertEqual(self.files.find("d/*/*.h"), ["d/inc/a.h"])
         self.assertEqual(self.files.find("d/**/*.c"), ["d/a.c"])
 
+    def test_find_in_link(self):
+        self.assertEqual(["e/f/all/d/a.h", "e/f/all/d/more/b.h"], self.files.find("e/f/all/d/**/*.h"))
+        self.assertEqual([], self.files.find("e/f/all/**/*.h"))
+
     def test_hidden_files(self):
         for pattern, expected in (("**/*", False), ("*", False), ("?style", False), (".s*", True), (".style", True)):
             with self.subTest(pattern=pattern):

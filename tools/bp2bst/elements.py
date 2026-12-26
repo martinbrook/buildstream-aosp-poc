@@ -955,8 +955,10 @@ class Elements:
         return [name] * bool(own) + [self.element_name(o) for o in owners if o in self.recipes and o != directory]
 
     def write_group(self, root: str, name: str, directories: Iterable[str]):
-        """An element to build many others at once."""
-        names = sorted({self.element_name(d) for d in directories if d in self.recipes})
+        """An element to build many others at once, with the elements that were split off from these."""
+        names = sorted({self.element_name(os.path.join(d, part).rstrip("/"))
+                        for d in directories for part in ("", LATE, PREOPT)
+                        if os.path.join(d, part).rstrip("/") in self.recipes})
         self._write(root, name, "\n".join(["kind: stack", "", "depends:"] + [f"- {_quote(n)}" for n in names]) + "\n")
 
     @staticmethod
@@ -1100,8 +1102,8 @@ class Elements:
                 if owner in self.recipes and owner != directory:
                     depends.update(dict.fromkeys(self._crate_sources(owner)))
         for directory_ in unique(self._source_dirs(recipe) + recipe.include_dirs):
-            # Sources can include others as well
-            if directory_.startswith("out/") or self._provider(directory_):
+            # Sources can include others as well. What a link leads to has an element of its own.
+            if directory_.startswith("out/") or self._provider(directory_) or self.files.link_in(directory_):
                 continue
             for path in self.files.find(f"{directory_}/*"):
                 if INCLUDED.search(path):
