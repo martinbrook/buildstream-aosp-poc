@@ -66,7 +66,13 @@ class JavaActions:
 
     @functools.cached_property
     def boot_jars(self) -> Set[str]:
-        return {jar.partition(":")[2] for jar in self.settings.boot_jars + self.settings.apex_boot_jars}
+        return set(self.apex_of_boot_jar)
+
+    @functools.cached_property
+    def apex_of_boot_jar(self) -> Dict[str, str]:
+        """By the names of jars, with "platform" for those outside of APEXes."""
+        jars = [jar.partition(":") for jar in self.settings.boot_jars + self.settings.apex_boot_jars]
+        return {name: apex for apex, _, name in jars}
 
     def is_preopted(self, module: TreeModule, properties: Properties) -> bool:
         """Whether the platform's variant of a library is compiled ahead of time: see dexpreoptDisabled()."""

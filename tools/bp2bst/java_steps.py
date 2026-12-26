@@ -202,9 +202,10 @@ def step_of(action: Action) -> Step:
     values, outs = action.vars, action.outs
     if "command" in values:
         command, response = DEP_FIXER.sub("", values["command"]), None
-        if f"{outs[0]}.rsp" in command:
+        if f"{outs[0]}.rsp" in command or "response_file" in values:
             response = quote(action.ins)
-        return Step(command, outs, list(action.ins) + action.implicits, response=response)
+        response_file = values.get("response_file", "")
+        return Step(command, outs, list(action.ins) + action.implicits, response=response, response_file=response_file)
     if action.rule not in RULES:
         raise Unsupported(f"rule {action.rule}")
     known = {**values, "in": quote(action.ins), "out": shell_escape(outs[0]), "outs": quote(outs)}

@@ -543,7 +543,8 @@ class JavaModule:
         info.boot_dex_jar, info.uncompressed_dex = jar, uncompressed
         info.classes_jars = info.jars[:1] + [
             p for kind, _, _, other, _ in self.deps if kind == "hidden api annotations" and other for p in other.jars]
-        if self.module.name not in self.java.boot_jars:
+        apex = self.java.apex_of_boot_jar.get(self.module.name.removesuffix(".impl"))
+        if apex is None or (apex == "platform") == bool(self.variant.apex):
             return jar
         output = self.out("hiddenapi", os.path.basename(jar))
         encoded = self.out("hiddenapi", "unaligned", os.path.basename(jar)) if uncompressed else output

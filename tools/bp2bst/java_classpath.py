@@ -188,19 +188,19 @@ class BootClassPath(ClassPath):
         return temporary, f" && mv {temporary} {output}"
 
     def _stub_flags(self, output: str, jars: List[str], known: Stubs, additional: Stubs, own: Stubs,
-                    fragment: bool) -> str:
+                    monolithic: bool = False) -> str:
         """Which API each member of the classes belongs to: buildRuleToGenerateHiddenAPIStubFlagsFile()."""
         needed = widest(known) + widest(additional)
         temporary, move = self._replace(output)
         command = [f"{HOST_OUT}/bin/hiddenapi list", *(f"--dependency-stub-dex={p}" for p in needed),
-                   *(f"--boot-dex={p}" for p in jars)] + ["--fragment"] * fragment
+                   *(f"--boot-dex={p}" for p in jars)] + ["--fragment"] * (not monolithic or not self._older)
         for scope, option in SCOPES.items():
             paths = [p for stubs in (known, additional, own) for p in of_scope(stubs, scope)]
             if option and paths:
                 command.append(f"{option}={':'.join(paths)}")
                 needed += paths
         command.append(f"--out-api-flags={temporary}")
-        rule = "modularHiddenAPIStubFlagsFile" if fragment else "platform-bootclasspath-monolithic-hiddenapi-stub-flags"
+        rule = "platform-bootclasspath-monolithic-hiddenapi-stub-flags" if monolithic else "modularHiddenAPIStubFlagsFile"
         return self.add(rule, output, unique(jars + needed), {"command": " ".join(command) + move})
 
     def _csv(self, output: str, classes: List[str], stub_flags: str, kind: str) -> str:
@@ -285,7 +285,7 @@ class BootFragment(BootClassPath):
             return self.out("modular-hiddenapi", name)
 
         jars = [c.info.boot_dex_jar for c in sorted(libraries, key=lambda c: c.module.name)]
-        stub_flags = self._stub_flags(place("stub-flags.csv"), jars, known, additional, stubs, True)
+        stub_flags = self._stub_flags(place("stub-flags.csv"), jars, known, additional, stubs)
         classes = [p for c in libraries for p in c.info.classes_jars]
         result = HiddenApi(files, {**known, **stubs})
         result.annotation_flags = self._csv(place("annotation-flags.csv"), classes, stub_flags, "flags")
@@ -388,15 +388,13 @@ class PlatformBootClassPath(BootClassPath):
         for part in known:
             for category, paths in part.files.items():
                 files[category] = files[category] + paths
+        self._older = [content.info.hidden_api for _, content in parts
+                       if self.effective(self._apex_level(content.variant.apex)) <= R]
         self._hidden_api([c for _, c in libraries], [p for a, c in libraries if a not in fragments
                                                      for p in c.info.classes_jars], files, known)
         for name, path in (("flags", HIDDEN_API_FLAGS), ("index", HIDDEN_API_FILES[2]),
                            ("metadata", HIDDEN_API_FILES[3]), ("flagged-apis", HIDDEN_API_FILES[4])):
             info.tagged[f"hiddenapi-{name}.csv"] = [path]
-        for (_, content) in parts:
-            level = self._apex_level(content.variant.apex)
-            if self.effective(level) <= R:
-                self._older.append(content.info.hidden_api)
         self._check([c for _, c in libraries])
         return info
 
@@ -437,7 +435,7 @@ class PlatformBootClassPath(BootClassPath):
                          "system" if "_system_" in dep.name else "test" if "_test_" in dep.name else "public")
                 self._add_libraries(stubs, scope, [dep.name])
         jars = [c.info.boot_dex_jar for c in sorted(libraries, key=lambda c: c.module.name)]
-        stub_flags = self._stub_flags(STUB_FLAGS, jars, {}, {}, stubs, False)
+        stub_flags = self._stub_flags(STUB_FLAGS, jars, {}, {}, stubs, monolithic=True)
 
         def place(name: str) -> str:
             return self.out("hiddenapi-monolithic", f"{name}-from-classes.csv")

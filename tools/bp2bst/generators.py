@@ -36,6 +36,7 @@ class Step:
     language: str = ""
     response: Optional[str] = None  # the content of $out.rsp
     suffix: str = ".rsp"  # or another file next to the output
+    response_file: str = ""  # or one elsewhere
 
 
 @dataclass

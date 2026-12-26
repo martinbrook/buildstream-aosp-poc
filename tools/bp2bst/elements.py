@@ -1091,6 +1091,8 @@ class Elements:
                       f"  cmd = {ninja_escape(step.command)}"]
             if step.response is not None:
                 lines += [f"  response = {ninja_escape(step.response)}", f"  suffix = {step.suffix}"]
+                if step.response_file:
+                    lines.append(f"  rspfile = {ninja_escape(step.response_file)}")
         return "\n".join(lines) + "\n"
 
 

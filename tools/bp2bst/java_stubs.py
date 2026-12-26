@@ -256,6 +256,7 @@ class DroidStubs(JavaModule):
             result.append((f"{tag}.metadata.zip", path))
         self.metalava(f"metalava{'_' * bool(tag)}{tag[1:]}", output, stubs, self.sources, options, needed, before, outs,
                       own.bool("high_mem"))
+        self.info.actions[-1].vars["response_file"] = self.out(f"{kind}.metalava.rsp")
         if metadata:
             self.info.actions[-1].vars["command"] += (
                 f" && {HOST_OUT}/bin/soong_zip -write_if_changed -d -o {path} -C {metadata} -D {metadata}")
