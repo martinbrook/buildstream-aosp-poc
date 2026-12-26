@@ -5,7 +5,7 @@ import os
 import re
 from typing import Dict, List, Set, Tuple
 
-from .cc_actions import CcActions
+from .cc_actions import unique
 from .cc_deps import CcVariant
 from .cc_flags import CcFlags, Source
 from .class_loader import ClassLoaderContexts
@@ -16,6 +16,7 @@ from .java_deps import BINARY_TYPES, IMPORT_TYPES, LIBRARY_TYPES
 from .java_module import JavaInfo
 from .java_stubs import ApiLibrary, DroidStubs, SdkLibrary
 from .properties import Properties
+from .rust_actions import Actions
 from .tree import TreeModule
 from .variants import Target
 
@@ -32,7 +33,7 @@ class JavaActions:
         self.settings = flags.resolver.settings
         self._soong_dir = soong_dir
         self._infos: Dict[Tuple[int, CcVariant], JavaInfo] = {}
-        self.cc = CcActions(flags)
+        self.native = Actions(flags, soong_dir)
         self.contexts = ClassLoaderContexts(self)
         flags.java_outputs = self.outputs
 
@@ -76,6 +77,34 @@ class JavaActions:
     def aconfig_cache(self, declarations: TreeModule) -> str:
         return self.flags.out_dir(declarations, CcVariant(Target("", "")), f"{declarations.name}.aconfig.pb")
 
+    def aconfig_caches(self, declarations: TreeModule) -> List[str]:
+        """The same for a group of declarations: those of the libraries in it."""
+        if declarations.type != "aconfig_declarations_group":
+            return [self.aconfig_cache(declarations)]
+        result: List[str] = []
+        own = self.resolver.properties(declarations, self.resolver.common_target(device=True))
+        for name in own.strings("aconfig_declarations_groups"):
+            result += self.aconfig_caches(self.resolver.find(name, declarations))
+        for name in (n for kind in ("java", "cc", "rust") for n in own.strings(f"{kind}_aconfig_libraries")):
+            library = self.resolver.find(name, declarations)
+            theirs = self.resolver.properties(library, self.resolver.common_target(device=True))
+            result.append(self.aconfig_cache(self.resolver.find(theirs.string("aconfig_declarations"), library)))
+        return unique(result)
+
+    def aconfig_libraries(self, group: TreeModule) -> List[TreeModule]:
+        """The libraries for Java in a group of declarations."""
+        own = self.resolver.properties(group, self.resolver.common_target(device=True))
+        result: List[TreeModule] = []
+        for name in own.strings("aconfig_declarations_groups"):
+            result += self.aconfig_libraries(self.resolver.find(name, group))
+        return result + [self.resolver.find(name, group) for name in own.strings("java_aconfig_libraries")]
+
+    def _aconfig_sources(self, group: TreeModule) -> List[str]:
+        """The .srcjar files of the libraries for Java in a group of declarations."""
+        variant = CcVariant(self.resolver.common_target(device=True))
+        return [p for library in self.aconfig_libraries(group)
+                for p in self.outputs(library, variant, ".generated_srcjars")]
+
     def aconfig_dump(self, declarations: TreeModule) -> str:
         """The states of the flags as text."""
         return self.flags.out_dir(declarations, CcVariant(Target("", "")), "aconfig-flags.txt")
@@ -117,6 +146,10 @@ class JavaActions:
 
     def outputs(self, module: TreeModule, variant: CcVariant, tag: str) -> List[str]:
         """What ":name{tag}" stands for: see setOutputFiles()."""
+        if module.type == "aconfig_declarations_group":
+            files = {"": self.aconfig_caches, ".srcjars": self._aconfig_sources, ".combined_proto": lambda _: [
+                self.flags.out_dir(module, variant, f"{module.name}.pb")]}
+            return [Source(path, os.path.basename(path)) for path in files[tag](module)]
         info = self.info(module, variant)
         files = {"": [info.output], ".jar": info.jars_with_resources, ".hjar": info.header_jars,
                  ".generated_srcjars": info.generated, **info.tagged}

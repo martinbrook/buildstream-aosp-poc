@@ -178,6 +178,21 @@ class Generators:
         ins = sources + values + groups + ([namespaces] if namespaces else []) + [self._tool("aconfig", module)]
         return Recipe([Step(" ".join(command), [out], ins, response=" ".join(options))])
 
+    def aconfig_group(self, module: TreeModule, caches: List[str], output: str) -> Recipe:
+        """All flags of a group in one file."""
+        options = " ".join(f"--cache {p}" for p in caches)
+        return Recipe([Step(f"{HOST_OUT}/bin/aconfig dump-cache --dedup --format protobuf {options} --out {output}",
+                            [output], caches + [self._tool("aconfig", module)])])
+
+    def preprocess(self, module: TreeModule, properties: Properties, variant: CcVariant, clang: str) -> Recipe:
+        """See cc/cc_preprocess_no_configuration.go."""
+        source, = self.flags.expand(module, variant, properties.strings("srcs"), [])
+        output, = self.flags.outputs(module, variant)
+        compiler = "clang" if source.endswith(".c") else "clang++"
+        options = " ".join(properties.strings("cflags"))
+        return Recipe([Step(f"{clang}/{compiler} -c {options} -I{module.path} -o {output} {source}", [output], [source])],
+                      include_dirs=[module.path])
+
     @staticmethod
     def _yes(value) -> str:
         return "true" if value else "false"
@@ -413,7 +428,7 @@ class Generators:
         own = self._interface(module)
         language = own.string("language")
         outs = self.flags.outputs(module, NO_VARIANT)
-        if language not in ("c++-sources", "c++-headers"):
+        if language not in ("c++-sources", "c++-headers", "java", "java-constants"):
             raise Unsupported(f"HIDL in {language}")
         options, ins = [], self.flags._paths(module, own.strings("inputs")) + [self._tool("hidl-gen", module)]
         direct = [own.string("fq_name")] + own.strings("interfaces")
@@ -441,8 +456,13 @@ class Generators:
         if root is not None:
             options += ["-F"] if self._interface(root).bool("require_frozen") else []
         gen_dir = self.flags.gen_dir(module, NO_VARIANT)
-        return Recipe([Step(f"{HOST_OUT}/bin/hidl-gen -R -p . -d {gen_dir}/deps.d -o {gen_dir} -L {language} "
-                            f"{' '.join(dict.fromkeys(options))} {own.string('fq_name')}", outs, ins)])
+        place = f"{gen_dir}/srcs" if language == "java" else gen_dir
+        command = (f"{HOST_OUT}/bin/hidl-gen -R -p . -d {gen_dir}/deps.d -o {place} -L {language} "
+                   f"{' '.join(dict.fromkeys(options))} {own.string('fq_name')}")
+        if language == "java":
+            command += f" && {HOST_OUT}/bin/soong_zip -o {place}.srcjar -C {place} -D {place}"
+            ins.append(self._tool("soong_zip", module))
+        return Recipe([Step(command, outs, ins)])
 
     # ---- Others --------------------------------------------------------------
 
@@ -580,6 +600,37 @@ class Generators:
             lines.append(f"pub mod {os.path.basename(directory)};")
         recipe.texts[outs[0]] = "\n".join(lines) + "\n"
         return recipe
+
+    def sysprop_java(self, module: TreeModule) -> Recipe:
+        """See sysprop_library.go."""
+        own, recipe = self._interface(module), Recipe()
+        tools = [self._tool(n, module) for n in ("sysprop_java", "soong_zip")]
+        paths = self.flags.expand(module, NO_VARIANT, own.strings("srcs"), [])
+        for path, out in zip(paths, self.flags.outputs(module, NO_VARIANT)):
+            recipe.steps.append(Step(
+                f"rm -rf {out}.tmp && mkdir -p {out}.tmp && "
+                f"{HOST_OUT}/bin/sysprop_java --scope {own.string('scope')} --java-output-dir {out}.tmp {path} && "
+                f"{HOST_OUT}/bin/soong_zip -jar -o {out} -C {out}.tmp -D {out}.tmp && rm -rf {out}.tmp",
+                [out], [path, *tools]))
+        return recipe
+
+    def system_features(self, module: TreeModule) -> Recipe:
+        """See systemfeatures/system_features.go."""
+        settings, prefix = self.flags.settings, "RELEASE_SYSTEM_FEATURE_"
+        out, = self.flags.outputs(module, NO_VARIANT)
+        rules = os.path.join(os.path.dirname(out), "proguard.options")
+        features = [f"--feature={name.removeprefix(prefix)}:{value}"
+                    for name, value in sorted(settings.release_flags.items()) if name.startswith(prefix)]
+        sources: Dict[str, str] = {}
+        for source, target in settings.copied_files:
+            if re.search(r"(^|/)etc/(permissions|sysconfig)/[^/]+\.xml$", target, re.IGNORECASE):
+                sources.setdefault(target, source)
+        files = sorted(set(sources.values()))
+        options = features + ["--readonly=true"] + [f"--unavailable-feature-xml-files={','.join(files)}"] * bool(files)
+        name = "systemfeatures-gen-tool"
+        return Recipe([Step(
+            f"{HOST_OUT}/bin/{name} {self._interface(module).string('full_class_name')} {' '.join(options)} "
+            f"--output={out} --output-proguard-rules={rules}", [out, rules], [*files, self._tool(name, module)])])
 
     def _aidl_rust(self, module: TreeModule, properties: Properties, outs: List[Source]) -> Recipe:
         """See aidl_rust_source_provider.go."""

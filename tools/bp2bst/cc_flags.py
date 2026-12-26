@@ -5,6 +5,7 @@ GenerateAndroidBuildActions(). Paths are relative to the top of the tree, as in 
 where Soong puts them, below out/soong/.intermediates. "check commands" compares this with a Soong build.
 """
 
+import functools
 import os
 import re
 from dataclasses import dataclass, field, replace
@@ -277,7 +278,7 @@ class CcFlags:
 
     def out_dir(self, module: TreeModule, variant: CcVariant, *parts: str) -> str:
         """Where a module puts its files."""
-        name = self.resolver.tree.unique_name(module)
+        name = self.resolver.tree.output_name(module)
         return os.path.normpath(os.path.join(INTERMEDIATES, module.path, name, variant.name, *parts))
 
     def ndk_file(self, module: TreeModule, variant: CcVariant, name: str) -> str:
@@ -317,20 +318,31 @@ class CcFlags:
             module, variant, Dep("source", f"{match[1]}:{match[2]}" if match[1] else match[2]))
         if found is None:
             return []
-        if self.java_outputs is not None and found.type in JAVA_TYPES:
+        if self.java_outputs is not None and found.type in JAVA_TYPES | {"aconfig_declarations_group"}:
             return self.java_outputs(found, resolved, match[3] or "")
+        if found.type == "java_system_features_srcs" and match[3] == ".proguardFlagsFiles":
+            return [Source(self.gen_dir(found, resolved, "proguard.options"), "proguard.options")]
         key = (id(found), resolved)
         if key not in self._sources:
             self._sources[key] = []  # for those that name themselves
             self._sources[key] = self.outputs(found, resolved)
         return self._sources[key]
 
+    @functools.cached_property
+    def device_common(self) -> CcVariant:
+        """For properties such as "device_common_srcs", which can be of a module for the build machine."""
+        return CcVariant(self.resolver.common_target(device=True))
+
     def outputs(self, module: TreeModule, variant: CcVariant) -> List[str]:
         properties = self.resolver.properties(module, variant.target)
         if module.type == "filegroup":
             root = os.path.join(module.path, properties.string("path"))
             return [Source(p, os.path.relpath(p, root) if properties.string("path") else p.relative) for p in
-                    self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))]
+                    self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))
+                    + self.expand(module, self.device_common, properties.strings("device_common_srcs"), [])]
+        if module.type == "cc_preprocess_no_configuration":
+            source, = self.expand(module, variant, properties.strings("srcs"), [])
+            return [Source(self.out_dir(module, variant, os.path.basename(source)), os.path.basename(source))]
         if module.type == "gensrcs":
             names = [self._output_name(properties, p) for p in
                      self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))]
@@ -355,6 +367,13 @@ class CcFlags:
             return [Source(self.gen_dir(module, NO_VARIANT, n), n) for n in names]
         if module.type == "hidl_gen_rule":
             return [Source(self.gen_dir(module, NO_VARIANT, n), n) for n in properties.strings("outputs")]
+        if module.type == "sysprop_java_gen_rule":
+            names = [os.path.splitext(p.relative)[0] + ".srcjar" for p in
+                     self.expand(module, variant, properties.strings("srcs"), [])]
+            return [Source(self.gen_dir(module, variant, "sysprop", n), n) for n in names]
+        if module.type == "java_system_features_srcs":
+            name = properties.string("full_class_name").rpartition(".")[2] + ".java"
+            return [Source(self.gen_dir(module, variant, name), name)]
         if module.type == "xsd_config":
             return self.xsd_outputs(module, properties)
         if module.type in ("llvm_tblgen", "clang_tblgen"):

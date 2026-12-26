@@ -439,10 +439,10 @@ class CcActions:
         names = [n for g in groups for n in g.strings("srcs") + g.group("sanitized").group("none").strings("srcs")]
         source = next(iter(flags.expand(module, variant, names, [])), "")
         if module.type in PREBUILT_OBJECT_TYPES:
-            build.output = flags.out_dir(module, variant, self.resolver.tree.unique_name(module) + ".o")
+            build.output = flags.out_dir(module, variant, self.resolver.tree.output_name(module) + ".o")
             build.actions.append(Action("CpExecutable", [build.output], [source]))
         elif module.type in HEADER_TYPES:
-            build.output = flags.out_dir(module, variant, self.resolver.tree.unique_name(module) + ".a")
+            build.output = flags.out_dir(module, variant, self.resolver.tree.output_name(module) + ".a")
             build.actions.append(Action("ar", [build.output], []))
         elif not source:
             return build

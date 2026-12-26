@@ -53,7 +53,7 @@ class ApiLibrary(JavaModule):
                 system = self.java.info(other, variant)
                 system_jars, flags.system_modules = system.header_jars, system.system_modules
             elif dep.kind == "aconfig":
-                aconfig.append(self.java.aconfig_cache(other))
+                aconfig += self.java.aconfig_caches(other)
             elif dep.name == "stub-annotations-sources":
                 annotations += self.flags.outputs(other, variant)
             elif dep.name == "stub-annotations-jarjar-rules":
@@ -143,8 +143,8 @@ class DroidStubs(JavaModule):
                     include_dirs += info.aidl_include_dirs
                     self.aconfig += info.aconfig_files
         self.classpath = boot + classpath
-        self.aconfig += [self.java.aconfig_cache(self.resolver.find(n, self.module))
-                         for n in own.strings("aconfig_declarations")]
+        self.aconfig += [path for name in own.strings("aconfig_declarations")
+                         for path in self.java.aconfig_caches(self.resolver.find(name, self.module))]
         for name in own.strings("srcs"):
             match = re.match(r":([^{}]+)", name)
             found = self.resolver.find(match[1], self.module) if match else None

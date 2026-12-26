@@ -23,7 +23,7 @@ FUTURE = 10000
 LAMBDA_STUBS = "prebuilts/sdk/tools/core-lambda-stubs.jar"
 JAVAC_LIMIT = JARS_LIMIT = 64 * 1024
 
-JAVA_VERSIONS = {"6": "1.6", "7": "1.7", "8": "1.8", "9": "1.9", "10": "11"}
+JAVA_VERSIONS = {"6": "1.8", "1.6": "1.8", "7": "1.8", "1.7": "1.8", "8": "1.8", "9": "1.9"}  # javac 25 has no older ones
 FRAMEWORK_AIDL = "out/soong/framework.aidl"
 NON_UPDATABLE_FRAMEWORK_AIDL = "out/soong/framework_non_updatable.aidl"
 HIDDEN_API_FLAGS = "out/soong/hiddenapi/hiddenapi-flags.csv"
@@ -144,7 +144,7 @@ class JavaFlags:
 
     @property
     def uses_modules(self) -> bool:
-        return self.version not in ("1.6", "1.7", "1.8")
+        return self.version != "1.8"
 
 
 def join_paths(option: str, paths: List[str], separator: str = ":") -> str:

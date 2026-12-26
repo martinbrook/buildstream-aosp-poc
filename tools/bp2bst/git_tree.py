@@ -43,6 +43,8 @@ class GitTree:
 
     def local_path(self, path: str) -> Optional[str]:
         """Where a file or a directory is, if it is not in a project."""
+        if not self.local:
+            return None
         project = self.project_of(path)
         return os.path.normpath(os.path.join(self.local[project], os.path.relpath(path, project))) if project in self.local else None
 

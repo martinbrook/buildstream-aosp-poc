@@ -235,7 +235,7 @@ class App(ResourceModule, Compile):
         def visit(module: TreeModule, variant: CcVariant):
             if variant.version or module.type == "ndk_library" or self.resolver.find(f"{module.name}.ndk", module):
                 return
-            build = self.java.cc.build(module, variant)
+            build = self.java.native.build(module, variant)
             path = build.final or build.output
             if path in visited:
                 return

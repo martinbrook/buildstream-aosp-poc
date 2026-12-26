@@ -10,15 +10,17 @@ import os
 import re
 import struct
 from dataclasses import dataclass, field, replace
-from typing import Dict, List, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from .cc_actions import unique
+from .cc_deps import CcVariant
 from .cc_flags import Source, shell_escape
 from .generators import HOST_OUT, JDK, Unsupported
 from .java_deps import BINARY_TYPES, KOTLIN
 from .java_module import (
     FUTURE, LAMBDA_STUBS, DepSet, JavaFlags, JavaInfo, JavaModule, Proguard, SystemModules, base_of, join_paths,
     match_escape, replace_extension, shards)
+from .tree import TreeModule
 
 JDK8 = "prebuilts/jdk/jdk8/linux-x86"
 # Command lines get too long beyond these
@@ -50,8 +52,6 @@ class Collected:
     exported_headers: List[str] = field(default_factory=list)
     header_override: str = ""
     header_override_before: str = ""
-    java_strict_plugins: List[str] = field(default_factory=list)
-    kotlin_strict_plugins: List[str] = field(default_factory=list)
 
 
 def encode_flags(options: List[Tuple[str, str]]) -> str:
@@ -149,12 +149,15 @@ class Compile(JavaModule):
         boot, classpath, java9 = [], [], []
         r8_libs: Tuple[list, list] = ([], [])
         r8_static: Tuple[list, list] = ([], [])
+        plain: List[str] = []  # deps.classpath
         for kind, found, variant, info, paths in self.deps:
             if info is None:
                 files = DepSet(paths)
+                if kind in ("sdk lib", "lib", "static lib"):
+                    plain += paths
                 if kind in ("sdk lib", "lib") and paths:
                     classpath.append(files)
-                    flags.dex_classpath += paths
+                    flags.dex_classpath = plain + paths  # as in Soong
                 elif kind == "static lib" and paths:
                     for group in (classpath, result.static_headers, result.static_repackaged, result.static_jars):
                         group.append(files)
@@ -166,6 +169,7 @@ class Compile(JavaModule):
             if kind in ("lib", "uses library", "compat library", "static lib"):
                 r8_libs[1].append(info.r8_libs)
                 r8_static[1].append(info.r8_static_libs)
+            info = self._public_sysprop(found, variant) or info
             if kind == "bootclasspath":
                 boot.append(info.static_header_jars)
             elif kind in ("sdk lib", "lib", "instrumentation for"):
@@ -173,8 +177,10 @@ class Compile(JavaModule):
                               and self.module.name not in self.java.unrepackaged)
                 flags.direct_classpath += (info.local_repackaged_header_jars if repackaged else info.local_header_jars)
                 flags.direct_classpath += info.exported_header_jars
+                plain += info.repackaged_header_jars if repackaged else info.header_jars
                 flags.dex_classpath += info.header_jars
                 if len(info.repackaged_header_jars) == 1 and info.repackaged_header_jars[0] not in info.header_jars:
+                    plain += info.repackaged_header_jars
                     flags.dex_classpath += info.repackaged_header_jars
                 classpath.append(info.static_repackaged_header_jars if repackaged else info.static_header_jars)
                 result.aidl_include_dirs += info.aidl_include_dirs
@@ -190,6 +196,7 @@ class Compile(JavaModule):
                 result.exported_headers += (
                     info.local_header_jars + info.local_repackaged_header_jars + info.exported_header_jars)
             elif kind == "static lib":
+                plain += info.header_jars
                 flags.direct_classpath += info.local_header_jars + info.exported_header_jars
                 result.aidl_include_dirs += info.aidl_include_dirs
                 flags.processor_path += info.plugins
@@ -206,10 +213,6 @@ class Compile(JavaModule):
                     self.info.plugins, self.info.plugin_classes)
                 jars += info.jars_with_resources
                 classes += [n for n in names if n]
-            elif kind == "java strict plugin":
-                result.java_strict_plugins += info.jars_with_resources
-            elif kind == "kotlin strict plugin":
-                result.kotlin_strict_plugins += info.jars_with_resources
             elif kind == "kotlin plugin":
                 flags.kotlin_plugins += info.jars_with_resources
             elif kind == "compose plugin":
@@ -236,6 +239,13 @@ class Compile(JavaModule):
                 flags.boot_classpath.append(f"{JDK8}/lib/tools.jar")
         self._allow_direct(flags)
         return result, flags
+
+    def _public_sysprop(self, library: TreeModule, variant: CcVariant) -> Optional[JavaInfo]:
+        """What a module that doesn't use the platform's own API gets instead of a library of a sysprop_library."""
+        if self.sdk_version[0] in ("private", "none", "core_platform", "test"):
+            return None
+        stub = self.resolver.properties(library, variant.target).string("sysprop_public_stub")
+        return self.java.info(self.resolver.find(stub, library), variant) if stub else None
 
     def _allow_direct(self, flags: JavaFlags):
         """See computeAllowedDirectDeps()."""
@@ -266,6 +276,9 @@ class Compile(JavaModule):
                 before = result.get(name, "")
                 if not before or renamed and before != renamed and before.startswith(OVERRIDABLE_PREFIX):
                     result[name] = renamed
+        for library in self._grouped_libraries() if not from_files else []:
+            for name, renamed in self.java.info(library, self.variant).renames.items():
+                result.setdefault(name, renamed)
         for name in self.own_renames + self.properties.strings("jarjar_rename"):
             result[name] = ""
         prefix = self.properties.string("jarjar_prefix")
@@ -274,6 +287,13 @@ class Compile(JavaModule):
         self.info.renames = result
         text = "".join(f"rule {name} {renamed}\n" for name, renamed in sorted(result.items()) if renamed)
         return self.write(self.out("repackaged-jarjar", "repackaging.txt"), text) if text else ""
+
+    def _grouped_libraries(self) -> List[TreeModule]:
+        """The libraries for flags whose sources come from an aconfig_declarations_group."""
+        names = [m[1] for m in (re.match(r":([^:{}]+)", n) for n in self.properties.strings("srcs")) if m]
+        groups = [self.resolver.find(n, self.module) for n in names]
+        return [library for group in groups if group and group.type == "aconfig_declarations_group"
+                for library in self.java.aconfig_libraries(group)]
 
     # ---- Sources -----------------------------------------------------------------
 
@@ -498,7 +518,7 @@ class Compile(JavaModule):
 
     def _kotlin_strict(self, options: List[str], needed: List[str], flags: JavaFlags):
         """A plugin that reports the use of classes from indirect dependencies."""
-        plugins = self.strict_plugins
+        plugins = self._strict_plugins("kotlin")
         response = self.write(self.out("strict_deps.rsp"), "\n".join(flags.allowed_deps + plugins))
         exempt = self.write(self.out("strict_deps.exemptions.rsp"), "\n".join(flags.strict_processors))
         options += [f"-Xplugin={p}" for p in plugins] + [f"-P plugin:com.android.strictdeps:{key}={value}" for key, value in (
@@ -669,15 +689,16 @@ class Compile(JavaModule):
             exempt = self.write(self.out("javac", place, "strict_deps.exemptions.rsp"), "\n".join(flags.strict_processors))
             options = f' -Xplugin:"JavaStrictDeps rsp={allowed} level={self.strict} exemptions={exempt}"' + "".join(
                 f" -J--add-exports=jdk.compiler/com.sun.tools.javac.{n}=ALL-UNNAMED" for n in ("api", "tree", "code"))
-            flags = replace(flags, processor_path=flags.processor_path + self.strict_plugins, javac=flags.javac + options,
+            flags = replace(flags, processor_path=flags.processor_path + self._strict_plugins("java"),
+                            javac=flags.javac + options,
                             javac_files=flags.javac_files + [allowed, exempt])
         return self.javac(self.out("javac", self.jar_name + number), self.out(
             "javac", f"anno{'-' + number if number else ''}.srcjar"), place, java, source_jars, flags, annotations,
             self.compile_data)
 
-    @functools.cached_property
-    def strict_plugins(self) -> List[str]:
-        return [jar for kind, _, _, info, _ in self.deps if kind == "java strict plugin" for jar in info.jars_with_resources]
+    def _strict_plugins(self, language: str) -> List[str]:
+        return [jar for kind, _, _, info, _ in self.deps if kind == f"{language} strict plugin"
+                for jar in info.jars_with_resources]
 
     # ---- Resources and the result ------------------------------------------------
 

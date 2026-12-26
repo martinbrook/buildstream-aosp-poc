@@ -35,8 +35,8 @@ VARIABLES = [
     "MemtagHeapSyncIncludePaths", "NativeBridgeArch", "NativeBridgeArchVariant", "NativeBridgeCpuVariant",
     "NativeBridgeSecondaryArch", "NativeBridgeSecondaryArchVariant", "NativeBridgeSecondaryCpuVariant",
     "PackageNameOverrides", "Platform_sdk_extension_version", "Platform_sdk_version_full", "Platform_version_name",
-    "PlatformSepolicyCompatVersions", "ProductResourceOverlays", "ReleaseAconfigValueSets", "SanitizeDevice",
-    "SelinuxIgnoreNeverallows", "Shipping_api_level", "Unbundled_build", "UncompressPrivAppDex", "VendorApiLevel",
+    "PlatformSepolicyCompatVersions", "ProductCopyFiles", "ProductResourceOverlays", "ReleaseAconfigValueSets",
+    "SanitizeDevice", "SelinuxIgnoreNeverallows", "Shipping_api_level", "Unbundled_build", "UncompressPrivAppDex", "VendorApiLevel",
     "VendorVars", "VendorVarTypes",
 ]
 
@@ -72,6 +72,9 @@ def _read_variables(paths: List[str]) -> Dict[str, Any]:
     for path in paths:
         with open(path, encoding="utf-8") as f:
             variables.update(json.load(f))
+    # Soong has these apart, with what else it needs to know of the partitions
+    partitions = variables.get("PartitionVarsForSoongMigrationOnlyDoNotUse") or {}
+    variables.setdefault("ProductCopyFiles", partitions.get("ProductCopyFiles") or [])
     return variables
 
 
@@ -138,6 +141,7 @@ def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, An
         apps_version_name=variables.get("AppsDefaultVersionName") or "",
         platform_version_name=variables.get("Platform_version_name") or "",
         device_overlays=variables.get("DeviceResourceOverlays") or [],
+        copied_files=[tuple(entry.split(":")[:2]) for entry in variables.get("ProductCopyFiles") or []],
         product_overlays=variables.get("ProductResourceOverlays") or [],
         enforce_rro_targets=variables.get("EnforceRROTargets") or [],
         enforce_rro_excluded=variables.get("EnforceRROExcludedOverlays") or [],

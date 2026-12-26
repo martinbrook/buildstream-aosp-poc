@@ -83,14 +83,16 @@ class Settings:
     manifest_package_names: List[str] = field(default_factory=list)
     certificate_overrides: List[str] = field(default_factory=list)
     package_name_overrides: List[str] = field(default_factory=list)
+    # Files of the source that are in an image as they are, by their path in it
+    copied_files: List[Tuple[str, str]] = field(default_factory=list)
     # Glob patterns relative to root, can be replaced for tests
     find: Optional[Callable[[str], List[str]]] = None
 
     def files(self, pattern: str) -> List[str]:
         if self.find:
             return self.find(pattern)
-        return sorted((os.path.relpath(p, self.root) for p in glob.glob(os.path.join(self.root, pattern), recursive=True)),
-                      key=glob_order)
+        found = glob.glob(os.path.join(self.root, pattern), recursive=True)
+        return sorted((os.path.relpath(p, self.root) for p in found if not os.path.isdir(p)), key=glob_order)
 
 
 def glob_order(path: str) -> Tuple[List[str], str]:
@@ -540,6 +542,7 @@ def _java_sdk_library(parent: Parent):
             installable=False, libs=scope_libs + (["stub-annotations"] if annotations else []),
             static_libs=parent.raw("stub_only_static_libs"), openjdk9=parent.raw("openjdk9"),
             jarjar_rules=":stub-annotations-jarjar-rules" if no_system_modules else None, is_stubs_module=True,
+            java_version=settings.release_flags.get("RELEASE_SDK_JAVA_VERSION") or "1.8",
             stub_contributing_api=scope.name, **common)
         extra = [":stub-annotations-sources"] if no_system_modules else []
         parent.create("java_library", f"{stubs}.from-source", srcs=extra + [f":{source}"], **compiled)

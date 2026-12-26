@@ -383,6 +383,13 @@ class Tree:
             return f"{module.name}.vndk.{version}.{arch}"
         return module.name
 
+    def output_name(self, module: TreeModule) -> str:
+        """The name of its output directory. Prebuilts that nothing is built instead of have a plain one."""
+        if module.is_prebuilt and not any(
+                module.name in self.modules.get(n, {}) for n in self.visible_namespaces(module.namespace)):
+            return module.name
+        return self.unique_name(module)
+
     # ---- Access --------------------------------------------------------------
 
     def all_modules(self):

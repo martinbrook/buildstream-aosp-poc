@@ -13,6 +13,7 @@ from tools.bp2bst.evaluator import BuildConfig
 from tools.bp2bst.generate import Settings
 from tools.bp2bst.generators import Recipe, one_line
 from tools.bp2bst.git_tree import GitTree
+from tools.bp2bst.java_actions import JavaActions
 from tools.bp2bst.other_deps import OtherResolver
 from tools.bp2bst.parser import parse_string
 from tools.bp2bst.tests.test_cc_actions import PLAIN
@@ -100,7 +101,8 @@ class ElementsTest(ProjectsTest):
         tree.add_files({"d": parse_string(text.replace("PLAIN", PLAIN))})
         settings = Settings(find=self.files.find)
         resolver = OtherResolver(tree, BuildConfig(), settings, [HOST, DEVICE])
-        elements = Elements(Actions(CcFlags(resolver, NoDefaults()), ""), self.files, "clang")
+        flags = CcFlags(resolver, NoDefaults())
+        elements = Elements(Actions(flags, ""), JavaActions(flags, ""), self.files, "clang")
         elements.add(tree.find("x"), variant)
         elements.write(self.root)
         self.assertEqual((elements.missing, elements.unsupported), ({}, {}))
