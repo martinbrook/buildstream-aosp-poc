@@ -92,6 +92,7 @@ python3 -m tools.bp2bst.android AOSP --checkout     # get these files into the d
 python3 -m tools.bp2bst.android AOSP --selection    # update elements/x86_64 and elements/arm64
 python3 -m tools.bp2bst.android AOSP --native       # write elements/android, for the phone
 python3 -m tools.bp2bst.android AOSP --java         # the same for Java, Kotlin and apps
+python3 -m tools.bp2bst.android AOSP --packaging    # the same for APEX packages and images
 python3 -m tools.bp2bst.android AOSP libz@android_x86_64_silvermont_shared    # or only some modules
 pytest tools
 ```
@@ -143,6 +144,20 @@ Of all the Java archives that are made on the way, 12,624 are identical and 63 d
 The notice of licences in libcore (`gen_notice`) is a stand-in: it joins the licence texts of libcore only. Soong's covers everything the libraries are made from. So `libcore-NOTICES.txt`, and the stubs of the ART module that contain it, differ from Soong's until there is metadata about licences.
 
 Soong leaves out resource files that are links to other files, without a message. In `ServiceConnectivityResources` these are the settings for five mobile networks (`mcc310-mnc590`, `mcc310-mnc599`, `mcc311-mnc270`, `mcc311-mnc280` and `mcc311-mnc480`). It is probably a mistake there, but the generator does the same so that the files can be compared.
+
+## Packages and images of a phone
+
+`python3 -m tools.bp2bst.android AOSP --packaging` writes three groups of elements:
+
+- `android/packaging.bst`: the SELinux policy and the small files, such as properties, configuration, kernel modules and licence notices.
+- `android/apexes.bst`: the APEX packages.
+- `android/images.bst`: the file system of each partition, and the boot, vbmeta, system_other and super images.
+
+`products/*/images.bp` has the modules that Soong makes up for the partitions while it runs. Packages and images are signed with the test keys of Android.
+
+`tools/bp2bst/installs.py` works out which files a module puts where. Two tools compare the results with a Soong build: `check_packages` the steps, and `list_installed` the files on each partition.
+
+The notices with the licences of each partition (`NOTICE.xml.gz`) come from a small database for each partition, where Soong has one for the whole build.
 
 ## Comparing with Soong
 
