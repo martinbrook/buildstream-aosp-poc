@@ -91,6 +91,7 @@ It needs the `Android.bp` files, `build/soong` and `build/release` of the releas
 python3 -m tools.bp2bst.android AOSP --checkout     # get these files into the directory AOSP
 python3 -m tools.bp2bst.android AOSP --selection    # update elements/x86_64 and elements/arm64
 python3 -m tools.bp2bst.android AOSP --native       # write elements/android, for the phone
+python3 -m tools.bp2bst.android AOSP --java         # the same for Java, Kotlin and apps
 python3 -m tools.bp2bst.android AOSP libz@android_x86_64_silvermont_shared    # or only some modules
 pytest tools
 ```
@@ -113,6 +114,18 @@ All of it builds, except for seven stub libraries without any symbols, for which
 Known differences that are left: Python programs are scripts here and archives in Soong, the order of the lines in some generated `mod.rs` files varies, and the output of clang for one object file of `libvixl` and six BPF programs depends on the C library that clang runs on. Six elements of Cronet still have to be looked into.
 
 The planning can be checked without building anything, against lists from a Soong run: see `tools/bp2bst/check.py`.
+
+## Java and apps of a phone
+
+**In progress**: the elements can be written, and are now being built for the first time.
+
+`elements/android/java.bst` is every library, app and API description that the phone needs, about 11,000 elements with the tools. Three parts are split off from the element of a module, as there would be circles otherwise:
+
+- `dexpreopt`: ahead-of-time compilation, which needs the compiled boot class path.
+- `with-hidden-api`: marks the hidden API in `.dex` files. The list of it is made from the same modules.
+- `r8`: the rules for R8 in a library for the build machine, as R8 is made of such libraries itself.
+
+`tools/bp2bst/java_actions.py` works out the steps, and `java_steps.py` has a command for each kind of step. `python3 -m tools.bp2bst.check java-commands` compares them with Soong's.
 
 ## Comparing with Soong
 
