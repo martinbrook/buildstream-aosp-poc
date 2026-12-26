@@ -476,6 +476,24 @@ class Generators:
 
     # ---- Others --------------------------------------------------------------
 
+    def notice(self, module: TreeModule) -> Recipe:
+        """The texts of licences.
+
+        Soong takes those of everything that a module is made from, in another layout. These are only the licences in the
+        directory of the module, until there is metadata about licences.
+        """
+        texts, variant = [], self.flags.device_common
+        for name in self.resolver.properties(module, variant.target).strings("for"):
+            found = self.resolver.find(name, module)
+            for licence in self.resolver.tree.all_modules():
+                if found is not None and licence.type == "license" and licence.path == found.path:
+                    own = self.resolver.properties(licence, variant.target)
+                    texts += self.flags.expand(licence, NO_VARIANT, own.strings("license_text"), [])
+        if not texts:
+            raise Unsupported("gen_notice without a licence")
+        output, = self.flags.outputs(module, variant)
+        return Recipe([Step(f"cat {' '.join(unique(texts))} > {output}", [output], unique(texts))])
+
     def xsd_config(self, module: TreeModule) -> Recipe:
         """The C++ sources and headers. See system/tools/xsdc/build/xsdc.go."""
         own, sources = self._interface(module), self._xsd_files(module)

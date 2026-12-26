@@ -346,6 +346,9 @@ class CcFlags:
         if module.type == "cc_preprocess_no_configuration":
             source, = self.expand(module, variant, properties.strings("srcs"), [])
             return [Source(self.out_dir(module, variant, os.path.basename(source)), os.path.basename(source))]
+        if module.type == "gen_notice":
+            name = properties.string("stem", module.name) + properties.string("suffix")
+            return [Source(self.out_dir(module, variant, name), name)]
         if module.type == "gensrcs":
             names = [self._output_name(properties, p) for p in
                      self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))]

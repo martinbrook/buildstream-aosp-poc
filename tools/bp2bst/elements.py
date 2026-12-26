@@ -272,7 +272,7 @@ class Elements:
                   "hidl_gen_rule": self.generators.hidl_gen_rule, "xsd_config": self.generators.xsd_config,
                   "sysprop_java_gen_rule": self.generators.sysprop_java,
                   "java_system_features_srcs": self.generators.system_features,
-                  "llvm_tblgen": self.generators.tblgen, "clang_tblgen": self.generators.tblgen}
+                  "gen_notice": self.generators.notice, "llvm_tblgen": self.generators.tblgen, "clang_tblgen": self.generators.tblgen}
         if module.type in simple:
             return simple[module.type](module)
         if module.type == "python_binary_host":
