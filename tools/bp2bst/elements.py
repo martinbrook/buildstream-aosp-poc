@@ -70,6 +70,7 @@ PROVIDED = {
     "prebuilts/clang/host/linux-x86/": "android-tools/clang.bst",
     "prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8/": "android-tools/host-sysroot.bst",
     "prebuilts/build-tools/common/flex/": "android-tools/flex-headers.bst",
+    "prebuilts/build-tools/common/py3-headers/": "android-tools/python-headers.bst",
     "prebuilts/build-tools/": "android-tools/base.bst",
     "build/soong/scripts/": "android-tools/base.bst",
     "build/soong/cc/config/": "android-tools/base.bst",
