@@ -226,17 +226,18 @@ In the notices of product and system_ext, six entries name `protobuf` for a libr
 
 ## Booting the phone
 
-On 2026-12-27, the images booted on Cuttlefish on the first try, on a PC with Debian 13 and an Intel HD 530. Soong's images of the same phone were booted there too, once each:
+On 2026-12-27, the images booted on Cuttlefish on the first try, on a PC with Debian 13 and an Intel HD 530. Soong's images of the same phone were booted there too:
 
 | | Soong | BuildStream |
 |---|---|---|
-| Boot completed after | 31.1 s | 29.6 s |
+| First boot completed after | 31.1 s | 29.6 s |
+| Later boots (6 and 7) | 22.9 to 25.1 s | 23.1 to 25.4 s |
 | APEX packages, apps, services | 88, 153, 368 | the same |
 | SELinux | enforcing, no denials | enforcing, no denials |
 | dm-verity | enforcing | enforcing |
 | Crashes, tombstones, restarting services | none | none |
 
-The home screen, the app drawer, Settings and Gallery opened, and touch worked in the browser. Sound, camera, network, a reboot and Android's own test suites are not tested yet.
+The home screen, the app drawer, Settings and Gallery opened, and touch worked in the browser. Mobile data, Wi-Fi, the camera, storage and a reboot work, with the same results as in Soong's build. Sound was only followed to the phone's audio output. Android's own test suites are not run yet.
 
 To repeat it, install [Google's host packages](https://github.com/google/android-cuttlefish#installing-the-packages), and unpack the launcher (`cvd-host_package.tar.gz`) that Soong builds for this phone. It is not built with BuildStream yet. The images come from `tools/collect-images.sh`, see [Building the whole phone](#building-the-whole-phone):
 
