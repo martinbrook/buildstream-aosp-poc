@@ -45,6 +45,60 @@ tools/run-on-bionic.sh smoke
 
 `./run-poc.sh` is a shortcut that also sets up the virtual environment.
 
+## Building the whole phone
+
+From an empty machine to a running phone. These steps were last checked on 2026-12-27; the full build ran on Debian 13.
+
+You need x86_64 Linux, Python 3.10 or later, git, bubblewrap and a network connection to android.googlesource.com. Our build machine has 200 GB of memory and used about 50 GB with 14 builders. For the disk, plan about 300 GB: BuildStream's cache takes 150 GB with the limit below, and the sources come on top. Both are estimates for other machines.
+
+1. **Get the project and BuildStream.**
+
+   ```bash
+   sudo apt install git python3-venv bubblewrap
+   git clone https://github.com/martinbrook/buildstream-aosp-poc
+   cd buildstream-aosp-poc
+   python3 -m venv .venv
+   source .venv/bin/activate
+   pip install BuildStream==2.8.2 pyyaml pytest
+   ```
+
+2. **Limit the cache**, in `~/.config/buildstream.conf`. Without this it grows until the disk is nearly full.
+
+   ```yaml
+   cache:
+     quota: 150G
+   ```
+
+3. **Get the descriptions of Android's modules** (about 1 GB, a few minutes) into a directory next to the project. No `repo` checkout is needed.
+
+   ```bash
+   python3 -m tools.bp2bst.android ../aosp-bp --checkout
+   ```
+
+4. **Write the elements** to `elements/android/`. This takes about 10 minutes the first time. It lists about 100 missing files at the end and exits with 1, which is normal.
+
+   ```bash
+   python3 -m tools.bp2bst.android ../aosp-bp --packaging
+   ```
+
+5. **Build.** This fetches the sources as it needs them. It took 8 h 20 min on our machine with 14 builders and the sources already there. After an interruption, the same command goes on where it stopped.
+
+   ```bash
+   bst --builders 8 --max-jobs 4 build android/packaging.bst android/apexes.bst android/images.bst
+   ```
+
+   Use fewer builders with less memory.
+
+6. **Collect the images** that the phone starts from in one folder.
+
+   ```bash
+   tools/collect-images.sh ../images
+   ```
+
+7. **Start it**: see [Booting the phone](#booting-the-phone).
+
+Without a reference build by Soong there is nothing to compare with, but it isn't needed for building.
+
 ## Running the results
 
 On a device or emulator, with `system.bst` checked out to `out` as above:
@@ -184,11 +238,10 @@ On 2026-12-27, the images booted on Cuttlefish on the first try, on a PC with De
 
 The home screen, the app drawer, Settings and Gallery opened, and touch worked in the browser. Sound, camera, network, a reboot and Android's own test suites are not tested yet.
 
-To repeat it, install [Google's host packages](https://github.com/google/android-cuttlefish#installing-the-packages), and unpack the launcher (`cvd-host_package.tar.gz`) that Soong builds for this phone. It is not built with BuildStream yet. The images have to be in one folder with `android-info.txt`:
+To repeat it, install [Google's host packages](https://github.com/google/android-cuttlefish#installing-the-packages), and unpack the launcher (`cvd-host_package.tar.gz`) that Soong builds for this phone. It is not built with BuildStream yet. The images come from `tools/collect-images.sh`, see [Building the whole phone](#building-the-whole-phone):
 
 ```bash
-bst build android/images.bst
-cvd-host/bin/launch_cvd --system_image_dir=$PWD/IMAGES --daemon --cpus=4 --memory_mb=4096
+cvd-host/bin/launch_cvd --system_image_dir=$(realpath ../images) --daemon --cpus=4 --memory_mb=4096
 ```
 
 - Give it a copy of the images: the launcher unpacks `super.img` and `userdata.img` in place.

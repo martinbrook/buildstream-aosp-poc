@@ -40,7 +40,9 @@ EMPTY_STUBS = {
     ("libartpalette-system", "shared"): {"1", "2", "3", "4", "5", "6"},
     ("libbinder_rpc_unstable", "shared"): {"current"},
 }
-# What is needed from projects besides the Android.bp files
+# Files that describe the modules: Android.bp files name others with this ending, and the last two end the search for them
+DESCRIPTIONS = ["*.bp", ".out-dir", ".find-ignore"]
+# What is needed from projects besides these
 EXTRA_FILES = {"external/error_prone": ["/soong/error_prone.go"]}
 
 
@@ -49,7 +51,8 @@ def check_out(files: GitTree, directory: str):
     everything = ("build/release", "build/soong")
 
     def get(project):
-        files.check_out(project, ["/*"] if project in everything else ["Android.bp", *EXTRA_FILES.get(project, [])], os.path.join(directory, project))
+        patterns = ["/*"] if project in everything else [*DESCRIPTIONS, *EXTRA_FILES.get(project, [])]
+        files.check_out(project, patterns, os.path.join(directory, project))
 
     with ThreadPoolExecutor(8) as executor:
         list(executor.map(get, files.manifest))
