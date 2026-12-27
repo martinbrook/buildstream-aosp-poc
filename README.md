@@ -193,7 +193,7 @@ cvd-host/bin/launch_cvd --system_image_dir=$PWD/IMAGES --daemon --cpus=4 --memor
 
 - Give it a copy of the images: the launcher unpacks `super.img` and `userdata.img` in place.
 - Without a desktop session, `EGL_PLATFORM=surfaceless` lets it find the graphics card.
-- The screen is in the browser, at `https://localhost:1443`.
+- The screen is in the browser, at `https://localhost:1443`, also from another computer on the network with the name of the PC instead of `localhost`.
 
 ## Comparing with Soong
 
