@@ -2,14 +2,14 @@
 
 Written on 24 December 2026, before the work began. The estimates and counts are from then, unless a line says otherwise. For what has been built and compared, see the [README](../README.md).
 
-| Phase | Status on 26 December 2026 |
+| Phase | Status on 27 December 2026 |
 |---|---|
 | 0. Reference | done |
 | 1. Planning | done |
 | 2. Native code | done, and the first 16 modules moved to the new generator |
 | 3. Rust | done, together with phase 2 |
 | 4. Java and apps | done |
-| 5. Packaging | in progress |
+| 5. Packaging | done |
 | 6. Boot | not started |
 | Next: `kw_arm64` | after phase 6 |
 

@@ -2,12 +2,12 @@
 
 Building **Android 17** with [BuildStream](https://docs.buildstream.build/) instead of Soong.
 
-The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`). The goal is a whole x86_64 Cuttlefish phone. So far, all of its native code (C, C++, Rust and what these need), its Java code and its apps are built. The images are not.
+The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`). The goal is a whole x86_64 Cuttlefish phone. All of it is built: native code, Java code, apps, APEX packages and partition images, with the same files on every partition as in Soong's build. The images have not been booted yet.
 
 ## What it demonstrates
 
 1. **A generator that takes over Soong's planning**: `tools/bp2bst` reads the `Android.bp` files, works out the variants, options and dependencies of each module, and writes a BuildStream element with a small ninja file for each. Soong does not run.
-2. **The same result as Soong's**: the files are compared byte for byte with a Soong build of the same phone. See [Native code](#native-code-of-a-phone) and [Java and apps](#java-and-apps-of-a-phone).
+2. **The same result as Soong's**: the files are compared byte for byte with a Soong build of the same phone. See [Native code](#native-code-of-a-phone), [Java and apps](#java-and-apps-of-a-phone) and [Packages and images](#packages-and-images-of-a-phone).
 3. **Android's own toolchain in the BuildStream sandbox**: Clang 22, Rust, Go and the JDK of Android's prebuilts. Nothing in the sandbox comes from the host or from another distribution.
 4. **Pinned sources**: everything is fetched from [android.googlesource.com](https://android.googlesource.com/) at fixed commits. A `repo` checkout is not needed, but [can be used](#using-a-local-aosp-tree).
 
@@ -22,7 +22,7 @@ A small part of Android is kept in this repository as generated elements, for x8
 | `hello`, `greet-app`, `smoke` (calls 9 of Android's libraries) | pass | pass |
 | `api37` (calls `sched_getattr()`, new in API level 37) | passes | passes |
 
-The arm64 programs also passed on a booted arm64 Android 17 (API level 37, on an emulated CPU), both with its own C library and with the one built here. For x86_64, an earlier version of these programs, with simpler compiler options, passed on the Android 17 emulator images `system-images;android-37.0;default;x86_64` and `system-images;android-37.0;google_apis_ps16k;x86_64`. Nothing was run on a physical device, and the native code, Java code and apps of the whole phone were only built and compared, not run.
+The arm64 programs also passed on a booted arm64 Android 17 (API level 37, on an emulated CPU), both with its own C library and with the one built here. For x86_64, an earlier version of these programs, with simpler compiler options, passed on the Android 17 emulator images `system-images;android-37.0;default;x86_64` and `system-images;android-37.0;google_apis_ps16k;x86_64`. Nothing was run on a physical device, and the whole phone was only built and compared, not run.
 
 ## Quick start
 
@@ -119,20 +119,19 @@ The planning can be checked without building anything, against lists from a Soon
 
 ## Java and apps of a phone
 
-All Java, Kotlin and apps of the x86_64 phone build, and the files that Soong installs on the phone for them are identical to Soong's, but for two that belong to the images:
+All Java, Kotlin and apps of the x86_64 phone build, and the files that Soong installs on the phone for them are all identical to Soong's:
 
-| Installed files | Identical | Different | Missing |
-|---|---|---|---|
-| Apps (`.apk`) | 122 | 0 | 2 |
-| Java archives (`.jar`), such as `framework.jar` and `services.jar` | 43 | 0 | 0 |
-| Code compiled ahead of time (`.odex`, `.vdex`, `.art`, `.oat`) and its profiles | 369 | 0 | 0 |
+| Installed files | Identical | Different |
+|---|---|---|
+| Apps (`.apk`) | 124 | 0 |
+| Java archives (`.jar`), such as `framework.jar` and `services.jar` | 43 | 0 |
+| Code compiled ahead of time (`.odex`, `.vdex`, `.art`, `.oat`) and its profiles | 369 | 0 |
 
-- The missing ones are `BuildManifest.apk` and `BuildManifestSystemExt.apk`, which Soong makes with the images.
 - The lists of the hidden API (`hiddenapi-flags.csv`, `hiddenapi-stub-flags.txt`) are identical too.
 - For 15 `.vdex` files of the boot image, Soong installs a copy that it validated. The content is the same as here.
-- The APEX packages are not built yet, so what is in them was not compared as installed. Nothing was run.
+- Nothing was run.
 
-Of all the Java archives that are made on the way, 12,624 are identical and 63 differ: by the folder of the sources, by time stamps, by one name that `javac` chooses, and by the notice described below. Resource packages differ where `aapt2` writes the name of the build into them (`eng` or `bst`).
+Of all the Java archives that are made on the way, 12,771 are identical and 43 differ. Most of these are stubs for Kotlin's annotation processing, which have the folder of the sources in them. None is on the phone.
 
 `elements/android/java.bst` is every library, app and API description that the phone needs, about 11,000 elements with the tools. Three parts are split off from the element of a module, as there would be circles otherwise:
 
@@ -141,8 +140,6 @@ Of all the Java archives that are made on the way, 12,624 are identical and 63 d
 - `r8`: the rules for R8 in a library for the build machine, as R8 is made of such libraries itself.
 
 `tools/bp2bst/java_actions.py` works out the steps, and `java_steps.py` has a command for each kind of step. `python3 -m tools.bp2bst.check java-commands` compares them with Soong's.
-
-The notice of licences in libcore (`gen_notice`) is a stand-in: it joins the licence texts of libcore only. Soong's covers everything the libraries are made from. So `libcore-NOTICES.txt`, and the stubs of the ART module that contain it, differ from Soong's until there is metadata about licences.
 
 Soong leaves out resource files that are links to other files, without a message. In `ServiceConnectivityResources` these are the settings for five mobile networks (`mcc310-mnc590`, `mcc310-mnc599`, `mcc311-mnc270`, `mcc311-mnc280` and `mcc311-mnc480`). It is probably a mistake there, but the generator does the same so that the files can be compared.
 
@@ -155,6 +152,19 @@ Soong leaves out resource files that are links to other files, without a message
 - `android/images.bst`: the file system of each partition, and the boot, vbmeta, system_other and super images.
 
 `products/*/images.bp` has the modules that Soong makes up for the partitions while it runs. Packages and images are signed with the test keys of Android.
+
+In the comparison of 2026-12-27, the partitions had exactly the files of Soong's: 3,578 are identical and 17 different, none is missing or extra. 89 of the 91 APEX packages that are built here are identical byte for byte, with their signatures. What still differs:
+
+| Where | Difference |
+|---|---|
+| `build.prop` of each partition | date, user, host and ID of the build |
+| `com.android.media.swcodec` | the file system is one block larger, as `apexer` adds up the sizes of folders on the build machine. The files in it are the same |
+| `com.android.tethering` and four `.bpf` files of system | the order of the type descriptions. The code is the same |
+| `NOTICE.xml.gz` of product and system_ext | six entries, see below |
+| `empty_erofs.img` | the owner of its empty root folder |
+| Sizes, hashes and signatures of images | follow from the above, and from the time stamps: files have one fixed time here |
+
+The four VNDK packages of older Android versions are prebuilts, as in Soong.
 
 `tools/bp2bst/installs.py` works out which files a module puts where. Two tools compare the results with a Soong build: `check_packages` the steps, and `list_installed` the files on each partition.
 
@@ -214,7 +224,7 @@ Buildbarn and remote execution were **not revisited** for Android 17. The earlie
 - [x] Planning: the same modules, variants and dependencies as Soong's
 - [x] Native code: C, C++, generated sources, AIDL, Rust and the tools for these
 - [x] Java and apps
-- [ ] Packaging: APEX, SELinux policy and partition images
+- [x] Packaging: APEX, SELinux policy and partition images
 - [ ] Booting the phone
 - [ ] Remote execution
 

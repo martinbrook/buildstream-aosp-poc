@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-A proof of concept building **Android 17** (`android-17.0.0_r2`, API level 37, release config `cp4a`) with **BuildStream** (tested with 2.8.2) instead of Soong. All native code of an x86_64 Cuttlefish phone is built. See README.md for the results, known limits and how to move to another tag.
+A proof of concept building **Android 17** (`android-17.0.0_r2`, API level 37, release config `cp4a`) with **BuildStream** (tested with 2.8.2) instead of Soong. A whole x86_64 Cuttlefish phone is built: native code, Java, apps, APEX packages and images. See README.md for the results, known limits and how to move to another tag.
 
 ## Commands
 
@@ -18,7 +18,8 @@ tools/run-on-bionic.sh [x86_64|arm64] smoke    # run a command of system.bst wit
 pytest tools                                   # tests of the generator and the comparison, no network needed
 python3 -m tools.bp2bst.android AOSP --checkout   # get the Android.bp files, once
 python3 -m tools.bp2bst.android AOSP --selection  # update elements/x86_64 and elements/arm64
-python3 -m tools.bp2bst.android AOSP --native     # write elements/android/native.bst, the whole phone
+python3 -m tools.bp2bst.android AOSP --native     # write elements/android/native.bst, all native code of the phone
+python3 -m tools.bp2bst.android AOSP --packaging  # write packaging.bst, apexes.bst and images.bst there
 python3 -m tools.compare.cli REFERENCE OURS    # compare with a Soong build
 ```
 
@@ -36,6 +37,7 @@ python3 -m tools.compare.cli REFERENCE OURS    # compare with a Soong build
 - The prebuilt tools run on the glibc 2.17 of `android-tools/host-glibc.bst`. Device binaries never use it.
 - arm64 programs run on the bionic built as `runtime/bionic-arm64.bst`. The runtime APEX checked in at the Android 17 tag is really API level 34, so don't use that.
 - The x86_64 workstation bionic needs `runtime/malloc-shim.bst` to run at all.
+- `apexer` and `build_image` run without `SOURCE_DATE_EPOCH`, as `mke2fs` prefers it to the time that Soong gives.
 - Generated files often have their own name in them. Commands run through `in_sbox()` to have it as in Soong's sandbox (`./out/...`).
 - The generator exits with 1 when something is unsupported or missing. A few such lines are normal, see their list in the output.
 - Neither Buildbarn nor remote execution was retested for Android 17.
