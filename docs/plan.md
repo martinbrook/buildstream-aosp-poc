@@ -10,7 +10,7 @@ Written on 24 December 2026, before the work began. The estimates and counts are
 | 3. Rust | done, together with phase 2 |
 | 4. Java and apps | done |
 | 5. Packaging | done |
-| 6. Boot | not started |
+| 6. Boot | boots to the home screen; Android's own tests still to run |
 | Next: `kw_arm64` | after phase 6 |
 
 ## Summary

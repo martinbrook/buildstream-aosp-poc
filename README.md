@@ -2,7 +2,7 @@
 
 Building **Android 17** with [BuildStream](https://docs.buildstream.build/) instead of Soong.
 
-The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`). The goal is a whole x86_64 Cuttlefish phone. All of it is built: native code, Java code, apps, APEX packages and partition images, with the same files on every partition as in Soong's build. The images have not been booted yet.
+The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`). The goal is a whole x86_64 Cuttlefish phone. All of it is built: native code, Java code, apps, APEX packages and partition images, with the same files on every partition as in Soong's build. The phone [boots to the home screen](#booting-the-phone) on Cuttlefish.
 
 ## What it demonstrates
 
@@ -22,7 +22,7 @@ A small part of Android is kept in this repository as generated elements, for x8
 | `hello`, `greet-app`, `smoke` (calls 9 of Android's libraries) | pass | pass |
 | `api37` (calls `sched_getattr()`, new in API level 37) | passes | passes |
 
-The arm64 programs also passed on a booted arm64 Android 17 (API level 37, on an emulated CPU), both with its own C library and with the one built here. For x86_64, an earlier version of these programs, with simpler compiler options, passed on the Android 17 emulator images `system-images;android-37.0;default;x86_64` and `system-images;android-37.0;google_apis_ps16k;x86_64`. Nothing was run on a physical device, and the whole phone was only built and compared, not run.
+The arm64 programs also passed on a booted arm64 Android 17 (API level 37, on an emulated CPU), both with its own C library and with the one built here. For x86_64, an earlier version of these programs, with simpler compiler options, passed on the Android 17 emulator images `system-images;android-37.0;default;x86_64` and `system-images;android-37.0;google_apis_ps16k;x86_64`. Nothing was run on a physical device.
 
 ## Quick start
 
@@ -129,7 +129,6 @@ All Java, Kotlin and apps of the x86_64 phone build, and the files that Soong in
 
 - The lists of the hidden API (`hiddenapi-flags.csv`, `hiddenapi-stub-flags.txt`) are identical too.
 - For 15 `.vdex` files of the boot image, Soong installs a copy that it validated. The content is the same as here.
-- Nothing was run.
 
 Of all the Java archives that are made on the way, 12,771 are identical and 43 differ. Most of these are stubs for Kotlin's annotation processing, which have the folder of the sources in them. None is on the phone.
 
@@ -170,6 +169,31 @@ The four VNDK packages of older Android versions are prebuilts, as in Soong.
 
 The notices with the licences of each partition (`NOTICE.xml.gz`) come from a small database for each partition, where Soong has one for the whole build.
 In the notices of product and system_ext, six entries name `protobuf` for a library where Soong has `Android`. Two modules make the same file there, and Soong takes the one that comes first among all modules, which is not the one in the app.
+
+## Booting the phone
+
+On 2026-12-27, the images booted on Cuttlefish on the first try, on a PC with Debian 13 and an Intel HD 530. Soong's images of the same phone were booted there too, once each:
+
+| | Soong | BuildStream |
+|---|---|---|
+| Boot completed after | 31.1 s | 29.6 s |
+| APEX packages, apps, services | 88, 153, 368 | the same |
+| SELinux | enforcing, no denials | enforcing, no denials |
+| dm-verity | enforcing | enforcing |
+| Crashes, tombstones, restarting services | none | none |
+
+The home screen, the app drawer, Settings and Gallery opened, and touch worked in the browser. Sound, camera, network, a reboot and Android's own test suites are not tested yet.
+
+To repeat it, install [Google's host packages](https://github.com/google/android-cuttlefish#installing-the-packages), and unpack the launcher (`cvd-host_package.tar.gz`) that Soong builds for this phone. It is not built with BuildStream yet. The images have to be in one folder with `android-info.txt`:
+
+```bash
+bst build android/images.bst
+cvd-host/bin/launch_cvd --system_image_dir=$PWD/IMAGES --daemon --cpus=4 --memory_mb=4096
+```
+
+- Give it a copy of the images: the launcher unpacks `super.img` and `userdata.img` in place.
+- Without a desktop session, `EGL_PLATFORM=surfaceless` lets it find the graphics card.
+- The screen is in the browser, at `https://localhost:1443`.
 
 ## Comparing with Soong
 
@@ -225,7 +249,8 @@ Buildbarn and remote execution were **not revisited** for Android 17. The earlie
 - [x] Native code: C, C++, generated sources, AIDL, Rust and the tools for these
 - [x] Java and apps
 - [x] Packaging: APEX, SELinux policy and partition images
-- [ ] Booting the phone
+- [x] Booting the phone
+- [ ] Android's own tests on the phone
 - [ ] Remote execution
 
 The [plan](docs/plan.md) has the phases in detail. After the phone boots comes `kw_arm64`, an arm64 phone. Possible after that: a second output of the generator, for Bazel, and building the compilers and tools from source too.
