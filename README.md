@@ -295,12 +295,22 @@ projects:
 
 The pinned commits have to be present in the tree, so it has to be at the same tag. Otherwise BuildStream falls back to the network. This was tested with a clone of `external/zlib` in that layout, not with a complete checkout.
 
-## Remote execution
+## Remote cache and remote execution
 
-Buildbarn and remote execution were **not revisited** for Android 17. The earlier findings, which still need to be tested, were:
+Several computers can share finished elements (remote cache), and one can have its elements built by others (remote execution). BuildStream needs no changes to the elements for either. `tools/remote/` starts both kinds of service with Docker: [BuildGrid](https://buildgrid.build/) hands out the commands, and BuildBox runs them and stores all files.
 
-- BuildStream's sandbox creates standard REAPI v2 actions, so running builds on Buildbarn looked possible.
-- BuildStream caches artifacts with the Remote Asset API, which Buildbarn did not provide by itself. BuildGrid could bridge that.
+```bash
+docker compose -f tools/remote/compose.yml up -d
+bst --config tools/remote/buildstream.conf build x86_64/libz.bst
+```
+
+- Nothing asks for a password, and whoever reaches port 50051 can run commands on that computer. The services therefore listen only on the computer itself. To use them from another one, forward the ports with `ssh -N -L 50051:localhost:50051 -L 50052:localhost:50052 HOST`.
+- Leave out the `remote-execution` part of `buildstream.conf` to use only the cache.
+- `JOBS`, `CACHE_SIZE` and `WORKER_SIZE` are explained in `compose.yml`.
+- More workers can be added: they only need to reach the two ports.
+- Any worker for BuildStream has to use the files of an action as its root folder and accept the properties `unixUID` and `unixGID`. BuildGrid refuses these two unless they are listed, see `tools/remote/buildgrid.yml`. Buildbarn was not tested for Android 17.
+
+Tested with `all.bst` for x86_64, with all services on one computer: every element was built through the service, and a second, empty BuildStream cache got the results from the shared cache instead of building them. libz, libm and the Go tools built this way are identical to those built locally.
 
 ## Roadmap
 
