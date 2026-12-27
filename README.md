@@ -239,15 +239,20 @@ On 2026-12-27, the images booted on Cuttlefish on the first try, on a PC with De
 
 The home screen, the app drawer, Settings and Gallery opened, and touch worked in the browser. Mobile data, Wi-Fi, the camera, storage and a reboot work, with the same results as in Soong's build. Sound was only followed to the phone's audio output. Android's own test suites are not run yet.
 
-To repeat it, install [Google's host packages](https://github.com/google/android-cuttlefish#installing-the-packages), and unpack the launcher (`cvd-host_package.tar.gz`) that Soong builds for this phone. It is not built with BuildStream yet. The images come from `tools/collect-images.sh`, see [Building the whole phone](#building-the-whole-phone):
+To repeat it, install [Google's host packages](https://github.com/google/android-cuttlefish#installing-the-packages) (tested with version 1.60.2), and unpack the launcher (`cvd-host_package.tar.gz`) that Soong builds for this phone. It is not built with BuildStream yet. The images come from `tools/collect-images.sh`, see [Building the whole phone](#building-the-whole-phone). In a shell of its own, as this changes `HOME`, with `images` and the launcher in the current directory:
 
 ```bash
-cvd-host/bin/launch_cvd --system_image_dir=$(realpath ../images) --daemon --cpus=4 --memory_mb=4096
+mkdir cvd-host run && tar -xzf cvd-host_package.tar.gz -C cvd-host
+cp -r images run/images     # the launcher unpacks super.img and userdata.img in place
+export HOME=$PWD/run ANDROID_HOST_OUT=$PWD/cvd-host ANDROID_SOONG_HOST_OUT=$PWD/cvd-host
+export ANDROID_PRODUCT_OUT=$PWD/run/images PATH=$PWD/cvd-host/bin:$PATH
+export EGL_PLATFORM=surfaceless     # only without a desktop session, such as over SSH
+cd run
+launch_cvd --system_image_dir=$ANDROID_PRODUCT_OUT --daemon --report_anonymous_usage_stats=n --cpus=4 --memory_mb=4096
+stop_cvd                    # when done
 ```
 
-- Give it a copy of the images: the launcher unpacks `super.img` and `userdata.img` in place.
-- Without a desktop session, `EGL_PLATFORM=surfaceless` lets it find the graphics card.
-- The screen is in the browser, at `https://localhost:1443`, also from another computer on the network with the name of the PC instead of `localhost`.
+The screen is in the browser at the address that the launcher prints, below `https://localhost:1443`. From another computer on the network, use the name of the PC instead of `localhost`.
 
 ## Comparing with Soong
 
