@@ -35,8 +35,11 @@ class Settings:
     build_from_text_stub: bool = True
     platform_sdk_version_full: str = ""
     platform_sdk_extension_version: int = 0
+    # Settings of the product by their names in Soong, for what is not used elsewhere
+    variables: Dict[str, Any] = field(default_factory=dict)
     # Build flags, and the Soong config variable ANDROID:include_nonpublic_framework_api
     release_flags: Dict[str, Any] = field(default_factory=dict)
+    partition_flags: Dict[str, str] = field(default_factory=dict)  # the lists of them that are installed
     nonpublic_framework_api: bool = False
     # Earlier versions of the policy that a vendor image may have, and that of ours
     sepolicy_compat_versions: List[str] = field(default_factory=list)

@@ -234,6 +234,8 @@ class CcActions:
         flags = self.flags
         if self._is_stub(module, properties, variant):
             return self._objects(module, variant, build, "", [flags.gen_dir(module, variant, "stub.c")])
+        if module.type == "artless_denylist" and properties.string("symbol_file"):
+            return self._objects(module, variant, build, "", [flags.gen_dir(module, variant, "stub.c")])
         if module.type in HEADER_TYPES:
             return []
         sources = [self._generated(module, properties, variant, p) for p in unique(flags.sources(module, variant))]

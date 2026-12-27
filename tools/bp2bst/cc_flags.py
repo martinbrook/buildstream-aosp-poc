@@ -272,6 +272,8 @@ class CcFlags:
         self._sources: Dict[Tuple[int, CcVariant], List[str]] = {}
         # Finds the files of a Java module with a tag like ".jar": see java_actions.py
         self.java_outputs: Optional[Callable[[TreeModule, CcVariant, str], List[str]]] = None
+        # The same for modules of other types: see sepolicy.py
+        self.file_types: Dict[str, Callable[[TreeModule, CcVariant, str], List[str]]] = {}
         self._globs: Dict[str, List[str]] = {}
 
     # ---- Files ---------------------------------------------------------------
@@ -321,6 +323,8 @@ class CcFlags:
             return []
         if self.java_outputs is not None and found.type in JAVA_TYPES | {"aconfig_declarations_group"}:
             return self.java_outputs(found, resolved, match[3] or "")
+        if found.type in self.file_types:
+            return self.file_types[found.type](found, resolved, match[3] or "")
         if found.type == "xsd_config" and (match[3] == "java" or module.type in JAVA_TYPES | {"filegroup"}):
             return [self.xsd_srcjar(found)]
         if found.type == "java_system_features_srcs" and match[3] == ".proguardFlagsFiles":
@@ -336,12 +340,18 @@ class CcFlags:
         """For properties such as "device_common_srcs", which can be of a module for the build machine."""
         return CcVariant(self.resolver.common_target(device=True))
 
+    @functools.cached_property
+    def device_first(self) -> CcVariant:
+        """The same for the first architecture of the device."""
+        return CcVariant(next(t for t in self.resolver.targets if t.is_device and not t.native_bridge))
+
     def outputs(self, module: TreeModule, variant: CcVariant) -> List[str]:
         properties = self.resolver.properties(module, variant.target)
         if module.type == "filegroup":
             root = os.path.join(module.path, properties.string("path"))
             return [Source(p, os.path.relpath(p, root) if properties.string("path") else p.relative) for p in
                     self.expand(module, variant, properties.strings("srcs"), properties.strings("exclude_srcs"))
+                    + self.expand(module, self.device_first, properties.strings("device_first_srcs"), [])
                     + self.expand(module, self.device_common, properties.strings("device_common_srcs"), [])]
         if module.type == "cc_preprocess_no_configuration":
             source, = self.expand(module, variant, properties.strings("srcs"), [])
@@ -380,6 +390,11 @@ class CcFlags:
         if module.type == "java_system_features_srcs":
             name = properties.string("full_class_name").rpartition(".")[2] + ".java"
             return [Source(self.gen_dir(module, variant, name), name)]
+        if module.type == "aidl_interfaces_metadata":
+            return [Source(self.out_dir(module, NO_VARIANT, "aidl_metadata.json"), "aidl_metadata.json")]
+        if module.type == "target_fs_config_gen_filegroup":
+            return [Source(p, p) for p in self.settings.variables.get("TargetFSConfigGen") or [
+                self.gen_dir(module, NO_VARIANT, "empty")]]
         if module.type == "xsd_config":
             return self.xsd_outputs(module, properties)
         if module.type in ("llvm_tblgen", "clang_tblgen"):
@@ -772,6 +787,10 @@ class CcFlags:
                     "recovery", "ramdisk", "vendor_ramdisk", "ota_recovery_ramdisk") else ""
             ) + ("linker64" if variant.target.is_64_bit else "linker")
             flags.local.ld.append(f"-Wl,-dynamic-linker,{linker}")
+        if module.type == "artless_denylist" and properties.string("symbol_file"):
+            if "-fvisibility=hidden" in flags.local.c:
+                flags.local.c.append("-fvisibility=default")
+            flags.local.conly.append("-fno-builtin")
         if stubs:
             flags.local.conly.append("-fno-builtin")
             unversioned = properties.group("llndk").bool("unversioned") if _is_llndk(properties, variant) else (

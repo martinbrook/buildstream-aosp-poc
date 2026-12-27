@@ -6,7 +6,7 @@ AOSP is a checkout with Soong's out/. Which files the elements of elements/andro
 BuildStream's cache, where files are stored under their SHA-256, so nothing has to be checked out. Of an element that
 was built more than once, the latest build counts.
 
-aapt2 writes the name of the build into what it makes, which is "eng" in Soong's and "bst" here. Files that differ in
+aapt2 writes the name of the build into what it makes, which is "eng" in Soong's and was "bst" here. Files that differ in
 nothing else are counted as "same but the build's name". For archives that is about their entries, not about a
 signature between these.
 """

@@ -26,12 +26,12 @@ GROUPED = {"libc", "libc_nomalloc", "libcompiler_rt"}  # that static programs li
 STATIC_TYPES = {
     "cc_library_static", "cc_library_host_static", "cc_prebuilt_library_static", "cc_atomslog_library_static",
     "art_cc_library_static", "libclang_rt_prebuilt_library_static", "llvm_prebuilt_library_static",
-    "ndk_prebuilt_static_stl",
+    "ndk_prebuilt_static_stl", "artless_denylist",
 }
 SHARED_TYPES = {
     "cc_library_shared", "cc_library_host_shared", "cc_prebuilt_library_shared", "cc_atomslog_library_shared",
     "libclang_rt_prebuilt_library_shared", "llvm_prebuilt_library_shared", "ndk_prebuilt_shared_stl",
-    "cc_prebuilt_test_library_shared", "ndk_library", "cc_test_library", "art_cc_test_library",
+    "cc_prebuilt_test_library_shared", "ndk_library", "cc_test_library", "art_cc_test_library", "all_artless_denylists",
 }
 BOTH_TYPES = {"cc_library", "cc_prebuilt_library", "cc_aconfig_library", "cc_atomslog_library", "art_cc_library"}
 HEADER_TYPES = {"cc_library_headers", "cc_prebuilt_library_headers", "kernel_headers"}
@@ -41,6 +41,8 @@ BINARY_TYPES = {
     "cc_binary", "cc_binary_host", "cc_prebuilt_binary", "cc_prebuilt_test_binary", "cc_fuzz", "art_cc_binary",
 } | TEST_TYPES | BENCHMARK_TYPES
 OBJECT_TYPES = {"cc_object"}
+# Libraries that stop apps without ART from calling functions that need it
+DENYLIST_TYPES = {"artless_denylist", "all_artless_denylists"}
 
 TEST_LIBRARY_TYPES = {"cc_test_library", "art_cc_test_library", "cc_prebuilt_test_library_shared"}
 CC_TYPES = (STATIC_TYPES | SHARED_TYPES | BOTH_TYPES | HEADER_TYPES | BINARY_TYPES | OBJECT_TYPES
@@ -180,6 +182,9 @@ class CcResolver:
                                  own.bool("is_llndk"), target, clang_version(config))
                 merged = merge(ast.MapExpr(evaluated.properties), to_ast(hook))
                 evaluated = ast.Module(evaluated.type, merged.properties)
+            elif module.type in DENYLIST_TYPES:
+                merged = merge(ast.MapExpr(evaluated.properties), to_ast(self._denylist(module, evaluated)))
+                evaluated = ast.Module(evaluated.type, merged.properties)
             result = Properties(evaluated, target)
             conditional = [
                 result.group("product_variables").group(name).map
@@ -191,6 +196,16 @@ class CcResolver:
                 result.map = merge(result.map, properties)
             self._properties[key] = result
         return self._properties[key]
+
+    def _denylist(self, module: TreeModule, evaluated: ast.Module) -> Dict:
+        """What Soong sets for these in its code: see build/soong/cc/artless_denylist.go."""
+        result = {"stl": "none", "sanitize": {"never": True}}
+        if module.type == "artless_denylist":
+            has_symbols = any(p.name == "symbol_file" for p in evaluated.properties)
+            return {**result, **({"header_libs": ["liblog_headers"]} if has_symbols else {})}
+        libraries = sorted({m.name for m in self.tree.all_modules() if m.type == "artless_denylist"},
+                           key=lambda n: n.removesuffix("_denylist") + ".ndk")
+        return {**result, "whole_static_libs": libraries, "shared_libs": ["liblog"], "ldflags": ["-Wl,-z,global"]}
 
     def find(self, name: str, module: TreeModule) -> Optional[TreeModule]:
         """The module that a dependency of another one refers to."""

@@ -418,13 +418,18 @@ class JavaResolver(NativeResolver):
         use_sdk = (use_sdk or properties.bool("jni_uses_sdk_apis")) and not properties.bool("jni_uses_platform_apis")
         unbundled = any(properties.bool(p) for p in (
             "vendor", "proprietary", "soc_specific", "device_specific", "product_specific"))
-        embeds = properties.bool("use_embedded_native_libs") or properties.bool("updatable") \
-            or module.type != "android_app"
+        embeds = self.embeds_libraries(module, properties)
         for target in self.app_targets(module, properties, variant):
             result += [Dep("jni", n, "shared", target=target, sdk=use_sdk and embeds and not unbundled)
                        for n in properties.strings("jni_libs")]
         result += [Dep("instrumentation for", properties.string("instrumentation_for"))]
         return result
+
+    @staticmethod
+    def embeds_libraries(module: TreeModule, properties: Properties) -> bool:
+        """Whether an app has its native libraries in its package: see shouldEmbedJnis()."""
+        return (properties.bool("use_embedded_native_libs") or properties.bool("updatable")
+                or module.type != "android_app")
 
     @staticmethod
     def _override(module, properties, variant) -> List[Dep]:

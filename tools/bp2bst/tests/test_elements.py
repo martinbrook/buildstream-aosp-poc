@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -110,7 +111,7 @@ class ElementsTest(ProjectsTest):
     def _write(self, text, variant):
         tree = Tree()
         tree.add_files({"d": parse_string(text.replace("PLAIN", PLAIN))})
-        settings = Settings(find=self.files.find)
+        settings = Settings(find=self.files.find, variables={"DeviceName": "phone"})
         resolver = OtherResolver(tree, BuildConfig(), settings, [HOST, DEVICE])
         flags = CcFlags(resolver, NoDefaults())
         elements = Elements(Actions(flags, ""), JavaActions(flags, ""), self.files, "clang")
@@ -138,6 +139,18 @@ class ElementsTest(ProjectsTest):
         element = self._element("android/modules/d/x/linux_glibc_x86_64.bst")
         self.assertEqual({"out/host/linux-x86/bin/x", "d/gen.sh", "d/a.c"}, set(element["config"]["installs"]))
         self.assertEqual(["android-tools/jdk.bst"], element["runtime-depends"])
+
+    def test_python_extension(self):
+        """It is a file next to the others, and its libraries come along."""
+        elements = self._write("""
+            python_binary_host { name: "x", srcs: ["gen.sh"], libs: ["y"] }
+            python_library_host { name: "y", pkg_path: "p/q", shared_libs: ["z"] }
+            cc_library_host_shared { name: "z", srcs: ["a.c"], PLAIN }""", CcVariant(HOST))
+        element = self._element("android/modules/d/x/linux_glibc_x86_64.bst")
+        self.assertIn("out/host/linux-x86/python/x/p/q/z.so", element["config"]["installs"])
+        self.assertEqual(["android/modules/d/z/linux_glibc_x86_64_shared.bst"], element["runtime-depends"])
+        recipe, = (r for r in elements.recipes.values() if any("/python/x/" in p for p in r.installs))
+        self.assertIn("LD_LIBRARY_PATH=out/host/linux-x86/lib64", "".join(recipe.texts.values()))
 
     def test_response_escape(self):
         options = r"""'-DA="\"/x\""' -Wl,\$O "a\"b'c" 'x' \'d"""
@@ -225,11 +238,16 @@ class ElementsTest(ProjectsTest):
         elements = self._write("""
             license { name: "l", license_text: ["LICENSE", "NOTICE"] }
             genrule { name: "x", out: ["o"], cmd: "touch $(out)" }
-            java_library { name: "j", srcs: ["A.java"] }
+            java_library { name: "j", srcs: ["A.java"], static_libs: ["k"], libs: ["m"], hostdex: true, licenses: ["l"] }
+            java_library { name: "k", srcs: ["K.java"], licenses: ["l2"] }
+            java_library { name: "m", srcs: ["M.java"], licenses: ["l3"] }
+            license { name: "l2", license_text: ["K"] } license { name: "l3", license_text: ["M"] }
             gen_notice { name: "n", for: ["j"], stem: "N", suffix: ".txt" }""", CcVariant(HOST))
-        step, = elements.generators.notice(elements.resolver.tree.find("n")).steps
+        step, = elements._recipe(elements.resolver.tree.find("n"), elements.flags.device_common).steps
         self.assertEqual(step.outs, ["out/soong/.intermediates/d/n/android_common/N.txt"])
-        self.assertEqual(step.ins, ["d/LICENSE", "d/NOTICE"])
+        self.assertEqual([p for p in step.ins if p.startswith("d/")], ["d/K", "d/LICENSE", "d/NOTICE"])
+        self.assertIn("-i out/host/linux-x86/framework/j-hostdex.jar -i out/target/product/phone/", step.response)
+        self.assertEqual(step.directories, ("d/.git",))
 
     def test_unzip(self):
         elements = self._write("""
@@ -303,6 +321,23 @@ class ElementsTest(ProjectsTest):
             with self.subTest(name=name):
                 self.assertLessEqual({"turbine", "turbine-combined", "aidl"}, made)
                 self.assertEqual("javac" in made, expected)
+
+    def test_response_with_lines(self):
+        """Ninja can't write these itself, so this runs the result. Other responses are as they were."""
+        elements = self._write('genrule { name: "x", out: ["o"], cmd: "touch $(out)" }', CcVariant(HOST))
+        text = "a=b  c\n--x='$y' \\\\\n"
+        for file in ("", "own.txt"):
+            step = Step(f"cp {file or 'o.rsp'} o", ["o"], [], response=text, response_file=file)
+            ninja = elements._ninja(Recipe([step]))
+            _, _, build = ninja.partition("build o: run_rsp")
+            values = dict(re.findall(r"^  (\w+) = (.*)$", build, re.M))
+            with tempfile.TemporaryDirectory() as directory:
+                with open(os.path.join(directory, values["rspfile"]), "w", encoding="utf-8") as f:
+                    f.write(values["response"].replace("$$", "$"))
+                subprocess.run(["sh", "-c", values["cmd"].replace("$$", "$")], check=True, cwd=directory)
+                with open(os.path.join(directory, "o"), encoding="utf-8") as f:
+                    self.assertEqual(text, f.read())
+        self.assertIn("  response = a b\n", elements._ninja(Recipe([Step("cp o.rsp o", ["o"], [], response="a b")])))
 
     def test_one_line(self):
         command = "printf '%s\\n' a | tr -d '\n' && echo \"$0\""

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Only for apexer, which runs "ls -lgG FILE" and takes the size of the file from the third column. toybox has no -G.
+if [ $# != 2 ] || [ "$1" != -lgG ]; then
+  echo "ls: only -lgG FILE is supported" >&2
+  exit 1
+fi
+exec /aosp/prebuilts/build-tools/path/linux-x86/stat -c "%A %h %s %n" "$2"

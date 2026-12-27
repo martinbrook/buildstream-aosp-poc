@@ -316,6 +316,12 @@ class Dexpreopt:
         return self.module.out("dexpreopt", self.scope, *parts)
 
     @property
+    def partition(self) -> str:
+        """Where the files of a library in an APEX are."""
+        same = self.java.release_flag("RELEASE_INSTALL_APEX_SYSTEMSERVER_DEXPREOPT_SAME_PARTITION")
+        return self.java.partition(self.module.properties) if same else "system"
+
+    @property
     def is_wanted(self) -> bool:
         """See dexpreoptDisabled()."""
         module, name = self.module, self.name
@@ -394,10 +400,10 @@ class Dexpreopt:
     def _place(self, arch: str) -> str:
         """The path on the device, without the right ending. See ToOdexPath() and OdexOnSystemOtherByName()."""
         if self.location.startswith("/apex/"):
-            return f"/system/framework/oat/{arch}/{self.location[1:].replace('/', '@')}@classes.odex"
+            return f"/{self.partition}/framework/oat/{arch}/{self.location[1:].replace('/', '@')}@classes.odex"
         directory, name = os.path.split(self.location)
         path = f"{directory}/oat/{arch}/{name}"
-        top = self.location.removeprefix("/system").lstrip("/")
+        top = self.location.removeprefix("/system/").lstrip("/")
         other = top.startswith(("app/", "priv-app/")) or top.partition("/")[0] in ("system_ext", "product") and (
             top.partition("/")[2].startswith(("app/", "priv-app/")))
         return f"/system_other{path}" if other and self.name not in self.settings.system_server_apps else path
