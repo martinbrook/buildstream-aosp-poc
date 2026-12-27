@@ -297,7 +297,7 @@ The pinned commits have to be present in the tree, so it has to be at the same t
 
 ## Remote cache and remote execution
 
-Several computers can share finished elements (remote cache), and one can have its elements built by others (remote execution). BuildStream needs no changes to the elements for either. `tools/remote/` starts both kinds of service with Docker: [BuildGrid](https://buildgrid.build/) hands out the commands, and BuildBox runs them and stores all files.
+Several computers can share finished elements (remote cache), and one can have its elements built by others (remote execution). BuildStream needs no changes to the elements for either. `tools/remote/` starts both kinds of service with Docker: [BuildGrid](https://gitlab.com/BuildGrid/buildgrid) hands out the commands, and BuildBox runs them and stores all files.
 
 ```bash
 docker compose -f tools/remote/compose.yml up -d
