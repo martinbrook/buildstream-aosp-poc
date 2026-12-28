@@ -347,3 +347,12 @@ Measured on 2026-12-28 with the APEX package `com.android.runtime` and all it ne
 - [x] Remote cache and remote execution
 
 The [plan](docs/plan.md) has the phases in detail. After the phone boots comes `kw_arm64`, an arm64 phone. Possible after that: a second output of the generator, for Bazel, and building the compilers and tools from source too.
+
+## License
+
+This repository is under the [MIT license](LICENSE), except for what comes from Android:
+
+- The `Android.bp` files in `tools/bp2bst/tests/data/` are copies from Android and keep the licenses named in each of them.
+- The header of the library permission files in `tools/bp2bst/java_classpath.py` is Soong's, under the [Apache License 2.0](LICENSES/Apache-2.0.txt).
+
+`tools/bp2bst` follows the logic of [Soong](https://android.googlesource.com/platform/build/soong/), which is under the Apache License 2.0 as well. Android's sources and prebuilt tools are not in this repository. They are fetched during a build, and they and what is built from them keep their own licenses.
