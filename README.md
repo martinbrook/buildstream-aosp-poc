@@ -237,7 +237,19 @@ On 2026-12-27, the images booted on Cuttlefish on the first try, on a PC with De
 | dm-verity | enforcing | enforcing |
 | Crashes, tombstones, restarting services | none | none |
 
-The home screen, the app drawer, Settings and Gallery opened, and touch worked in the browser. Mobile data, Wi-Fi, the camera, storage and a reboot work, with the same results as in Soong's build. Sound was only followed to the phone's audio output. Android's own test suites are not run yet.
+The home screen, the app drawer, Settings and Gallery opened, and touch worked in the browser. Mobile data, Wi-Fi, the camera, storage and a reboot work, with the same results as in Soong's build. Sound was only followed to the phone's audio output.
+
+A selection of 80 modules of Android's Compatibility Test Suite (CTS 17.2 R1, x86) ran on both on 2026-12-28, among them the C and Java libraries, ART, API signatures, SELinux, permissions, networking and graphics. No failure is specific to the BuildStream build:
+
+| Main run | Soong | BuildStream |
+|---|---|---|
+| Passed | 63,772 | 63,806 |
+| Failed | 15 | 14 |
+
+- 13 tests failed on both. Of the 3 others, repeats showed one passing on both, one failing on both every time, and one OpenGL test (`EglConfigTest`) that comes and goes on both: it failed 8 of 16 times on Soong's build and 9 of 16 on this one.
+- The graphics app crashed on both in the main run. A second run without the tests that crash or hang gave the same results on both, with 2,328 passed and 1 failed.
+- `AImageDecoderTest`, `ImageDecoderTest`, `MatchContentFrameRateTest` and two tests of `BitmapFactoryTest` are left out there. Those that decode 10-bit AVIF images stop the whole virtual machine, in the graphics emulation of this PC.
+- This is not a full CTS run, and the causes of the failures that both have were not looked into.
 
 To repeat it, install [Google's host packages](https://github.com/google/android-cuttlefish#installing-the-packages) (tested with version 1.60.2), and unpack the launcher (`cvd-host_package.tar.gz`) that Soong builds for this phone. It is not built with BuildStream yet. The images come from `tools/collect-images.sh`, see [Building the whole phone](#building-the-whole-phone). In a shell of its own, as this changes `HOME`, with `images` and the launcher in the current directory:
 
@@ -295,12 +307,34 @@ projects:
 
 The pinned commits have to be present in the tree, so it has to be at the same tag. Otherwise BuildStream falls back to the network. This was tested with a clone of `external/zlib` in that layout, not with a complete checkout.
 
-## Remote execution
+## Remote cache and remote execution
 
-Buildbarn and remote execution were **not revisited** for Android 17. The earlier findings, which still need to be tested, were:
+Several computers can share finished elements (remote cache), and one can have its elements built by others (remote execution). BuildStream needs no changes to the elements for either. `tools/remote/` starts both kinds of service with Docker: [BuildGrid](https://gitlab.com/BuildGrid/buildgrid) hands out the commands, and BuildBox runs them and stores all files.
 
-- BuildStream's sandbox creates standard REAPI v2 actions, so running builds on Buildbarn looked possible.
-- BuildStream caches artifacts with the Remote Asset API, which Buildbarn did not provide by itself. BuildGrid could bridge that.
+```bash
+docker compose -f tools/remote/compose.yml up -d
+bst --config tools/remote/buildstream.conf build x86_64/libz.bst
+```
+
+- Nothing asks for a password, and whoever reaches port 50051 can run commands on that computer. The services therefore listen only on the computer itself. To use them from another one, forward the ports with `ssh -N -L 50051:localhost:50051 -L 50052:localhost:50052 HOST`.
+- Leave out the `remote-execution` part of `buildstream.conf` to use only the cache.
+- `JOBS`, `CACHE_SIZE` and `WORKER_SIZE` are explained in `compose.yml`.
+- More workers can be added: they only need to reach the two ports.
+- Any worker for BuildStream has to use the files of an action as its root folder and accept the properties `unixUID` and `unixGID`. BuildGrid refuses these two unless they are listed, see `tools/remote/buildgrid.yml`. Buildbarn was not tested for Android 17.
+
+Measured on 2026-12-28 with the APEX package `com.android.runtime` and all it needs: 1,149 elements, of which 728 run commands. The PC has 4 cores (i5-6400), the services ran on a server with 32 processors, and the link between them has 1 Gbit/s. Every run started with an empty BuildStream cache, but with the sources there.
+
+| Run | Time | Against the PC alone |
+|---|---|---|
+| The PC alone | 21:58 min | 1 |
+| Remote execution, nothing known to the services (2 runs) | 16:46 and 16:21 min | 1.3 times as fast |
+| Remote execution of commands that the services have run before | 3:20 min | 6.6 times as fast |
+| Finished package from the shared cache | 6 s | 220 times as fast |
+| All 1,149 elements from the shared cache | 1:21 min | 16 times as fast |
+
+- The files of the package were identical whether built on the PC, built remotely or fetched from the cache (the last row was only fetched, not compared).
+- Remote execution alone gained little here. The server was only about 29% busy, while the PC sent 8 to 9 GB. The upload and elements that wait for each other are the likely limits, but this was not looked into.
+- This was one package. Nothing is known about the whole phone, and the server was not timed building it on its own.
 
 ## Roadmap
 
@@ -309,7 +343,7 @@ Buildbarn and remote execution were **not revisited** for Android 17. The earlie
 - [x] Java and apps
 - [x] Packaging: APEX, SELinux policy and partition images
 - [x] Booting the phone
-- [ ] Android's own tests on the phone
-- [ ] Remote execution
+- [x] A selection of Android's own tests on the phone
+- [x] Remote cache and remote execution
 
 The [plan](docs/plan.md) has the phases in detail. After the phone boots comes `kw_arm64`, an arm64 phone. Possible after that: a second output of the generator, for Bazel, and building the compilers and tools from source too.

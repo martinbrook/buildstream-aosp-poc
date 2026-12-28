@@ -40,4 +40,4 @@ python3 -m tools.compare.cli REFERENCE OURS    # compare with a Soong build
 - `apexer` and `build_image` run without `SOURCE_DATE_EPOCH`, as `mke2fs` prefers it to the time that Soong gives.
 - Generated files often have their own name in them. Commands run through `in_sbox()` to have it as in Soong's sandbox (`./out/...`).
 - The generator exits with 1 when something is unsupported or missing. A few such lines are normal, see their list in the output.
-- Neither Buildbarn nor remote execution was retested for Android 17.
+- `tools/remote/` is a remote cache and remote execution with BuildGrid. BuildStream sends `unixUID` and `unixGID`, which the scheduler has to list as known. Buildbarn was not retested for Android 17.

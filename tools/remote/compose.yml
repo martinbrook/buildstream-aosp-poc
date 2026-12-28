@@ -1,0 +1,81 @@
+# A small remote execution service and a shared cache for BuildStream.
+# See "Remote cache and remote execution" in README.md.
+#
+#   docker compose -f tools/remote/compose.yml up -d
+#   docker compose -f tools/remote/compose.yml down        # add -v to delete what they stored
+#
+# Nothing here asks for a password, so by default it only listens on this
+# computer. LISTEN=<address> opens it to a network: do that only on one where
+# everybody may run commands on this computer.
+#
+#   LISTEN       address to listen on, 127.0.0.1
+#   JOBS         elements that the worker builds at the same time, 4
+#   CACHE_SIZE   size of the shared cache, 50G
+#   WORKER_SIZE  size of the worker's own cache, 50G
+
+name: buildstream-remote
+
+services:
+  database:
+    image: registry.gitlab.com/buildgrid/buildgrid.hub.docker.com/buildgrid-postgres@sha256:aea49b4905603a0a3bee839a0d1856534bad480710c65ddf9343847d266c7f87
+    environment:
+      POSTGRES_USER: bgd
+      POSTGRES_PASSWORD: insecure
+      POSTGRES_DB: bgd
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "bgd"]
+      interval: 1s
+      timeout: 5s
+      retries: 30
+
+  # Takes the commands and gives them to the worker, on port 50051
+  scheduler:
+    image: registry.gitlab.com/buildgrid/buildgrid.hub.docker.com/buildgrid@sha256:052dc0dc61b9f404534abc8ccf90e6487096311526490dcae0d4952a5999306b
+    command: ["bgd", "server", "start", "-v", "/etc/buildgrid/default.yml"]
+    ports:
+      - ${LISTEN:-127.0.0.1}:50051:50051
+    volumes:
+      - ./buildgrid.yml:/etc/buildgrid/default.yml:ro
+    depends_on:
+      database:
+        condition: service_healthy
+      cache:
+        condition: service_started
+
+  # Runs the commands. It starts sandboxes of its own, which needs "privileged".
+  worker:
+    image: registry.gitlab.com/buildgrid/buildgrid.hub.docker.com/buildbox@sha256:707ae2f8112b106370b6268888918e8255e45a3b8ac1fff832df04fba98a47c3
+    command:
+      - sh
+      - -c
+      - >-
+        sleep 15;
+        buildbox-casd --cas-remote=http://cache:50052
+        --quota-high=${WORKER_SIZE:-50G} /var/cache/worker &
+        exec buildbox-worker --bots-remote=http://scheduler:50051
+        --cas-remote=unix:/var/cache/worker/casd.sock --request-timeout=30
+        --buildbox-run=buildbox-run-bubblewrap
+        --platform OSFamily=linux --platform ISA=x86-64
+        --concurrent-jobs=${JOBS:-4}
+    privileged: true
+    volumes:
+      - worker:/var/cache/worker
+    depends_on:
+      - scheduler
+
+  # All files: the shared cache of finished elements, and what the commands
+  # read and write. On port 50052.
+  cache:
+    image: registry.gitlab.com/buildgrid/buildgrid.hub.docker.com/buildbox@sha256:707ae2f8112b106370b6268888918e8255e45a3b8ac1fff832df04fba98a47c3
+    command: ["buildbox-casd", "--bind=0.0.0.0:50052", "--quota-high=${CACHE_SIZE:-50G}", "/var/cache/elements"]
+    ports:
+      - ${LISTEN:-127.0.0.1}:50052:50052
+    volumes:
+      - cache:/var/cache/elements
+
+volumes:
+  database:
+  worker:
+  cache:
