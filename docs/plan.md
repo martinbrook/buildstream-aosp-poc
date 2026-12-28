@@ -117,6 +117,16 @@ Google's own attempt is a warning about scale. It [announced a move to Bazel in 
 - Access to hardware virtualization (KVM) on that machine, to boot Cuttlefish in phase 6.
 - A go or no-go after phases 1 and 2.
 
+## Open question: generated elements in git
+
+Not decided yet. `elements/x86_64/` and `elements/arm64/` hold generated files that are kept in git, while the elements of the whole phone, in `elements/android/`, are generated but not kept. Nothing in the folder names says so, which confuses people who look at a file such as `elements/x86_64/libz.bst`.
+
+They are in git so that a fresh clone builds `system.bst` without Android's build files and a run of the generator. `android-modules.yaml` lists what is kept.
+
+1. **Make it obvious (recommended).** Move them to `elements/generated/x86_64/` and `elements/generated/arm64/`, with a short README there and a "generated, do not edit" line at the top of each file. A fresh clone still builds straight away. The elements are built once more, because their names change.
+2. **Only add the README and the line in each file.** This is the smallest change, but the folder names stay unclear.
+3. **Stop keeping them in git.** This is the cleanest repository, but everyone has to get Android's build files and run the generator before the first build.
+
 ## Next project: the arm64 phone for unkernel
 
 Once Cuttlefish boots, the next step is to build `kw_arm64` with BuildStream. That is the arm64 Android of the unkernel project, which runs in a browser page with touch and keyboard. It stays on `android-17.0.0_r2`, the version this project builds, so `kw_arm64` moves to that version from `android-latest-release`. There is no time estimate yet.
