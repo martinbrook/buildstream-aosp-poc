@@ -322,7 +322,19 @@ bst --config tools/remote/buildstream.conf build x86_64/libz.bst
 - More workers can be added: they only need to reach the two ports.
 - Any worker for BuildStream has to use the files of an action as its root folder and accept the properties `unixUID` and `unixGID`. BuildGrid refuses these two unless they are listed, see `tools/remote/buildgrid.yml`. Buildbarn was not tested for Android 17.
 
-Tested with `all.bst` for x86_64, with all services on one computer: every element was built through the service, and a second, empty BuildStream cache got the results from the shared cache instead of building them. libz, libm and the Go tools built this way are identical to those built locally.
+Measured on 2026-12-28 with the APEX package `com.android.runtime` and all it needs: 1,149 elements, of which 728 run commands. The PC has 4 cores (i5-6400), the services ran on a server with 32 processors, and the link between them has 1 Gbit/s. Every run started with an empty BuildStream cache, but with the sources there.
+
+| Run | Time | Against the PC alone |
+|---|---|---|
+| The PC alone | 21:58 min | 1 |
+| Remote execution, nothing known to the services (2 runs) | 16:46 and 16:21 min | 1.3 times as fast |
+| Remote execution of commands that the services have run before | 3:20 min | 6.6 times as fast |
+| Finished package from the shared cache | 6 s | 220 times as fast |
+| All 1,149 elements from the shared cache | 1:21 min | 16 times as fast |
+
+- The files of the package were identical whether built on the PC, built remotely or fetched from the cache (the last row was only fetched, not compared).
+- Remote execution alone gained little here. The server was only about 29% busy, while the PC sent 8 to 9 GB. The upload and elements that wait for each other are the likely limits, but this was not looked into.
+- This was one package. Nothing is known about the whole phone, and the server was not timed building it on its own.
 
 ## Roadmap
 
@@ -332,6 +344,6 @@ Tested with `all.bst` for x86_64, with all services on one computer: every eleme
 - [x] Packaging: APEX, SELinux policy and partition images
 - [x] Booting the phone
 - [x] A selection of Android's own tests on the phone
-- [ ] Remote execution
+- [x] Remote cache and remote execution
 
 The [plan](docs/plan.md) has the phases in detail. After the phone boots comes `kw_arm64`, an arm64 phone. Possible after that: a second output of the generator, for Bazel, and building the compilers and tools from source too.
