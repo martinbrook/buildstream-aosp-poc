@@ -237,7 +237,19 @@ On 2026-12-27, the images booted on Cuttlefish on the first try, on a PC with De
 | dm-verity | enforcing | enforcing |
 | Crashes, tombstones, restarting services | none | none |
 
-The home screen, the app drawer, Settings and Gallery opened, and touch worked in the browser. Mobile data, Wi-Fi, the camera, storage and a reboot work, with the same results as in Soong's build. Sound was only followed to the phone's audio output. Android's own test suites are not run yet.
+The home screen, the app drawer, Settings and Gallery opened, and touch worked in the browser. Mobile data, Wi-Fi, the camera, storage and a reboot work, with the same results as in Soong's build. Sound was only followed to the phone's audio output.
+
+A selection of 80 modules of Android's Compatibility Test Suite (CTS 17.2 R1, x86) ran on both on 2026-12-28, among them the C and Java libraries, ART, API signatures, SELinux, permissions, networking and graphics. No failure is specific to the BuildStream build:
+
+| Main run | Soong | BuildStream |
+|---|---|---|
+| Passed | 63,772 | 63,806 |
+| Failed | 15 | 14 |
+
+- 13 tests failed on both. Of the 3 others, repeats showed one passing on both, one failing on both every time, and one OpenGL test (`EglConfigTest`) that comes and goes on both: it failed 8 of 16 times on Soong's build and 9 of 16 on this one.
+- The graphics app crashed on both in the main run. A second run without the tests that crash or hang gave the same results on both, with 2,328 passed and 1 failed.
+- `AImageDecoderTest`, `ImageDecoderTest`, `MatchContentFrameRateTest` and two tests of `BitmapFactoryTest` are left out there. Those that decode 10-bit AVIF images stop the whole virtual machine, in the graphics emulation of this PC.
+- This is not a full CTS run, and the causes of the failures that both have were not looked into.
 
 To repeat it, install [Google's host packages](https://github.com/google/android-cuttlefish#installing-the-packages) (tested with version 1.60.2), and unpack the launcher (`cvd-host_package.tar.gz`) that Soong builds for this phone. It is not built with BuildStream yet. The images come from `tools/collect-images.sh`, see [Building the whole phone](#building-the-whole-phone). In a shell of its own, as this changes `HOME`, with `images` and the launcher in the current directory:
 
@@ -319,7 +331,7 @@ Tested with `all.bst` for x86_64, with all services on one computer: every eleme
 - [x] Java and apps
 - [x] Packaging: APEX, SELinux policy and partition images
 - [x] Booting the phone
-- [ ] Android's own tests on the phone
+- [x] A selection of Android's own tests on the phone
 - [ ] Remote execution
 
 The [plan](docs/plan.md) has the phases in detail. After the phone boots comes `kw_arm64`, an arm64 phone. Possible after that: a second output of the generator, for Bazel, and building the compilers and tools from source too.
