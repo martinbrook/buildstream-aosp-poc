@@ -147,7 +147,7 @@ A first look found the parts it takes from other projects, such as Mesa, the dis
 |---|---|
 | 1. Move to Android 17 | done: built with Soong in 5 hours, and starts to the home screen in unkernel |
 | 2. Product settings | done: `products/kw_arm64/` |
-| 3. Build for arm64 | planned as 22,629 elements with nothing unsupported; the first build is running |
+| 3. Build for arm64 | planned as 22,340 elements with nothing unsupported; the first build is running |
 | 4. Images | the planned file lists were compared with Soong's, and `elements/unkernel/images.bst` is written; not built yet |
 | 5. Start in unkernel | after the build |
 
