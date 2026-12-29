@@ -124,6 +124,8 @@ class SmallFiles:
                 return []
             name = own.string("stem") or module.name
             return [Source(self.flags.gen_dir(module, variant, name), name)]
+        if kind == "vintf_data" and not self._manifest(own)[1]:
+            return []
         if kind == "kernel_config":
             variant = NO_VARIANT
         name = {
@@ -296,7 +298,8 @@ class SmallFiles:
         return [self._assemble(module, [self._file(module, variant, own.string("src"))], self._output(module, variant),
                                "VINTF_IGNORE_TARGET_FCM_VERSION=true ")]
 
-    def _vintf_data(self, module: TreeModule, own: Properties, variant: CcVariant) -> List[Step]:
+    def _manifest(self, own: Properties) -> Tuple[str, List[str]]:
+        """What a vintf_data is made from. Without files, there is no manifest."""
         def files(name: str) -> List[str]:
             return self.variables.get(name) or []
 
@@ -304,7 +307,7 @@ class SmallFiles:
             return f'"{" ".join(files(name))}"'
 
         kind = own.string("type")
-        variable, inputs = {
+        return {
             "device_cm": lambda: (f"BOARD_SYSTEMSDK_VERSIONS={versions('DeviceSystemSdkVersions')}", files(
                 "DeviceMatrixFile") or [f"{VINTF_DATA}/device_compatibility_matrix.default.xml"]),
             "system_manifest": lambda: (f"PLATFORM_SYSTEMSDK_VERSIONS={versions('Platform_systemsdk_versions')}",
@@ -317,6 +320,9 @@ class SmallFiles:
                 f'BOARD_SEPOLICY_VERS="{self.settings.board_sepolicy_version}"', files("DeviceManifestFiles")),
             "odm_manifest": lambda: ("VINTF_IGNORE_TARGET_FCM_VERSION=true", files("OdmManifestFiles")),
         }[kind]()
+
+    def _vintf_data(self, module: TreeModule, own: Properties, variant: CcVariant) -> List[Step]:
+        variable, inputs = self._manifest(own)
         if not inputs:
             return []
         return [self._assemble(module, inputs, self._output(module, variant), f"{variable} " if variable else "")]

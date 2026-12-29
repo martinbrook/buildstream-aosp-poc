@@ -131,7 +131,8 @@ android-tools/**             the compilers and tools of Android's prebuilts, and
 | `elements/android-tools/` | Written by hand, as no `Android.bp` describes these tools |
 | `docs/plan.md` | The plan for replacing Soong, with its state and possible follow-up projects |
 | `examples/` | Our own programs, with an `Android.bp` like that of any module |
-| `products/` | The settings of the phones, and the images of the x86_64 one. `kw_arm64` also has its device project and a source patch |
+| `products/` | The settings and images of the phones. `kw_arm64` also has its device project and a source patch |
+| `elements/unkernel/images.bst` | Written by hand: the files that [unkernel](https://github.com/martinbrook/unkernel) starts `kw_arm64` from |
 | `manifests/` | The git projects of the Android release with their commits |
 | `plugins/elements/aosp_ninja.py` | Runs a ninja file in an Android tree with only the declared files |
 | `plugins/sources/` | `aosp_tree` stages files by their path in the Android tree, `aosp_git` files of one git project |

@@ -159,6 +159,12 @@ class ImagesTest(unittest.TestCase):
             self.assertIn(path, recipe.steps[0].ins)
         self.assertLessEqual(set(recipe.texts), set(recipe.steps[0].ins))  # so that they are there before it runs
 
+    def test_notices_of_the_own_system_image(self):
+        """Not those of the image that products can share."""
+        elements = self._make('android_system_image { name: "phone_system_image" }')
+        self.tree.add_files({"e": parse_string('android_system_image { name: "aosp_shared_system_image" }')})
+        self.assertEqual(elements.notices._image("system").name, "phone_system_image")
+
     def test_notices_of_generated_files(self):
         """The manifest of a program is made for the image but keeps its module, merged settings aren't listed."""
         elements = self._make(f'''

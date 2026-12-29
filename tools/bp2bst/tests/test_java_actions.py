@@ -134,6 +134,12 @@ class JavaActionsTest(unittest.TestCase):
         self.assertEqual(["d/x.apk"], actions["x/android_common/jnis-uncompressed/x.apk"][1])
         self.assertIn("--disable-v1", actions["x/android_common/signed/x.apk"][2]["flags"])
 
+    def test_imported_app_with_a_signature(self):
+        actions = self._actions("""android_app_import { name: "x", presigned: true, enforce_uses_libs: false,
+            dex_preopt: { enabled: false }, apk: "x.apk" }""")
+        self.assertEqual(["uncompress-embedded-jni-libs", "zipalign"], [rule for rule, _, _ in actions.values()])
+        self.assertIn("x/android_common/zip-aligned/x.apk", actions)
+
     def test_missing_libraries(self):
         """Also those of libraries that a library uses."""
         text = """java_library { name: "x", srcs: ["A.java"], static_libs: ["y"], PLAIN }

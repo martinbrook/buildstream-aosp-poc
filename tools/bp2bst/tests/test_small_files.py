@@ -56,6 +56,12 @@ class SmallFilesTest(unittest.TestCase):
         self.assertEqual(self._outputs(text), [])
         self.assertEqual(self._recipe(text).steps, [])
 
+    def test_manifest_without_files(self):
+        text = 'vintf_data { name: "x", type: "product_manifest" }'
+        self.assertEqual(self._outputs(text), [])
+        self.variables["ProductManifestFiles"] = ["m.xml"]
+        self.assertEqual(self._outputs(text), [f"{OUT}/x/android_x86_64/manifest.xml"])
+
     def test_android_info(self):
         text = 'android_info { name: "x", board_info_files: ["b.txt"], stem: "i.txt" }'
         self.assertEqual([p.rpartition("/")[2] for tag in ("", ".txt") for p in self._outputs(text, tag)],
