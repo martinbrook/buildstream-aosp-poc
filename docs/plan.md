@@ -166,7 +166,7 @@ Builds stay on a fixed tag, never on a moving branch such as `android-latest-rel
 Two questions are open:
 
 - **Security fixes between releases.** Google's `android17-security-release` branch is based on the June release, not on this one.
-- **The patch in `NetBpfLoad.cpp`.** Google had moved the code it changes, so it had to be adapted by hand for this release. If unkernel handled this itself, or Google accepted the change, the patch would go away.
+- **The patch in `NetBpfLoad.cpp`.** Google had moved the code it changes, so it had to be adapted by hand for this release. If unkernel handled this itself, or Google accepted the change, the patch would go away. A second patch there makes Android choose its network programs as if the kernel were 6.6: this release has none for unkernel's 7.3, and restarts without them. It can go when Android has programs for that version, or if unkernel's kernel reported 6.6.
 
 ## Possible follow-up project: Bazel
 

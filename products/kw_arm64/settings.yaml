@@ -4,6 +4,7 @@ local:
 patches:
   packages/modules/Connectivity:
   - products/kw_arm64/patches/NetBpfLoad.patch
+  - products/kw_arm64/patches/NetBpfLoad-kernel.patch
 release_config: cp4a
 build_variant: userdebug
 AAPTCharacteristics: default
