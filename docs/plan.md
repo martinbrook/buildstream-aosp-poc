@@ -161,7 +161,12 @@ No update has been done yet, so the estimate is unproven. These four things come
 3. **One Soong build for each full release.** It is the reference to compare with, followed by a boot in unkernel.
 4. **One copy of the `kw_arm64` device files.** The Soong and BuildStream builds both use it.
 
-Builds stay on a fixed tag, never on a moving branch such as `android-latest-release`, so that both builds always use the same source. The next release will be the first real test; trying an older tag could come sooner.
+Builds stay on a fixed tag, never on a moving branch such as `android-latest-release`, so that both builds always use the same source. The first step is to practise one update and note the effort of each part, before writing the script. Soong then only has to read the new release (`m nothing`, about 15 minutes) to show which product settings changed.
+
+Two questions are open:
+
+- **Security fixes between releases.** Google's `android17-security-release` branch is based on the June release, not on this one.
+- **The patch in `NetBpfLoad.cpp`.** Google had moved the code it changes, so it had to be adapted by hand for this release. If unkernel handled this itself, or Google accepted the change, the patch would go away.
 
 ## Possible follow-up project: Bazel
 
