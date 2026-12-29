@@ -145,6 +145,29 @@ A first look found the parts it takes from other projects, such as Mesa, the dis
 
 The Android Emulator would be another product of its own. It adds less, because it is x86_64 like Cuttlefish, so it is not planned.
 
+## Keeping it up to date
+
+Google publishes the full source about twice a year, in the second and fourth quarter, so the next release should come around Q2 2027. The elements are generated from Android's own `Android.bp` files, so most of an update is regenerating them.
+
+| Kind of update | What it takes |
+|---|---|
+| Fixes on the same release | Pin the new commits, regenerate and rebuild. BuildStream rebuilds what changed and what depends on it. |
+| A new release | The generator also has to learn what changed in Soong. The first guess is 5 to 15 hours of Claude's work each time, plus builds. |
+
+No update has been done yet, so the estimate is unproven. These four things come once `kw_arm64` works:
+
+1. **One command to move to a new tag.** It replaces the manual steps under "Moving to another tag" in the README: the manifest, tool versions, compiler paths and product settings.
+2. **A scheduled check for new tags.** It runs the generator on a new tag and lists what it can't handle, which shows the size of the job early.
+3. **One Soong build for each full release.** It is the reference to compare with, followed by a boot in unkernel.
+4. **One copy of the `kw_arm64` device files.** The Soong and BuildStream builds both use it.
+
+Builds stay on a fixed tag, never on a moving branch such as `android-latest-release`, so that both builds always use the same source. The first step is to practise one update and note the effort of each part, before writing the script. Soong then only has to read the new release (`m nothing`, about 15 minutes) to show which product settings changed.
+
+Two questions are open:
+
+- **Security fixes between releases.** Google's `android17-security-release` branch is based on the June release, not on this one.
+- **The patch in `NetBpfLoad.cpp`.** Google had moved the code it changes, so it had to be adapted by hand for this release. If unkernel handled this itself, or Google accepted the change, the patch would go away.
+
 ## Possible follow-up project: Bazel
 
 Once the phone boots, a Bazel version should take roughly 10 to 25 hours of Claude's work, plus builds. This is an untested estimate, and the work is not part of the phases above.
