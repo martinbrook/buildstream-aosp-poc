@@ -267,6 +267,18 @@ stop_cvd                    # when done
 
 The screen is in the browser at the address that the launcher prints, below `https://localhost:1443`. From another computer on the network, use the name of the PC instead of `localhost`.
 
+## The arm64 phone for unkernel
+
+`products/kw_arm64` is the Android of [unkernel](https://github.com/martinbrook/unkernel), which runs in a browser page. This is work in progress: its elements can be generated, but have not been built completely. The [plan](docs/plan.md#next-project-the-arm64-phone-for-unkernel) has the state. `elements/android/` holds one phone at a time, so use a second clone to keep the Cuttlefish one.
+
+```bash
+python3 -m tools.bp2bst.android ../aosp-bp --packaging --product-dir products/kw_arm64
+bst --builders 8 --max-jobs 4 build unkernel/images.bst
+bst artifact checkout --deps none --directory ../android-serve unkernel/images.bst
+```
+
+The last directory then has `system.raw`, `vendor.raw` and `initrd.cpio`. With unkernel's `kernel.wasm` next to them, it can be its `KW_ANDROID_DIR`.
+
 ## Comparing with Soong
 
 ```bash

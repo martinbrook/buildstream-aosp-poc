@@ -2,7 +2,7 @@
 
 Written on 24 December 2026, before the work began. The estimates and counts are from then, unless a line says otherwise. For what has been built and compared, see the [README](../README.md).
 
-| Phase | Status on 27 December 2026 |
+| Phase | Status on 29 December 2026 |
 |---|---|
 | 0. Reference | done |
 | 1. Planning | done |
@@ -11,7 +11,7 @@ Written on 24 December 2026, before the work began. The estimates and counts are
 | 4. Java and apps | done |
 | 5. Packaging | done |
 | 6. Boot | done: boots to the home screen, and 80 CTS modules show no failure specific to our build |
-| Next: `kw_arm64` | after phase 6 |
+| Next: `kw_arm64` | the reference by Soong starts in unkernel; the BuildStream build has begun |
 
 ## Summary
 
@@ -140,6 +140,20 @@ Once Cuttlefish boots, the next step is to build `kw_arm64` with BuildStream. Th
 It is done when the files match the Soong build and the home screen comes up in the browser page and reacts to touch. It will be slower than Cuttlefish, because unkernel emulates the processor.
 
 A first look found the parts it takes from other projects, such as Mesa, the display composer, audio and key services, in `android-17.0.0_r2`. One flag setting and one source patch have to move along; the patch is in the network program loader (`NetBpfLoad.cpp`), because unkernel can't compile eBPF programs.
+
+**State on 29 December 2026.**
+
+| Step | State |
+|---|---|
+| 1. Move to Android 17 | done: built with Soong in 5 hours, and starts to the home screen in unkernel |
+| 2. Product settings | done: `products/kw_arm64/` |
+| 3. Build for arm64 | planned as 22,629 elements with nothing unsupported; the first build is running |
+| 4. Images | the planned file lists were compared with Soong's, and `elements/unkernel/images.bst` is written; not built yet |
+| 5. Start in unkernel | after the build |
+
+The Soong build was started in unkernel's browser page with Linux 7.3.8. In headless Chromium with software graphics, booting took 307 seconds, next to 332 for the previous `kw_arm64` from `android-latest-release`. No app or system process crashed. In a desktop browser over a network, the home screen came after about 320 seconds on the first start and 140 on the second. These are single runs. Touch, sound and internet have not been tested yet.
+
+It needed a second source patch, see [Keeping it up to date](#keeping-it-up-to-date).
 
 **It needs disk space first.** The second Soong build needs much more than the 105 GB that were free on 26 December, so space has to be cleared or added before step 1.
 
