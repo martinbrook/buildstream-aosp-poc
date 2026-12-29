@@ -73,7 +73,9 @@ class Installs:
         """The files of one module, without what it needs."""
         key = (id(module), variant)
         if key not in self._found:
-            self._found[key] = self._find(module, variant) if self._is_installed(module, variant) else []
+            found = self._find(module, variant) if self._is_installed(module, variant) else []
+            places = self.flags.resolver.settings.partition_paths
+            self._found[key] = [replace(f, partition=places.get(f.partition, f.partition)) for f in found]
         return self._found[key]
 
     def needed(self, module: TreeModule, variant: CcVariant) -> List[Node]:

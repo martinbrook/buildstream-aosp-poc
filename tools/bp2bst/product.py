@@ -3,6 +3,8 @@
 A product of ours is a directory under products/ with two files:
     settings.yaml  what we need of these settings, by the names they have in Soong, and "release_config"
     images.bp      the images of the product: see import_product.py
+settings.yaml can also have "local", directories of ours that are added to the Android tree, and "patches", files with
+changes to its sources, by git project. The paths of both start at the top of this repository.
 
 To check the converter against Soong, the settings can also come from the soong.variables files
 of a Soong build. "python3 -m tools.bp2bst.product RELEASE_CONFIG VARIABLES..." prints the settings.yaml for these.
@@ -38,6 +40,10 @@ VARIABLES = [
     "PlatformSepolicyCompatVersions", "ProductCopyFiles", "ProductResourceOverlays", "ReleaseAconfigValueSets",
     "SanitizeDevice", "SelinuxIgnoreNeverallows", "Shipping_api_level", "StandaloneSystemServerJars", "SystemServerApps", "SystemServerJars", "Unbundled_build", "UncompressPrivAppDex", "VendorApiLevel",
     "VendorVars", "VendorVarTypes",
+    # Where product, system_ext and odm are, if they are directories of another partition
+    "ProductPath", "SystemExtPath", "OdmPath",
+    # From Soong's dexpreopt.config
+    "DefaultCompilerFilter", "SystemServerCompilerFilter", "HasSystemOther",
     # For the policy, the packages and the images, by these names in Settings.variables
     "BuildId", "Platform_display_version_name", "Platform_sdk_version", "Platform_sdk_codename",
     "Platform_sdk_final", "Platform_base_sdk_extension_version", "Platform_version_active_codenames",
@@ -55,7 +61,7 @@ VARIABLES = [
     "ProductModel", "CheckVendorSeappViolations", "ProductPropFiles", "VendorPropFiles", "EnableUffdGc",
     "BoardAvbSystemAddHashtreeFooterArgs", "BoardAvbEnable", "ProductManifestFiles", "SystemExtManifestFiles",
     "DeviceManifestFiles", "EnforceSELinuxTrebleLabeling", "BuildOTAPackage", "InternalBootconfig",
-    "DeviceAbiList", "DeviceAbiList64", "Dex2oatTargetCpuVariantRuntime", "Dex2oatTargetInstructionSetFeatures",
+    "DeviceAbiList", "DeviceAbiList64", "DeviceCpuVariantRuntime", "Dex2oatTargetCpuVariantRuntime", "Dex2oatTargetInstructionSetFeatures",
     "ShippingApiLevel", "SystemBrand", "SystemDevice", "SystemManufacturer", "SystemModel", "SystemName",
     "PRODUCT_SYSTEM_PROPERTIES", "PRODUCT_SYSTEM_EXT_PROPERTIES", "PRODUCT_VENDOR_PROPERTIES",
     "PRODUCT_PRODUCT_PROPERTIES", "PRODUCT_DEFAULT_PROPERTY_OVERRIDES", "BootloaderBoardName",
@@ -75,6 +81,8 @@ class Product:
     config: BuildConfig
     soong_config: SoongConfig = field(default_factory=dict)
     settings: Settings = field(default_factory=Settings)
+    local: Dict[str, str] = field(default_factory=dict)  # directories of ours that are added to the tree, by path in it
+    patches: Dict[str, List[str]] = field(default_factory=dict)  # changes to the sources, by git project
 
 
 def load_product(directory: str, aosp: str) -> Product:
@@ -84,10 +92,12 @@ def load_product(directory: str, aosp: str) -> Product:
     changed: Set[str] = set()
     flags = release_config.load(os.path.join(aosp, "build", "release"), settings.pop("release_config"),
                                 settings.pop("build_variant", ""), changed)
+    local, patches = settings.pop("local", {}), settings.pop("patches", {})
     unknown = settings.keys() - set(VARIABLES)
     if unknown:
         raise ValueError(f"settings that nothing uses: {', '.join(sorted(unknown))}")
     product = from_soong_variables(settings, flags)
+    product.local, product.patches = local, patches
     product.settings.partition_flags = release_config.partition_flags(
         os.path.join(aosp, "build", "release"), flags, changed, product.settings.variables.get("ReleaseAconfigValueSets") or [])
     return product
@@ -191,6 +201,11 @@ def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, An
         certificate_overrides=variables.get("CertificateOverrides") or [],
         package_name_overrides=variables.get("PackageNameOverrides") or [],
         platform_sdk_extension_version=int(variables.get("Platform_sdk_extension_version") or 0),
+        compiler_filter=variables.get("DefaultCompilerFilter") or "",
+        server_compiler_filter=variables.get("SystemServerCompilerFilter") or "",
+        has_system_other=variables.get("HasSystemOther") is not False,
+        partition_paths={name: variables[key] for name, key in (
+            ("product", "ProductPath"), ("system_ext", "SystemExtPath"), ("odm", "OdmPath")) if variables.get(key)},
     )
     return Product(_targets(variables), config, soong_config, settings)
 

@@ -291,7 +291,7 @@ def context_flag(contexts: Dict[int, List[Context]], module: JavaModule) -> str:
 def device_path(module: JavaModule, context: Context) -> str:
     properties = module.resolver.properties(context.module, context.variant.target)
     name = properties.string("stem") or context.module.name
-    return f"/{module.java.partition(properties)}/framework/{name}.jar"
+    return f"/{module.java.place(properties)}/framework/{name}.jar"
 
 
 def flatten(contexts: List[Context]) -> List[Context]:
@@ -319,7 +319,7 @@ class Dexpreopt:
     def partition(self) -> str:
         """Where the files of a library in an APEX are."""
         same = self.java.release_flag("RELEASE_INSTALL_APEX_SYSTEMSERVER_DEXPREOPT_SAME_PARTITION")
-        return self.java.partition(self.module.properties) if same else "system"
+        return self.java.place(self.module.properties) if same else "system"
 
     @property
     def is_wanted(self) -> bool:
@@ -406,7 +406,7 @@ class Dexpreopt:
         top = self.location.removeprefix("/system/").lstrip("/")
         other = top.startswith(("app/", "priv-app/")) or top.partition("/")[0] in ("system_ext", "product") and (
             top.partition("/")[2].startswith(("app/", "priv-app/")))
-        return f"/system_other{path}" if other and self.name not in self.settings.system_server_apps else path
+        return f"/system_other{path}" if self.settings.has_system_other and other and self.name not in self.settings.system_server_apps else path
 
     def _filter(self, profile: str) -> str:
         if self.name in self.preopt.server_jars:

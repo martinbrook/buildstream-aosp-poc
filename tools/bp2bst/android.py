@@ -101,6 +101,9 @@ def generate(args, files: GitTree, parser: argparse.ArgumentParser) -> int:
     """Write the elements for a product."""
     product = load_product(args.product_dir, args.aosp)
     args.images, args.product = None, os.path.basename(os.path.normpath(args.product_dir))
+    args.local = {**getattr(args, "local", {}), **product.local}
+    for path, directory in product.local.items():
+        files.add_local(path, directory)
     product.settings.find, product.settings.links = files.find, files.links_below
     tree = load_tree(args, product)
     resolver = OtherResolver(tree, product.config, product.settings, product.targets)
@@ -108,7 +111,8 @@ def generate(args, files: GitTree, parser: argparse.ArgumentParser) -> int:
     defaults = Defaults(soong, product.config.release_flags,
                         product.settings.page_size, product.settings.page_size_macro)
     flags = CcFlags(resolver, defaults)
-    elements = Elements(Actions(flags, soong), JavaActions(flags, soong), files, defaults.clang_dir, args.group)
+    elements = Elements(Actions(flags, soong), JavaActions(flags, soong), files, defaults.clang_dir, args.group,
+                        product.patches)
 
     targets = {(t.os, t.variation): t for t in product.targets}
     arches = sorted({t.variation for t in product.targets}, key=len, reverse=True)

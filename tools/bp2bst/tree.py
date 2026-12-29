@@ -229,7 +229,8 @@ class Tree:
             images = _parse(os.path.split(os.path.abspath(product_file)))
             by_directory.setdefault(PRODUCT_DIRECTORY, ast.File("")).defs += images.defs
         for path, directory in (local or {}).items():
-            by_directory[path] = _parse((directory, "Android.bp"))
+            for name in find_files(directory):
+                by_directory[os.path.normpath(os.path.join(path, os.path.dirname(name)))] = _parse((directory, name))
         tree.add_files(by_directory)
         return tree
 

@@ -137,7 +137,7 @@ class AppModule(ResourceModule):
 
     def preopt(self, jar: str, uncompressed: bool):
         own, name = self.properties, self.file_name
-        location = f"/{self.java.partition(own)}/{'priv-app' if own.bool('privileged') else 'app'}/{name}/{name}.apk"
+        location = f"/{self.java.place(own)}/{'priv-app' if own.bool('privileged') else 'app'}/{name}/{name}.apk"
         self.info.installs += Dexpreopt(
             self, self.module.name, jar, location, uncompressed, self.merged_manifest,
             self.out("enforce_uses_libraries.status") if self.checks_libraries else "",

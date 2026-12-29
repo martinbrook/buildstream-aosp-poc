@@ -97,6 +97,9 @@ class Settings:
     server_compiler_filter: str = ""
     boot_image_flags: str = "--generate-mini-debug-info"
     boot_image_profiles: List[str] = field(default_factory=lambda: ["frameworks/base/boot/boot-image-profile.txt"])
+    has_system_other: bool = True  # whether the compiled code of most apps goes to system_other
+    # Where a partition is, if it is a directory of another, such as "system/product"
+    partition_paths: Dict[str, str] = field(default_factory=dict)
     # Those jars, and others, that are called differently on the device
     jar_locations: Dict[Tuple[str, str], Tuple[str, str]] = field(default_factory=dict)
     # Files of the source that are in an image as they are, by their path in it

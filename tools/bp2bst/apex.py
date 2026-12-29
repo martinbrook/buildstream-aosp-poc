@@ -217,7 +217,8 @@ class Apexes:
             theirs = self.resolver.properties(file.module, file.variant.target)
             available = theirs.strings("apex_available") or ["//apex_available:platform"]
             if "//apex_available:platform" in available:
-                file.link = f"/{self.java.partition(theirs)}/{file.path}"
+                # Soong has the name of the image here, also if the library is in a directory of it
+                file.link = f"/{self.java.place(theirs).partition('/')[0]}/{file.path}"
 
     def _native_place(self, variant: CcVariant, base: str) -> str:
         return os.path.join(base, variant.target.arch) if variant.target.native_bridge else base
@@ -496,7 +497,7 @@ class Apexes:
                 ) -> Step:
         """The licences of everything in it, with where all of its files would be."""
         product = f"out/target/product/{self.settings.variables['DeviceName']}"
-        partition, prefix = self.java.partition(own), f"{product}/apex"
+        partition, prefix = self.java.place(own), f"{product}/apex"
         installed = []
         if own.bool("installable", True):
             for file in files:

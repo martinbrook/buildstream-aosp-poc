@@ -131,7 +131,7 @@ android-tools/**             the compilers and tools of Android's prebuilts, and
 | `elements/android-tools/` | Written by hand, as no `Android.bp` describes these tools |
 | `docs/plan.md` | The plan for replacing Soong, with its state and possible follow-up projects |
 | `examples/` | Our own programs, with an `Android.bp` like that of any module |
-| `products/` | The settings of the phones, and the images of the x86_64 one |
+| `products/` | The settings of the phones, and the images of the x86_64 one. `kw_arm64` also has its device project and a source patch |
 | `manifests/` | The git projects of the Android release with their commits |
 | `plugins/elements/aosp_ninja.py` | Runs a ninja file in an Android tree with only the declared files |
 | `plugins/sources/` | `aosp_tree` stages files by their path in the Android tree, `aosp_git` files of one git project |
@@ -354,5 +354,6 @@ This repository is under the [MIT license](LICENSE), except for what comes from 
 
 - The `Android.bp` files in `tools/bp2bst/tests/data/` are copies from Android and keep the licenses named in each of them.
 - The header of the library permission files in `tools/bp2bst/java_classpath.py` is Soong's, under the [Apache License 2.0](LICENSES/Apache-2.0.txt).
+- `products/kw_arm64/device/` and `products/kw_arm64/patches/` are the device project of unkernel and a change to Android's sources. They are under the Apache License 2.0 too, and two of the audio settings in `device/audio/` say that they come from Android.
 
 `tools/bp2bst` follows the logic of [Soong](https://android.googlesource.com/platform/build/soong/), which is under the Apache License 2.0 as well. Android's sources and prebuilt tools are not in this repository. They are fetched during a build, and they and what is built from them keep their own licenses.
