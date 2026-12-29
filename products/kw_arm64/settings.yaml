@@ -865,6 +865,9 @@ DeviceCpuVariant: generic
 ProductPath: system/product
 SystemExtPath: system/system_ext
 OdmPath: vendor/odm
+SystemDlkmPath: system/system_dlkm
+VendorDlkmPath: vendor/vendor_dlkm
+OdmDlkmPath: vendor/odm_dlkm
 DefaultCompilerFilter: speed
 SystemServerCompilerFilter: speed
 HasSystemOther: false

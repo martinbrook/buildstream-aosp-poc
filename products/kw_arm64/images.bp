@@ -184,6 +184,7 @@ android_filesystem {
                 "passwd_vendor",
                 "perf-setup-sh",
                 "vendor_compatibility_matrix.xml",
+                "vendor_dlkm-build.prop",
                 "vendor_manifest.xml",
             ],
         },

@@ -41,7 +41,7 @@ VARIABLES = [
     "SanitizeDevice", "SelinuxIgnoreNeverallows", "Shipping_api_level", "StandaloneSystemServerJars", "SystemServerApps", "SystemServerJars", "Unbundled_build", "UncompressPrivAppDex", "VendorApiLevel",
     "VendorVars", "VendorVarTypes",
     # Where product, system_ext and odm are, if they are directories of another partition
-    "ProductPath", "SystemExtPath", "OdmPath",
+    "ProductPath", "SystemExtPath", "OdmPath", "SystemDlkmPath", "VendorDlkmPath", "OdmDlkmPath",
     # From Soong's dexpreopt.config
     "DefaultCompilerFilter", "SystemServerCompilerFilter", "HasSystemOther",
     # For the policy, the packages and the images, by these names in Settings.variables
@@ -205,7 +205,8 @@ def from_soong_variables(variables: Dict[str, Any], flags: Optional[Dict[str, An
         server_compiler_filter=variables.get("SystemServerCompilerFilter") or "",
         has_system_other=variables.get("HasSystemOther") is not False,
         partition_paths={name: variables[key] for name, key in (
-            ("product", "ProductPath"), ("system_ext", "SystemExtPath"), ("odm", "OdmPath")) if variables.get(key)},
+            ("product", "ProductPath"), ("system_ext", "SystemExtPath"), ("odm", "OdmPath"),
+            ("system_dlkm", "SystemDlkmPath"), ("vendor_dlkm", "VendorDlkmPath"), ("odm_dlkm", "OdmDlkmPath")) if variables.get(key)},
     )
     return Product(_targets(variables), config, soong_config, settings)
 

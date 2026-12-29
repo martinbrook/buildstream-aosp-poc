@@ -52,11 +52,11 @@ class TestProduct(unittest.TestCase):
             self.assertEqual(product.config.release_flags, {"RELEASE_A": True})
             self.assertEqual((product.local, product.patches, product.settings.partition_paths), ({}, {}, {}))
             write("p/settings.yaml", "release_config: r1\nlocal: {device/x: products/p/device}\npatches: {a/b: [x.patch]}\n"
-                                     "ProductPath: system/product\nHasSystemOther: false\n")
+                                     "ProductPath: system/product\nOdmDlkmPath: vendor/odm_dlkm\nHasSystemOther: false\n")
             product = load_product(os.path.join(directory, "p"), directory)
             self.assertEqual(product.local, {"device/x": "products/p/device"})
             self.assertEqual(product.patches, {"a/b": ["x.patch"]})
-            self.assertEqual(product.settings.partition_paths, {"product": "system/product"})
+            self.assertEqual(product.settings.partition_paths, {"product": "system/product", "odm_dlkm": "vendor/odm_dlkm"})
             self.assertFalse(product.settings.has_system_other)
             write("p/settings.yaml", "release_config: r1\nDebugable: true\n")
             with self.assertRaisesRegex(ValueError, "Debugable"):
