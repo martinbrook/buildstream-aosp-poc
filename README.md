@@ -139,6 +139,10 @@ android-tools/**             the compilers and tools of Android's prebuilts, and
 | `tools/bp2bst/` | The generator and its tests |
 | `tools/compare/` | Compares libraries and programs with those of a Soong build |
 
+The Cuttlefish phone, by its elements:
+
+![Android 17 in 25,458 BuildStream elements: 20,003 modules, 4,603 shared headers, 795 Rust crates, 30 handwritten and 27 others](docs/graphics/bst-elements-cuttlefish.png)
+
 ## The generator
 
 It needs the `Android.bp` files, `build/soong` and `build/release` of the release, which it can fetch itself (`--checkout`, once). The options of the compilers are read from Soong's source code as text.
@@ -278,6 +282,8 @@ bst artifact checkout --deps none --directory ../android-serve unkernel/images.b
 ```
 
 The last directory then has `system.raw`, `vendor.raw` and `initrd.cpio`. With unkernel's `kernel.wasm` next to them, it can be its `KW_ANDROID_DIR`.
+
+![kw_arm64 in 22,340 BuildStream elements: 17,439 modules, 4,265 shared headers, 579 Rust crates, 31 handwritten and 26 others](docs/graphics/bst-elements-kw_arm64.png)
 
 ## Comparing with Soong
 
