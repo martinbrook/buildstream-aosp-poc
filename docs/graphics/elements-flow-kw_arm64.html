@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>kw_arm64 in BuildStream elements</title>
+<style>
+:root { color-scheme: light; --s: #fcfcfb; --box: #fff; --line: #d9d8d2; --t1: #0b0b0b; --t2: #52514e; --edge: #b9b8b0; --bar: #2a78d6; --hi: #256abf }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --s: #1a1a19; --box: #242422; --line: #45443f; --t1: #f0efec; --t2: #c3c2b7; --edge: #5a5952; --bar: #3987e5; --hi: #6da7ec } }
+body { margin: 0; background: var(--s); color: var(--t1); font: 15px/1.5 system-ui, sans-serif }
+main { max-width: 1360px; margin: auto; padding: 24px }
+h1 { font-size: 24px; margin: 0 0 4px }
+p { margin: 4px 0; color: var(--t2); max-width: 80ch }
+#wrap { overflow-x: auto; margin: 18px 0 }
+svg { min-width: 1100px; width: 100%; height: auto; display: block }
+.box { fill: var(--box); stroke: var(--line) }
+.t, .h, .c { font: 600 12.5px system-ui, sans-serif; fill: var(--t1) }
+.c { font-size: 23px }
+.h { fill: var(--t2) }
+.bar { fill: var(--bar) }
+.e { fill: none; stroke: var(--edge); opacity: .55 }
+.n { outline: none }
+.on .e { opacity: .1 }
+.on .n { opacity: .35 }
+.on .n.y { opacity: 1 }
+.on .e.y { opacity: 1; stroke: var(--hi) }
+.on .me .box { stroke: var(--hi); stroke-width: 2 }
+#info { min-height: 6.2em; color: var(--t1) }
+table { border-collapse: collapse; width: 100%; font-size: 14px }
+td, th { text-align: left; padding: 6px 18px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top }
+td:nth-child(2), td:nth-child(3), th:nth-child(2), th:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums }
+</style>
+<main>
+<h1>kw_arm64 with BuildStream: <span id="total"></span> planned elements</h1>
+<p>Each element is one build step with fixed inputs. This is the plan for Android 17 (android-17.0.0_r2, cp4a, arm64), from source code to the files that unkernel starts. Counted on 29 December 2026, while the first build was running. Only what the images need is counted, so the total is lower than the 22,340 elements that are generated or written by hand for this phone.</p>
+<div id="wrap"></div>
+<p id="info">Point at a box, or tap it, to see what goes into it and what uses it. The bars show the number of elements, the lines who needs whom: a thicker line means that more elements do.</p>
+<table><thead><tr><th>Group</th><th>Elements</th><th>Share</th><th>What it is</th></tr></thead><tbody id="rows"></tbody></table>
+<p><span id="lists"></span> more elements only collect others into lists. Compilers and base are used by nearly everything, so their lines are left out, as are the dependencies that point back to the left.</p>
+</main>
+<script>
+// key, column, row, number of elements, title, what it is
+const GROUPS = [
+["headers", 0, 0, 4275, "Header folders", "Folders with header files that C, C++ and Rust code includes. Imported as they are."],
+["prebuilts", 0, 1, 1335, "Ready-made libraries", "SDK versions and libraries that Android ships as finished files, such as androidx."],
+["host", 0, 2, 741, "Build tools", "Programs built first for the build machine: protoc, aapt2, dex2oat and others."],
+["base", 0, 3, 24, "Compilers and base", "Clang, Rust, JDK and the sandbox the steps run in. Fixed inputs."],
+["small", 1, 1.5, 2616, "Generated, small files", "Feature flags, AIDL code, fonts, settings and other small files."],
+["native", 2, 0, 7169, "C and C++", "Libraries and programs for arm64: 6,180 for system, 730 for vendor, the rest for ramdisk, recovery and product."],
+["rust", 2, 1.5, 2390, "Rust", "Rust crates, libraries and programs, with the bindings to C."],
+["java", 2, 3, 3078, "Java, Kotlin and apps", "The framework, system services, and apps such as Launcher3, SystemUI and Settings."],
+["policy", 3, 0.6, 113, "SELinux policy", "The rules for what each program may do."],
+["dexpreopt", 3, 2.4, 167, "Precompiled Java", "Java code turned into arm64 machine code at build time, so that the first start is faster."],
+["apex", 4, 1.5, 41, "APEX packages", "Parts of the system in packages of their own, such as ART, Wi-Fi and networking."],
+["images", 5, 1.5, 12, "Images", "system, vendor, userdata and the ramdisks, with some test variants."],
+["unkernel", 6, 1.5, 1, "Files for unkernel", "Written by hand: system.raw, vendor.raw and initrd.cpio, as android.html loads them."]
+];
+// a, b, number of elements of b that need a
+const EDGES = [
+["headers","native",4829], ["small","native",3469], ["small","java",2898], ["host","java",2785], ["host","small",1877],
+["prebuilts","java",1810], ["prebuilts","native",1165], ["host","native",619], ["host","rust",202], ["java","dexpreopt",166],
+["rust","dexpreopt",150], ["host","dexpreopt",128], ["small","rust",123], ["prebuilts","rust",122], ["headers","rust",95],
+["host","policy",51], ["host","apex",41], ["native","apex",38], ["small","apex",31], ["java","apex",31],
+["headers","small",18], ["prebuilts","apex",17], ["prebuilts","small",14], ["host","images",12], ["native","images",6],
+["dexpreopt","apex",5], ["policy","images",4], ["rust","apex",4], ["small","images",3], ["prebuilts","policy",3],
+["small","dexpreopt",3], ["prebuilts","images",2], ["apex","images",2], ["java","images",2], ["rust","images",2],
+["dexpreopt","images",1], ["policy","apex",1], ["host","unkernel",1], ["images","unkernel",1]
+];
+const LISTS = 5, STAGES = ["Inputs", "Generate", "Compile", "Prepare", "Package", "Image", "Result"];
+const W = 174, H = 92, X = 12, Y = 46, DX = 212, DY = 122;
+const $ = (id) => document.getElementById(id), f = (n) => n.toLocaleString("en");
+const all = GROUPS.reduce((n, g) => n + g[3], LISTS), top_ = Math.max(...GROUPS.map((g) => g[3]));
+const by = Object.fromEntries(GROUPS.map(([k, c, r, n, t, w]) => [k, { x: X + c * DX, y: Y + r * DY, n, t, w }]));
+let s = "";
+for (const [a, b, n] of [...EDGES].reverse()) {
+	const p = by[a], q = by[b], x = p.x + W, y = p.y + H / 2, v = q.y + H / 2, m = (x + q.x) / 2;
+	s += `<path class="e" data-a="${a}" data-b="${b}" d="M${x},${y} C${m},${y} ${m},${v} ${q.x},${v}" stroke-width="${1 + Math.log10(n + 1) * 1.1}"/>`;
+}
+for (const [k, g] of Object.entries(by))
+	s += `<g class="n" tabindex="0" data-k="${k}" transform="translate(${g.x},${g.y})"><rect class="box" width="${W}" height="${H}" rx="8"/><text class="t" x="12" y="24">${g.t}</text><text class="c" x="12" y="55">${f(g.n)}</text><rect class="bar" x="12" y="${H - 18}" width="${Math.max(3, (W - 24) * g.n / top_)}" height="6" rx="3"/></g>`;
+STAGES.forEach((t, i) => s += `<text class="h" x="${X + i * DX}" y="24">${i + 1}. ${t}</text>`);
+$("wrap").innerHTML = `<svg viewBox="0 0 ${2 * X + 6 * DX + W} ${Y + 3 * DY + H + 12}" role="img" aria-label="Groups of elements and how they feed into each other">${s}</svg>`;
+$("rows").innerHTML = [...GROUPS].sort((a, b) => b[3] - a[3]).map((g) => `<tr><td>${g[4]}</td><td>${f(g[3])}</td><td>${(100 * g[3] / all).toFixed(1)}%</td><td>${g[5]}</td></tr>`).join("");
+$("total").textContent = f(all);
+$("lists").textContent = LISTS;
+
+const svg = document.querySelector("svg"), info = $("info"), first = info.textContent;
+const list = (es, i) => es.sort((a, b) => b[2] - a[2]).map((e) => `${by[e[i]].t} (${f(e[2])})`).join(", ");
+function show(k) {
+	const needs = EDGES.filter((e) => e[1] === k), users = EDGES.filter((e) => e[0] === k), near = new Set([k, ...needs.map((e) => e[0]), ...users.map((e) => e[1])]);
+	svg.classList.add("on");
+	for (const n of document.querySelectorAll(".n")) { n.classList.toggle("me", n.dataset.k === k); n.classList.toggle("y", near.has(n.dataset.k)); }
+	for (const e of document.querySelectorAll(".e")) e.classList.toggle("y", e.dataset.a === k || e.dataset.b === k);
+	info.textContent = `${by[k].t}: ${by[k].w}` + (needs.length ? ` Needs: ${list(needs, 0)}.` : "") + (users.length ? ` Used by: ${list(users, 1)}.` : "") + (near.size > 1 ? " The numbers count the elements that need the other group." : "");
+}
+function hide() { svg.classList.remove("on"); info.textContent = first; }
+for (const n of document.querySelectorAll(".n")) { n.onmouseenter = n.onfocus = n.onclick = () => show(n.dataset.k); n.onmouseleave = n.onblur = hide; }
+</script>
+</html>

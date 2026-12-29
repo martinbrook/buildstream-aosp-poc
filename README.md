@@ -285,6 +285,12 @@ The last directory then has `system.raw`, `vendor.raw` and `initrd.cpio`. With u
 
 ![kw_arm64 in 22,340 BuildStream elements: 17,439 modules, 4,265 shared headers, 579 Rust crates, 31 handwritten and 26 others](docs/graphics/bst-elements-kw_arm64.png)
 
+How the groups depend on each other:
+
+![From header folders, libraries and tools through generated files, C and C++, Rust and Java to APEX packages, images and the files for unkernel](docs/graphics/elements-flow-kw_arm64.png)
+
+[elements-flow-kw_arm64.html](docs/graphics/elements-flow-kw_arm64.html) is the same as an interactive page: download it and open it in a browser. It counts only what the images need, 21,967 elements.
+
 ## Comparing with Soong
 
 ```bash
