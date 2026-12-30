@@ -153,7 +153,7 @@ A first look found the parts it takes from other projects, such as Mesa, the dis
 
 The Soong build was started in unkernel's browser page with Linux 7.3.8. In headless Chromium with software graphics, booting took 307 seconds, next to 332 for the previous `kw_arm64` from `android-latest-release`. No app or system process crashed. In a desktop browser over a network, the home screen came after about 320 seconds on the first start and 140 on the second. These are single runs.
 
-The Android built with BuildStream was started next to it in the same way, both at the same time. It finished booting after 312 seconds, Soong's after 324. No process crashed in either. These are single runs too, so the difference means nothing. In a desktop browser, touch works. Sound and internet have not been tested yet.
+The Android built with BuildStream was started next to it in the same way, both at the same time. It finished booting after 312 seconds, Soong's after 324. No process crashed in either. These are single runs too, so the difference means nothing. In a desktop browser over a network, the boot animation of its first start ended after 285 seconds, next to 282 for Soong's, and touch works. Sound and internet have not been tested yet.
 
 The build took about 8 hours for nearly all elements, over three runs, and another 1 hour 45 minutes for 1,242 elements after the last fixes. All paths, types, modes, owners and labels in `system` are the same as Soong's. What still differs:
 
