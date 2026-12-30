@@ -11,7 +11,7 @@ Written on 24 December 2026, before the work began. The estimates and counts are
 | 4. Java and apps | done |
 | 5. Packaging | done |
 | 6. Boot | done: boots to the home screen, and 80 CTS modules show no failure specific to our build |
-| Next: `kw_arm64` | built, and starts in unkernel to the home screen; touch, sound and internet not tested yet |
+| Next: `kw_arm64` | built, and starts in unkernel to the home screen, and touch works; sound and internet not tested yet |
 
 ## Summary
 
@@ -149,11 +149,11 @@ A first look found the parts it takes from other projects, such as Mesa, the dis
 | 2. Product settings | done: `products/kw_arm64/` |
 | 3. Build for arm64 | done: 22,554 elements, of which the packages and images need 22,177; nothing unsupported and no failures left |
 | 4. Images | done: 3,503 of 3,552 entries of `system` and 384 of 392 of `vendor` have the same contents as Soong's |
-| 5. Start in unkernel | done up to the home screen, without crashes; touch not tested yet |
+| 5. Start in unkernel | done: starts to the home screen without crashes, and touch works |
 
-The Soong build was started in unkernel's browser page with Linux 7.3.8. In headless Chromium with software graphics, booting took 307 seconds, next to 332 for the previous `kw_arm64` from `android-latest-release`. No app or system process crashed. In a desktop browser over a network, the home screen came after about 320 seconds on the first start and 140 on the second. These are single runs. Touch, sound and internet have not been tested yet.
+The Soong build was started in unkernel's browser page with Linux 7.3.8. In headless Chromium with software graphics, booting took 307 seconds, next to 332 for the previous `kw_arm64` from `android-latest-release`. No app or system process crashed. In a desktop browser over a network, the home screen came after about 320 seconds on the first start and 140 on the second. These are single runs.
 
-The Android built with BuildStream was started next to it in the same way, both at the same time. It finished booting after 312 seconds, Soong's after 324. No process crashed in either. These are single runs too, so the difference means nothing.
+The Android built with BuildStream was started next to it in the same way, both at the same time. It finished booting after 312 seconds, Soong's after 324. No process crashed in either. These are single runs too, so the difference means nothing. In a desktop browser, touch works. Sound and internet have not been tested yet.
 
 The build took about 8 hours for nearly all elements, over three runs, and another 1 hour 45 minutes for 1,242 elements after the last fixes. All paths, types, modes, owners and labels in `system` are the same as Soong's. What still differs:
 

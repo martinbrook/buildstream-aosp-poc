@@ -273,7 +273,7 @@ The screen is in the browser at the address that the launcher prints, below `htt
 
 ## The arm64 phone for unkernel
 
-`products/kw_arm64` is the Android of [unkernel](https://github.com/martinbrook/unkernel), which runs in a browser page. Built with BuildStream, it starts there to the home screen like the one that Soong builds. Touch, sound and internet have not been tested yet. The [plan](docs/plan.md#next-project-the-arm64-phone-for-unkernel) has the results. `elements/android/` holds one phone at a time, so use a second clone to keep the Cuttlefish one.
+`products/kw_arm64` is the Android of [unkernel](https://github.com/martinbrook/unkernel), which runs in a browser page. Built with BuildStream, it starts there to the home screen like the one that Soong builds, and touch works. Sound and internet have not been tested yet. The [plan](docs/plan.md#next-project-the-arm64-phone-for-unkernel) has the results. `elements/android/` holds one phone at a time, so use a second clone to keep the Cuttlefish one.
 
 ```bash
 python3 -m tools.bp2bst.android ../aosp-bp --packaging --product-dir products/kw_arm64
