@@ -286,8 +286,6 @@ android_system_image {
         "tmp",
         "vendor",
         "vendor_dlkm",
-        "system_ext",
-        "product",
     ],
     enable_host_init_verifier_check: false,
     erofs: {
@@ -1189,6 +1187,14 @@ android_system_image {
         {
             target: "/data/cache",
             name: "cache",
+        },
+        {
+            target: "/system/product",
+            name: "product",
+        },
+        {
+            target: "/system/system_ext",
+            name: "system_ext",
         },
         {
             target: "/storage/self/primary",

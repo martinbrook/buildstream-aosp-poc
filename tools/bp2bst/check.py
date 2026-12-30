@@ -32,7 +32,7 @@ import sys
 
 from . import check_commands, check_java
 from . import product as products
-from .cc_deps import CC_TYPES, CcVariant
+from .cc_deps import CC_TYPES, SANITIZERS, CcVariant
 from .evaluator import EvalError
 from .graph import walk
 from .java_deps import JAVA_TYPES, OVERRIDE_TYPES, common
@@ -80,7 +80,8 @@ def base_of(variant, arches):
 # What follows the architecture in the name of a variant
 LINKING = re.compile(
     r"(?:_(?P<sdk>sdk))?(?:_(?P<link>static|shared))?(?:_(?P<version>\d+(?:\.\d+)?|current))?"
-    r"(?:_(?P<rust>rlib|dylib|source))?(?:_(?P<std>rlib-std|dylib-std|rlib-core))?(?:_(?P<cfi>cfi))?"
+    r"(?:_(?P<rust>rlib|dylib|source))?(?:_(?P<std>rlib-std|dylib-std|rlib-core))?"
+    r"(?:_(?P<hwasan>hwasan))?(?:_(?P<scs>scs))?(?:_(?P<cfi>cfi))?"
     r"(?:_afdo-(?P<afdo>.+?))?(?:_(?P<lto>lto-\w+?))?(?:_(?P<apex>apex\d+(?:_p)?|prebuilt_.+?))?(?:_(?P<sabi>sabi))?$")
 
 
@@ -96,7 +97,8 @@ def parse_variant(name, targets, arches):
     parts = match.groupdict()
     return CcVariant(target, base.image, parts["link"] or "", bool(parts["sdk"]), parts["version"] or "",
                      parts["rust"] or "", parts["std"] or "", bool(parts["cfi"]), parts["afdo"] or "",
-                     parts["lto"] or "", parts["apex"] or "", bool(parts["sabi"]))
+                     parts["lto"] or "", parts["apex"] or "", bool(parts["sabi"]), scs=bool(parts["scs"]),
+                     hwasan=bool(parts["hwasan"]))
 
 
 def parse_java_variant(name, targets, overrides):
@@ -109,10 +111,12 @@ def parse_java_variant(name, targets, overrides):
     if not found or target is None:
         return None
     rest = rest[1:]
-    cfi = rest.startswith("cfi_")
-    rest = rest[4:] if cfi else rest
+    sanitizers = {}
+    for name in SANITIZERS:
+        sanitizers[name] = rest.startswith(f"{name}_")
+        rest = rest.removeprefix(f"{name}_")
     override = next((o for o in overrides if rest == o or rest.startswith(o + "_")), "")
-    return CcVariant(target, image, cfi=cfi, override=override, apex=rest[len(override):].lstrip("_"))
+    return CcVariant(target, image, override=override, apex=rest[len(override):].lstrip("_"), **sanitizers)
 
 
 def load_product(args):

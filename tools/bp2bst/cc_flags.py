@@ -590,7 +590,7 @@ class CcFlags:
             available = theirs.strings("apex_available") + theirs.group("shared").strings("apex_available")
             if not available or "//apex_available:platform" in available or properties.bool("bootstrap"):
                 return resolved
-        return replace(resolved, version=versions[-1], apex="", cfi=False, sabi=False)
+        return replace(resolved.unsanitized, version=versions[-1], apex="", sabi=False)
 
     def _reexported(self, module: TreeModule, properties: Properties, variant: CcVariant) -> Set[str]:
         groups = [properties] + ([properties.group(variant.link)] if variant.link else [])
@@ -1079,17 +1079,18 @@ class CcFlags:
         undefined = sanitize.bool("undefined") and not all_undefined
         misc, overflow = sanitize.strings("misc_undefined"), sanitize.bool("integer_overflow")
         names = ["undefined"] if all_undefined else (UNDEFINED if undefined else []) + misc
-        names = names + (["cfi"] if variant.cfi else [])
+        names = names + ["hwaddress"] * variant.hwasan + ["cfi"] * variant.cfi
         if overflow:
             names += ["unsigned-integer-overflow", "signed-integer-overflow"]
+        names += ["shadow-call-stack"] * variant.scs
         blocklist = [f"-fsanitize-ignorelist={p}" for p in self._paths(module, [sanitize.string("blocklist")])] \
             if sanitize.string("blocklist") else []
         memtag = self.resolver.memtag_heap(module, properties, variant) if module.type in BINARY_TYPES else ""
         if memtag:
             names.append("memtag-heap")
         if not names:
-            # Soong counts those that only a variant with control flow integrity has as well
-            if sanitize.bool("cfi") or self.resolver.ubsan_runtimes(
+            # Soong counts those that only another variant has as well
+            if sanitize.bool("cfi") or any(self.resolver._asks_for(n, module, properties, variant) for n in ("scs", "hwasan")) or self.resolver.ubsan_runtimes(
                     module, variant, self.resolver.static_deps(module, variant))[1]:
                 own.c += blocklist
             return
@@ -1100,6 +1101,13 @@ class CcFlags:
         diag_names += ["unsigned-integer-overflow", "signed-integer-overflow"] if overflow and diag_overflow else []
 
         static_binary = module.type in BINARY_TYPES and properties.bool("static_executable")
+        if variant.hwasan:
+            if module.type in BINARY_TYPES:
+                raise NotImplementedError("a program with HWASan")
+            own.c += ["-fno-omit-frame-pointer", "-Wno-frame-larger-than=", "-fsanitize-hwaddress-abi=platform"]
+            for option in HWASAN_OPTIONS:
+                own.c += ["-mllvm", option]
+                own.ld.append(f"-Wl,-mllvm,{option}")
         if variant.cfi:
             cross = [] if static_binary else ["-fsanitize-cfi-cross-dso"]
             own.c += ["-flto", *cross, "-fsanitize-ignorelist=external/compiler-rt/lib/cfi/cfi_blocklist.txt"]
@@ -1123,7 +1131,7 @@ class CcFlags:
             own.c.append("-fno-sanitize=vptr,function")
         own.c.append("-fsanitize-trap=all" if device else "-fno-sanitize-recover=all")
         if not (diag_overflow or diag.bool("undefined") or diag.strings("misc_undefined") or diag_cfi) \
-                and (overflow or misc or undefined or all_undefined):
+                and not variant.hwasan and (overflow or misc or undefined or all_undefined):
             own.c += ["-fsanitize-minimal-runtime", "-fno-sanitize-trap=integer,undefined",
                       "-fno-sanitize-recover=integer,undefined"]
         disabled = []
@@ -1182,6 +1190,7 @@ class CcFlags:
         return resolved if path else "", properties.bool("incomplete_coverage")
 
 
+HWASAN_OPTIONS = ["-instcombine-lower-dbg-declare=0", "-dom-tree-reachability-max-bbs-to-explore=128"]
 ILLEGAL = {"-w", "-pedantic", "-pedantic-errors", "-Werror=pedantic", "-Wno-all", "-Wno-everything"}
 
 

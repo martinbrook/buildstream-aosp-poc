@@ -42,7 +42,7 @@ PREBUILT_TYPES = {
     "prebuilt_renderscript_bitcode": "lib", "prebuilt_rfsa": "lib/rfsa", "prebuilt_tee": "tee",
     "prebuilt_media": "media", "prebuilt_voicepack": "tts", "prebuilt_bin": "bin", "prebuilt_wallpaper": "wallpaper",
     "prebuilt_priv_app": "priv-app", "prebuilt_radio": "radio", "prebuilt_rfs": "rfs", "prebuilt_framework": "framework",
-    "prebuilt_res": "res", "prebuilt_wlc_upt": "wlc_upt"}
+    "prebuilt_res": "res", "prebuilt_wlc_upt": "wlc_upt", "prebuilt_first_stage_ramdisk": "first_stage_ramdisk"}
 PARTITION_FILES = {
     "system": "SystemPropFiles", "system_ext": "SystemExtPropFiles", "product": "ProductPropFiles",
     "odm": "OdmPropFiles", "vendor": "VendorPropFiles"}
@@ -402,10 +402,16 @@ class SmallFiles:
                                    self._output(module, variant))]
 
     def linker_config(self, module: TreeModule, sources: List[str], out: str, provided: Tuple[str, ...] = (),
-                      required: Tuple[str, ...] = ()) -> Step:
-        """See BuildLinkerConfig()."""
+                      required: Tuple[str, ...] = (), system: bool = False) -> Step:
+        """See BuildLinkerConfig(), and for the system BuildLinkerConfigFile() in filesystem/system_image.go."""
         option = f"-s {':'.join(sources)} " if sources else ""
         commands = [f"{BIN}/conv_linker_config proto --force {option}-o {out}.0"]
+        if system and provided:
+            # This leaves out what the sources have already. It wants to see the libraries in a directory.
+            names, provided = " ".join(sorted(set(provided))), ()
+            commands = [f"{commands[0]} && mkdir -p {out}.d/lib64 && (cd {out}.d/lib64 && touch {names}) && "
+                        f"{BIN}/conv_linker_config systemprovide --source {out}.0 --output {out}.0 --value '{names}' "
+                        f"--system {out}.d && rm -r {out}.d"]
         for key, names in (("provideLibs", provided), ("requireLibs", required)):
             if names:
                 last = len(commands) - 1
@@ -481,7 +487,10 @@ class SmallFiles:
     # ---- Flags of the release ----------------------------------------------------------
 
     def _build_flags(self, module: TreeModule, own: Properties, variant: CcVariant) -> Recipe:
-        content = self.settings.partition_flags.get(JavaActions.partition(own))
+        partition = JavaActions.partition(own)
+        # One that is a directory of the system has the flags of the system
+        partition = self.settings.partition_paths.get(partition, partition).partition("/")[0]
+        content = self.settings.partition_flags.get(partition)
         if content is None:
             raise Unsupported("flags of the release without their declarations")
         return Recipe(texts={self._output(module, variant): content})

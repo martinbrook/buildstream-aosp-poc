@@ -37,6 +37,7 @@ class RustBuild(Build):
     """With what a crate passes on to those that use it."""
 
     crate: str = ""
+    hwasan: bool = False
     file: str = ""  # what other crates use: the library before its symbols are removed
     link_dirs: List[str] = field(default_factory=list)
     static_libs: List[str] = field(default_factory=list)
@@ -99,6 +100,10 @@ class RustDefaults:
     def toolchain(self) -> str:
         return f"prebuilts/rust-toolchain/linux-x86/{self.version}"
 
+    @cached_property
+    def hwasan(self) -> List[str]:
+        return go_string_list(self._read("../sanitize.go"), "hwasanFlags")
+
     def _read(self, name: str) -> str:
         with open(os.path.join(self._directory, name), encoding="utf-8") as f:
             return f.read()
@@ -152,7 +157,7 @@ class Actions(CcActions):
     def _rust_build(self, module: TreeModule, variant: CcVariant) -> RustBuild:
         properties = self.resolver.properties(module, variant.target)
         own = self.resolver._for_variant(module, properties, variant)
-        build = RustBuild(crate=own.string("crate_name"))
+        build = RustBuild(crate=own.string("crate_name"), hwasan=variant.hwasan)
         if module.type in PREBUILT_TYPES:
             return self._rust_prebuilt(module, own, variant, build)
         if variant.rust == "source":
@@ -357,6 +362,7 @@ class Actions(CcActions):
         cfgs = [f"--cfg '{name}'" for name in own.strings("cfgs")]
         rust += cfgs * (2 if is_library else 1)
         rust += [f"--cfg 'feature=\"{name}\"'" for name in own.strings("features")]
+        rust += self.rust.hwasan if variant.hwasan else []
         rust += inputs.flags
         linker += inputs.link_flags + inputs.static_libs + inputs.whole_static_libs + inputs.shared_libs
         script, implicits = [], inputs.files + inputs.crate_files
@@ -459,6 +465,7 @@ class Actions(CcActions):
         names = unique(b.crate for b in libraries if b.crate != "libstd")
         text = "\n".join(["// @Soong generated Source", "#![no_std]"] + [f"extern crate {n};" for n in names])
         compiler, linker = self._common_flags(variant.target)
+        sanitizer = ["-Zsanitizer=hwaddress"] * any(b.hwasan for b in libraries)
         rust = [] if variant.target.is_device else self.rust.flags["LinuxHostGlobalRustFlags"]
         directories = unique(d for b in libraries for d in b.crate_dirs)
         product = self.resolver.config.product_variables
@@ -471,7 +478,7 @@ class Actions(CcActions):
         return [
             Action("writeFile", [root], [], {"content": text}),
             self._rustc(module, variant, output, root, "generated_rust_staticlib", "staticlib",
-                        compiler + ["-C lto=thin"] + rust + [f"-C metadata={module.name}"], linker,
+                        compiler + ["-C lto=thin"] + rust + [f"-C metadata={module.name}", *sanitizer], linker,
                         [f"--extern {b.crate}={b.output}" for b in libraries] + [f"-L {d}" for d in directories],
                         unique(f for b in libraries for f in [*b.crate_files, b.output]), environment, RustInputs()),
         ]

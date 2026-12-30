@@ -4,7 +4,7 @@ This follows DepsMutator() of build/soong/cc: the properties of a module, the
 default libraries of the platform, the C++ standard library and the crt*.o
 files. resolve() then tells which variant of a dependency is meant, as the
 transition mutators do. Tools that run during the build are not covered, and
-of the sanitizers only CFI and what UBSan needs.
+of the sanitizers only CFI, the shadow call stack, HWASan and what UBSan needs.
 """
 
 import re
@@ -51,7 +51,8 @@ CC_TYPES = (STATIC_TYPES | SHARED_TYPES | BOTH_TYPES | HEADER_TYPES | BINARY_TYP
 # Oldest API level that the NDK supports
 MIN_SDK_VERSION = 23
 
-BIONIC = {"libc", "libm", "libdl", "libdl_android", "linker"}
+# What there is a copy of for before APEX packages are there: see InstallToBootstrap()
+BIONIC = {"libc", "libm", "libdl", "libdl_android", "linker", "libclang_rt.hwasan", "libc_hwasan"}
 
 # Those that clang_prebuilts.py adds properties to
 CLANG_TYPES = {
@@ -60,6 +61,9 @@ CLANG_TYPES = {
 }
 
 # The architectures that the compiler of ART can produce code for, by that of the device. On the host it is all of them
+
+# The sanitizers with variants of their own, in the order of their names
+SANITIZERS = ["hwasan", "scs", "cfi"]
 
 STUBLESS_IMAGES = {"ramdisk", "vendor_ramdisk", "ota_recovery_ramdisk"}
 
@@ -80,15 +84,22 @@ class CcVariant:
     apex: str = ""  # what kind of APEX this is for, such as apex31
     sabi: bool = False  # also describes the ABI
     override: str = ""  # for an app, the module that replaces it by one with other properties
+    # As cfi, for the shadow call stack and HWASan of arm64
+    scs: bool = False
+    hwasan: bool = False
 
     @property
     def name(self) -> str:
         """The name in Soong."""
         return "_".join(part for part in (
             self.target.os, self.image, self.target.variation, "sdk" if self.sdk else "", self.link, self.version,
-            self.rust, self.std, "cfi" if self.cfi else "", f"afdo-{self.afdo}" if self.afdo else "", self.lto,
+            self.rust, self.std, *(s for s in SANITIZERS if getattr(self, s)), f"afdo-{self.afdo}" if self.afdo else "", self.lto,
             "lfi_stores_and_loads" if self.target.lfi else "",
             self.override, self.apex, "sabi" if self.sabi else "") if part)
+
+    @property
+    def unsanitized(self) -> "CcVariant":
+        return replace(self, **dict.fromkeys(SANITIZERS, False))
 
     @property
     def has_versions(self) -> bool:
@@ -180,7 +191,7 @@ class CcResolver:
             if module.type in CLANG_TYPES:
                 own = Properties(evaluated, target)
                 hook = load_hook(module.type, module.name, {n: own.string(n) for n in ("lib_name", "suffix")},
-                                 own.bool("is_llndk"), target, clang_version(config))
+                                 own.bool("is_llndk"), own.bool("llndk_moved_to_apex"), target, clang_version(config))
                 merged = merge(ast.MapExpr(evaluated.properties), to_ast(hook))
                 evaluated = ast.Module(evaluated.type, merged.properties)
             elif module.type in DENYLIST_TYPES:
@@ -279,6 +290,10 @@ class CcResolver:
         sanitize = properties.group("sanitize")
         full = full or not _is_public_stub(properties, variant) and not variant.version and not variant.target.lfi and (
             sanitize.bool("undefined") or sanitize.bool("all_undefined"))
+        if variant.hwasan:
+            full = False
+            if variant.link != "static" and module.type not in HEADER_TYPES | OBJECT_TYPES:
+                result.append(Dep("sanitizer", "libclang_rt.hwasan", "shared"))
         if full and variant.target.is_device and variant.link != "static" and module.type not in HEADER_TYPES:
             if module.type in BINARY_TYPES and properties.bool("static_executable"):
                 result.append(Dep("runtime static", "libclang_rt.ubsan_standalone.static", "static"))
@@ -315,7 +330,7 @@ class CcResolver:
         """The variant of a C or C++ module that a dependency refers to."""
         if dep.kind == "lfi":
             # A program that a library contains and runs in a sandbox
-            variant = replace(variant, target=replace(variant.target, lfi=True), cfi=False)
+            variant = replace(variant.unsanitized, target=replace(variant.target, lfi=True))
         found = self.find(dep.name, module)
         if found is None:
             return None, variant
@@ -354,8 +369,11 @@ class CcResolver:
         static = dep.kind in ("whole static", "static", "runtime static")
         merged = static or dep.kind in ("object", "reuse", "own static")
         if found.type in CC_TYPES:
-            requested = variant.cfi and (library or dep.kind in ("object", "reuse"))
-            result = replace(result, cfi=self._incoming_cfi(found, theirs, result, requested))
+            for name in SANITIZERS:
+                requested = getattr(variant, name) and (library or dep.kind in ("object", "reuse"))
+                if name == "cfi" and result.hwasan:
+                    continue
+                result = replace(result, **{name: self._incoming_sanitizer(name, found, theirs, result, requested)})
         if merged and _has_optimizations(module) and _has_optimizations(found):
             result = replace(result, afdo=self._outgoing_afdo(module, own, variant),
                              lto=self._incoming_lto(found, theirs, result, self._outgoing_lto(module, own, variant)))
@@ -365,6 +383,15 @@ class CcResolver:
             sabi = self.describes_abi(module, own, variant) or variant.sabi and dep.kind in ("whole static", "reuse")
             result = replace(result, sabi=sabi and (_has_optimizations(found) or "rust_" in found.type))
         return found, result
+
+    def _asks_for(self, name: str, module: TreeModule, properties: Properties, variant: CcVariant) -> Optional[bool]:
+        """Whether a module asks for a sanitizer, None if it says nothing. See begin() in cc/sanitize.go."""
+        if name == "cfi":
+            return self._cfi(module, properties, variant)
+        if self._never_sanitized(module, properties, variant):
+            return False
+        value = properties.group("sanitize").optional_bool({"hwasan": "hwaddress"}.get(name, name))
+        return value if variant.target.is_device and variant.target.arch == "arm64" and not variant.target.lfi else None
 
     def _cfi(self, module: TreeModule, properties: Properties, variant: CcVariant) -> Optional[bool]:
         """Whether a module asks for control flow integrity, None if it says nothing. See begin() in cc/sanitize.go."""
@@ -379,7 +406,7 @@ class CcResolver:
             elif variant.target.is_device and module.path.startswith(tuple(settings.cfi_include_paths)):
                 value = True
         if not settings.enable_cfi or variant.target.os == "windows" or variant.target.lfi or sanitize.bool("address") \
-                or sanitize.bool("fuzzer"):
+                or sanitize.bool("fuzzer") or self._asks_for("hwasan", module, properties, variant):
             return None
         return value
 
@@ -387,8 +414,9 @@ class CcResolver:
         return (properties.group("sanitize").bool("never") or bool(variant.version)
                 or self._uses_sdk(properties, variant) or _is_public_stub(properties, variant))
 
-    def _incoming_cfi(self, module: TreeModule, properties: Properties, variant: CcVariant, requested: bool) -> bool:
-        enabled = self._cfi(module, properties, variant)
+    def _incoming_sanitizer(self, name: str, module: TreeModule, properties: Properties, variant: CcVariant,
+                            requested: bool) -> bool:
+        enabled = self._asks_for(name, module, properties, variant)
         if enabled is False:
             return False
         if module.type in BINARY_TYPES or variant.link == "shared":
@@ -449,7 +477,7 @@ class CcResolver:
         """See shouldCreateSourceAbiDumpForLibrary()."""
         if not self._is_abi_library(module, variant) or module.is_prebuilt or not variant.target.is_device:
             return False
-        if variant.version or variant.afdo or variant.lto or variant.image not in ("", "vendor", "product"):
+        if variant.version or variant.afdo or variant.lto or variant.hwasan or variant.image not in ("", "vendor", "product"):
             return False
         if _is_llndk(properties, variant):
             return False
@@ -475,7 +503,8 @@ class CcResolver:
     def memtag_heap(self, module: TreeModule, properties: Properties, variant: CcVariant) -> str:
         """How a program uses memory tagging: "sync", "async" or not at all. See begin() in cc/sanitize.go."""
         sanitize, settings = properties.group("sanitize"), self.settings
-        if variant.target.arch != "arm64" or not variant.target.is_device or variant.target.lfi or sanitize.bool("never"):
+        if variant.target.arch != "arm64" or not variant.target.is_device or variant.target.lfi or variant.hwasan \
+                or sanitize.bool("never"):
             return ""
         allowed = not module.path.startswith(tuple(settings.memtag_heap_exclude_paths))
         sync = allowed and module.path.startswith(tuple(settings.memtag_heap_sync_paths))
@@ -499,7 +528,7 @@ class CcResolver:
         if variant.target.os != "windows":
             diag = sanitize.group("diag")
             full = diag.bool("integer_overflow") or diag.bool("undefined") or bool(diag.strings("misc_undefined"))
-            minimal = not full and not sanitize.bool("address") and not sanitize.bool("fuzzer") and (
+            minimal = not full and not variant.hwasan and not sanitize.bool("address") and not sanitize.bool("fuzzer") and (
                 sanitize.bool("integer_overflow") or sanitize.bool("undefined") or sanitize.bool("all_undefined")
                 or bool(sanitize.strings("misc_undefined")))
         for dep in static:

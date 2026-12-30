@@ -178,6 +178,8 @@ class Resolver(CcResolver):
         result += [Dep("source", name) for name in _sources(own, kind in TEST_TYPES)]
         result += [Dep("required", name) for name in
                    properties.strings("required") + properties.strings("vintf_fragment_modules")]
+        if variant.hwasan:
+            result.append(Dep("shared", "libclang_rt.hwasan", "shared"))
         if device:
             result.append(Dep("profile", self.settings.afdo_profiles.get(module.name, "")))
         return _unique(result)
@@ -200,10 +202,17 @@ class Resolver(CcResolver):
             if kinds == ["shared"]:
                 return found, replace(result, link="shared")
             rust = "source" if found.type in SOURCE_TYPES else next((k for k in kinds if k != "shared"), "")
-        result = replace(result, rust=rust, std="")
+        result = replace(result, rust=rust, std="", hwasan=self._has_hwasan(properties, variant, dep, rust))
         if rust == "rlib" and found.type not in SYSROOT_TYPES and not properties.bool("sysroot"):
             result = replace(result, std=dep.std or self.std_variants(found, properties, result)[0])
         return found, result
+
+    @staticmethod
+    def _has_hwasan(theirs: Properties, variant: CcVariant, dep: Dep, rust: str) -> bool:
+        """See IncomingTransition() in cc/sanitize.go. The other sanitizers with variants do not exist for Rust."""
+        sanitize = theirs.group("sanitize")
+        return (variant.hwasan and rust == "rlib" and dep.kind in ("rustlib", "std", "static", "whole static", "header")
+                and not sanitize.bool("never") and sanitize.bool("hwaddress", True))
 
     def _is_abi_library(self, module: TreeModule, variant: CcVariant) -> bool:
         return module.type in LIBRARY_TYPES or super()._is_abi_library(module, variant)

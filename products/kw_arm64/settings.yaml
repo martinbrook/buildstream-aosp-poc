@@ -168,6 +168,19 @@ EnforceRROTargets:
 Eng: false
 HostArch: x86_64
 HostSecondaryArch: x86
+MemtagHeapAsyncIncludePaths:
+- external/android-clat
+- external/iproute2
+- external/iptables
+- external/mtpd
+- external/ppp
+- hardware/st/nfc
+- hardware/st/secure_element
+- hardware/st/secure_element2
+- packages/modules/StatsD
+- system/bpf
+- system/netd/netutil_wrappers
+- system/netd/server
 Platform_sdk_extension_version: 24
 Platform_sdk_version_full: '37.2'
 Platform_version_name: '17'
@@ -181,6 +194,7 @@ PlatformSepolicyCompatVersions:
 ProductCopyFiles:
 - frameworks/native/data/etc/handheld_core_hardware.xml:vendor/etc/permissions/handheld_core_hardware.xml
 - frameworks/native/data/etc/android.hardware.ethernet.xml:vendor/etc/permissions/android.hardware.ethernet.xml
+- device/kw/kw_arm64/kw_unavailable_features.xml:vendor/etc/permissions/kw_unavailable_features.xml
 ReleaseAconfigValueSets:
 - aconfig_value_set-platform_build_release-ap3a
 - aconfig_value_set-platform_build_release-ap4a

@@ -9,7 +9,7 @@ from dataclasses import replace
 from typing import Callable, Dict, List, Optional, Set, Tuple
 
 from . import ast
-from .cc_deps import CC_TYPES, VERSION_SUFFIX, CcVariant, Dep, _unique
+from .cc_deps import CC_TYPES, SANITIZERS, VERSION_SUFFIX, CcVariant, Dep, _unique
 from .evaluator import merge
 from .java_deps import JAVA_TYPES, JavaResolver, common
 from .properties import Properties
@@ -58,7 +58,7 @@ class OtherResolver(JavaResolver):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self._sanitized: Dict[int, bool] = {}
+        self._sanitized: Dict[int, Dict[str, bool]] = {}
 
     def deps(self, module: TreeModule, variant: CcVariant) -> List[Dep]:
         if module.type in CC_TYPES | RUST_TYPES | JAVA_TYPES | {"ndk_library"}:
@@ -206,8 +206,9 @@ class OtherResolver(JavaResolver):
         if id(module) not in self._sanitized:
             variant = CcVariant(target, apex=module.name)
             deps = self._apex_bundle(module, self.properties(module, target), variant)
-            self._sanitized[id(module)] = any(self.resolve(module, variant, dep)[1].cfi for dep in deps)
-        return CcVariant(target, cfi=self._sanitized[id(module)], apex=module.name)
+            found = [self.resolve(module, variant, dep)[1] for dep in deps]
+            self._sanitized[id(module)] = {name: any(getattr(v, name) for v in found) for name in SANITIZERS}
+        return CcVariant(target, apex=module.name, **self._sanitized[id(module)])
 
     @staticmethod
     def _prebuilt_apex(module, properties, variant) -> List[Dep]:
@@ -352,7 +353,7 @@ class OtherResolver(JavaResolver):
                 dep = replace(dep, rust="dylib")
         found, result = super().resolve(module, variant, dep)
         if dep.kind == "llndk":
-            result = replace(result, image="vendor", cfi=False)
+            result = replace(result.unsanitized, image="vendor")
         elif dep.kind == "vndk":
             result = CcVariant(dep.target, f"vendor.{dep.version}", dep.link)
         if native and dep.kind == "source" and variant.apex:

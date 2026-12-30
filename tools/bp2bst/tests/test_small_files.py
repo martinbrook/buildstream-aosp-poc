@@ -73,6 +73,17 @@ class SmallFilesTest(unittest.TestCase):
         step = self.files.linker_config(self.tree.find("x"), ["l.json"], "o", ("b.so", "a.so", "b.so"))
         self.assertIn("append -s o.0 -o o.1 --key provideLibs --value 'a.so b.so'", step.command)
         self.assertTrue(step.command.endswith("&& cp o.1 o && rm o.0 o.1"))
+        step = self.files.linker_config(self.tree.find("x"), ["l.json"], "o", ("b.so", "a.so"), ("c.so",), system=True)
+        self.assertIn("systemprovide --source o.0 --output o.0 --value 'a.so b.so' --system o.d", step.command)
+        self.assertIn("append -s o.0 -o o.1 --key requireLibs --value 'c.so'", step.command)
+
+    def test_build_flags_of_a_directory(self):
+        """One in the system has those of the system, as in Soong."""
+        self._recipe('linker_config { name: "x", src: "l.json" }')
+        self.files.settings.partition_flags["system"] = "system flags"
+        self.files.settings.partition_paths["product"] = "system/product"
+        self.tree.add_files({"p": parse_string('build_flags_json { name: "p", product_specific: true }')})
+        self.assertEqual(list(self.files.recipe(self.tree.find("p"), CcVariant(DEVICE)).texts.values()), ["system flags"])
 
     def test_product_config_has_what_scripts_read(self):
         text, = self._recipe('product_config { name: "x" }').texts.values()

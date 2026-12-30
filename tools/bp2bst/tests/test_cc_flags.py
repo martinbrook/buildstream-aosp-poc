@@ -1,5 +1,6 @@
 import collections
 import unittest
+from dataclasses import replace
 
 from tools.bp2bst.cc_flags import CcFlags, is_third_party, language, last_unique, shell_escape
 from tools.bp2bst.cc_deps import CcVariant
@@ -52,6 +53,17 @@ class CcFlagsTest(unittest.TestCase):
         self.assertEqual(options({"memtag_heap_async_paths": ["system/x"]}), on)
         self.assertEqual(options({"memtag_heap_async_paths": ["system/x"]}, "sanitize: { memtag_heap: false }"), [])
         self.assertEqual(options({"memtag_heap_async_paths": ["system"], "memtag_heap_exclude_paths": ["system/x"]}), [])
+
+    def test_sanitizers_of_arm64(self):
+        text = 'cc_library_shared { name: "x", srcs: ["a.c"], stl: "none", sanitize: { hwaddress: true, undefined: true } }'
+        variant = CcVariant(Target("android", "arm64"), link="shared")
+        flags = self._flags(text, replace(variant, hwasan=True)).local
+        self.assertIn("-fsanitize-hwaddress-abi=platform", flags.c)
+        self.assertNotIn("-fsanitize-minimal-runtime", flags.c)
+        self.assertIn("-Wl,-mllvm,-instcombine-lower-dbg-declare=0", flags.ld)
+        self.assertTrue(any(f.startswith("-fsanitize=") and f.endswith(",hwaddress") for f in flags.asm))
+        self.assertIn("-fsanitize=shadow-call-stack", self._flags(
+            'cc_library_static { name: "x", srcs: ["a.c"], stl: "none" }', replace(variant, link="static", scs=True)).local.ld)
 
     def test_order(self):
         flags = self._flags("""cc_library { name: "x", srcs: ["a.c", "b.cpp"], cflags: ["-DA=\\"b\\"", "-mno-such-option", "-w"],

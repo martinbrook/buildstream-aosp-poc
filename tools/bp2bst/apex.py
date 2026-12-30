@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, replace
 from typing import Callable, Dict, FrozenSet, Iterable, List, Optional, Set, Tuple
 
 from .cc_actions import Action, unique
-from .cc_deps import CC_TYPES, CcVariant, _is_llndk
+from .cc_deps import BIONIC, CC_TYPES, CcVariant, _is_llndk
 from .cc_flags import CcFlags, Source, shell_escape
 from .generators import HOST_OUT, OWN_TIME, Recipe, Step, Unsupported
 from .java_actions import JavaActions
@@ -21,7 +21,6 @@ from .small_files import PREBUILT_TYPES
 from .tree import TreeModule
 
 BIN = f"{HOST_OUT}/bin"
-BIONIC = {"libc", "libm", "libdl", "libdl_android", "linker", "libclang_rt.hwasan", "libc_hwasan"}
 IMAGE_TYPES = {"vbmeta", "bootimg", "avb_add_hash_footer", "avb_gen_vbmeta_image"}
 BPF_TYPES = {"bpf", "libbpf_prog"}
 # What apexer runs by its full path for EROFS

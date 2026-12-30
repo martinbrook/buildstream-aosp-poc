@@ -73,6 +73,18 @@ class RustDepsTest(unittest.TestCase):
         self.assertEqual(deps["static"]["r"], "android_x86_64_rlib_rlib-std")
         self.assertEqual(deps["shared"]["both"], "android_x86_64_shared")
 
+    def test_hwasan(self):
+        text = """cc_library_shared { name: "x", static_libs: ["r"], sanitize: { hwaddress: true } }
+            rust_ffi_static { name: "r", rustlibs: ["a", "b"] } rust_library { name: "a" }
+            rust_library { name: "b", sanitize: { hwaddress: false } } cc_library { name: "libclang_rt.hwasan" }"""
+        arm64 = Target("android", "arm64")
+        deps = self._deps(text, CcVariant(arm64, link="shared", hwasan=True))
+        self.assertEqual(deps["static"]["r"], "android_arm64_rlib_rlib-std_hwasan")
+        self.assertEqual(deps["sanitizer"], {"libclang_rt.hwasan": "android_arm64_shared"})
+        deps = self._deps(text, CcVariant(arm64, rust="rlib", std="rlib-std", hwasan=True), "r")
+        self.assertEqual(deps["rustlib"], {"a": "android_arm64_rlib_rlib-std_hwasan", "b": "android_arm64_rlib_rlib-std"})
+        self.assertEqual(deps["shared"], {"libclang_rt.hwasan": "android_arm64_shared"})
+
     def test_variants(self):
         resolver = self._resolver("""rust_library { name: "x", no_std: { enabled: true } }""")
         names = [v.name for v in resolver.variants(resolver.tree.find("x"), CcVariant(DEVICE))]

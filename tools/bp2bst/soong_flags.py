@@ -25,7 +25,7 @@ def go_string_list(source: str, name: str) -> List[str]:
     """The value of `name = []string{ ... }`, or of a slices.Concat() starting
     with such a list. In that case only the first list is returned."""
     match = re.search(
-        r"^\t%s\s*=\s*(?:slices\.Concat\()?\[\]string\{(?:\}|\n(.*?)^\t\})" % re.escape(name),
+        r"^(?:\t|var )%s\s*=\s*(?:slices\.Concat\()?\[\]string\{(?:\}|\n(.*?)^\t?\})" % re.escape(name),
         source,
         re.MULTILINE | re.DOTALL,
     )
