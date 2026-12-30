@@ -80,6 +80,7 @@ PROVIDED = {
         "symbol_inject")},
     **{f"{HOST_OUT}/bin/{name}": "android-tools/zip-tools.bst" for name in (
         "extract_jar_packages", "merge_zips", "package_check", "soong_zip", "split_zips", "zip2zip", "zipsync")},
+    f"{HOST_OUT}/bin/lfi-bind": "android-tools/lfi-bind.bst",
     f"{HOST_OUT}/bin/kernel_modules_builder": "android-tools/packaging-tools.bst",
     **{f"{HOST_OUT}/bin/{name}": "android-tools/licence-tools.bst" for name in ("build_license_metadata", "htmlnotice")},
     f"{HOST_OUT}/bin/textnotice": "android-tools/textnotice.bst",
@@ -124,12 +125,18 @@ EXTRA_NAMES = sorted(EXTRA_INCLUDES)
 OTHER_INCLUDES = {
     "external/XMP-Toolkit-SDK": ["external/XMP-Toolkit-SDK/**/*.incl_cpp"],
     "external/XMP-Toolkit-SDK/public/include": ["external/XMP-Toolkit-SDK/public/include/**/*.incl_cpp"],
+    # Only for arm
+    "external/aac/cpp/libAACdec/src": ["external/aac/cpp/libAACdec/src/arm/*.cpp"],
+    "external/aac/cpp/libFDK/src": ["external/aac/cpp/libFDK/src/arm/*.cpp"],
     "external/angle/third_party/spirv-headers/src/include": ["external/angle/third_party/spirv-headers/src/include/**/*.hpp11"],
     "external/eigen/blas": ["external/eigen/Eigen/**/*"],
     "external/eigen/lapack": ["external/eigen/Eigen/**/*"],
     "external/flac/src/libFLAC": ["external/flac/src/libFLAC/deduplication/*.c"],
     "external/libaom": ["external/libaom/**/*.asm"],
+    "external/lfi/lfi-verifier/src/arm64": ["external/lfi/lfi-verifier/src/arm64/*.instrs"],
+    "external/lfi/lfi-verifier/src/x64": ["external/lfi/lfi-verifier/src/x64/*.instrs"],
     "external/mksh/src": ["external/mksh/src/*.gen"],
+    "external/strace/linux/aarch64": ["external/strace/linux/arm/*.c"],
     "external/strace/linux/x86_64": ["external/strace/linux/i386/*.c"],
     "external/swiftshader/third_party/SPIRV-Headers/include": [
         "external/swiftshader/third_party/SPIRV-Headers/include/**/*.hpp11"],
@@ -174,12 +181,15 @@ def parents(path: str) -> Iterable[str]:
 class Elements:
     """Works out the elements for modules, and writes them."""
 
-    def __init__(self, actions: Actions, java: JavaActions, files: GitTree, clang_dir: str, group: str = "android"):
+    def __init__(self, actions: Actions, java: JavaActions, files: GitTree, clang_dir: str, group: str = "android",
+                 patches: Optional[Dict[str, List[str]]] = None):
         self.actions, self.java = actions, java
         self.group = group  # the directory for the elements
         self.flags: CcFlags = actions.flags
         self.resolver = actions.resolver
         self.files = files
+        # Changes to the sources: the files that each one is for, by its path and git project
+        self._patches = {(project, path): patched_files(project, path) for project, paths in (patches or {}).items() for path in paths}
         self.generators = Generators(self.flags, self._tool)
         self.sepolicy = SePolicy(self.flags, self._tool)
         self.small_files = SmallFiles(self.flags, self._tool)
@@ -368,6 +378,9 @@ class Elements:
                 recipe.steps.append(Step(f"{command} -o {out} {action.ins[0]}", [out], action.ins))
                 self._add_options(recipe, options)
                 continue
+            if action.rule in ("lfiBind", "lfiVerify"):
+                recipe.steps.append(self._sandbox_step(module, action))
+                continue
             step = self._step(action)
             if action.rule in ("ld", "partialLd"):
                 step.command += " " + " ".join(flags.link() + flags.extra_libs)
@@ -384,6 +397,21 @@ class Elements:
         if not variant.target.is_device and build.output and not variant.target.runs_arm:
             self._install(module, properties, variant, build.output, recipe)
         return recipe
+
+    def _sandbox_step(self, module: TreeModule, action: Action) -> Step:
+        """Check the program for a sandbox of LFI, and make sources of it that start and call it."""
+        program, out = action.ins[0], action.outs[0]
+        name = "lfi-verify" if action.rule == "lfiVerify" else "lfi-bind"
+        tool = self._tool(name, module)
+        if name == "lfi-verify":
+            # It finds its libraries from there
+            return Step(f"{HOST_OUT}/bin/{name} {program} && touch {out}", action.outs, [program, tool])
+        directory, header = os.path.dirname(out), action.outs[-1]
+        name = action.vars["name"]
+        return Step(
+            f"{tool} -verbose -no-constructor -no-sigaltstack -embed -gen-trampolines {directory}/trampolines.S "
+            f"-gen-init {directory}/init.c -lib {name} -symbols-all {program} && mv {directory}/{name}.h {header}",
+            action.outs, [program, tool])
 
     def _install(self, module, properties: Properties, variant: CcVariant, output: str, recipe: Recipe):
         """Programs for the build machine are used by others, with their libraries."""
@@ -607,19 +635,23 @@ class Elements:
 
     def _preopt_options(self) -> Recipe:
         """Options for dex2oat, which depend on the version of the kernel. See dexpreopt/config.go."""
-        root = self.resolver.tree.find("dex_bootjars")
-        kernel = self.java.preopt.kernel
+        root, collector = self.resolver.tree.find("dex_bootjars"), self.java.settings.variables.get("EnableUffdGc") or "default"
         level = self.java.settings.platform_sdk_version_full.partition(".")[0]
         extract, lz4, construct, dex2oat = (
             self._tool(n, root) for n in ("extract_kernel", "lz4", "construct_uffd_gc_flag", "dex2oatd"))
         programs = f"{HOST_OUT}/bin"
         value = f"--assume-value=Landroid/os/Build$VERSION;->SDK_INT:{level}"
+        assumed = Step(f"{programs}/dex2oatd --help 2>&1 | grep -q -- --assume-value && echo -n '{value}' > {ASSUMED}",
+                       [ASSUMED], [dex2oat])
+        if collector != "default":
+            option = "--runtime-arg -Xgc:CMC" if collector == "true" else ""
+            return Recipe([assumed], texts={COLLECTOR: option, PROFILE_CODE: ""})
+        kernel = self.java.preopt.kernel
         return Recipe([
             Step(f"{programs}/extract_kernel --tools lz4:{programs}/lz4 --input {kernel} --output-release {KERNEL}",
                  [KERNEL], [kernel, extract, lz4]),
             Step(f"{programs}/construct_uffd_gc_flag {KERNEL} {COLLECTOR}", [COLLECTOR], [KERNEL, construct]),
-            Step(f"{programs}/dex2oatd --help 2>&1 | grep -q -- --assume-value && echo -n '{value}' > {ASSUMED}",
-                 [ASSUMED], [dex2oat])], texts={PROFILE_CODE: ""})
+            assumed], texts={PROFILE_CODE: ""})
 
     def _framework_aidl(self, output: str, libraries: List[str]) -> Recipe:
         """The parcelables in the API, for modules with AIDL files. See createFrameworkAidl() in java/sdk.go."""
@@ -1222,6 +1254,9 @@ class Elements:
             del files[path]
         if files:
             lines += ["- kind: aosp_tree", "  files:"] + [f"  - {_quote(p)}" for p in files]
+        for (project, patch), changed in self._patches.items():
+            if not files.keys().isdisjoint(changed):
+                lines += ["- kind: aosp_patch", f"  path: {_quote(patch)}", f"  directory: {_quote(project)}"]
         lines += ["", "config:", f"  ninja-file: {_quote(os.path.basename(ninja))}", f"  output: {_quote(directory)}"]
         more = [EMPTY] * any(f" {EMPTY}" in s.command for s in recipe.steps) + [d for s in recipe.steps for d in s.directories]
         if more:
@@ -1254,7 +1289,8 @@ class Elements:
                  "  description = $in", "  rspfile = $out.flags", "  rspfile_content = $flags", ""]
         for language, options in recipe.flags.items():
             lines += [f"flags_{language.replace('+', 'x')} = {ninja_escape(response_escape(options))}"]
-        generated = [p for s in recipe.steps if not s.language for p in s.outs if "/gen/" in p]
+        # What is made of the linked program for a sandbox comes last instead
+        generated = [p for s in recipe.steps if not s.language for p in s.outs if "/gen/" in p and "/gen/lfi_bind_" not in p]
         generated += [p for p in recipe.texts if "/gen/" in p]
         for path, text in recipe.texts.items():
             content = printf_escape(text)
@@ -1286,6 +1322,12 @@ class Elements:
                 if file:
                     lines.append(f"  rspfile = {ninja_escape(file)}")
         return "\n".join(lines) + "\n"
+
+
+def patched_files(project: str, path: str) -> List[str]:
+    """What a patch in the format of git changes, by path in the tree."""
+    with open(path, encoding="utf-8") as f:
+        return [os.path.join(project, name) for name in re.findall(r"^\+\+\+ b/(\S+)", f.read(), re.M)]
 
 
 def _quote(text: str) -> str:

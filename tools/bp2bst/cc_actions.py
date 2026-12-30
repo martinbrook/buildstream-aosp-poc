@@ -364,6 +364,16 @@ class CcActions:
         if properties.bool("static_executable"):
             inputs.early_shared, inputs.shared, inputs.late_shared = [], [], []
         self._link(module, variant, build, inputs, objects, output, True)
+        if variant.target.lfi:
+            self._sandbox(module, variant, build, output)
+
+    def _sandbox(self, module, variant, build: Build, program: str):
+        """See transformToLFISandboxedSources()."""
+        flags, name = self.flags, f"{module.name}_box"
+        verified = flags.gen_dir(module, variant, "lfi_bind_gendir", "lfi_verify.stamp")
+        header = flags.gen_dir(module, variant, "lfi_bind_includedir", f"{name}.h")
+        build.actions.append(Action("lfiVerify", [verified], [program]))
+        build.actions.append(Action("lfiBind", [*flags.lfi_sources(module, variant), header], [program], {"name": name}))
 
     def _link(self, module, variant, build: Build, inputs: Inputs, objects: List[str], output: str, binary: bool):
         """See transformObjToDynamicBinary()."""

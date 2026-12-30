@@ -158,6 +158,7 @@ class Notices:
     def _image(self, partition: str) -> TreeModule:
         found = [m for m in self._images() if self._properties(m).string("partition_type", "system") == partition
                  and (m.name.endswith(f"_{partition}_image"))]
+        found = [m for m in found if m.path == PRODUCT_DIRECTORY] or found  # else one that all products share
         if len(found) != 1:
             raise Unsupported(f"{len(found)} images for the partition {partition}")
         return found[0]

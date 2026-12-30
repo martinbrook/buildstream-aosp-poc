@@ -25,6 +25,8 @@ class Target:
     arch_variation: str = ""
     host_cross: bool = False
     native_bridge: bool = False
+    # For the sandbox of LFI (Lightweight Fault Isolation) in a process of the device
+    lfi: bool = False
     # Whether an x86 device can also run ARM code
     runs_arm: bool = False
 
@@ -33,13 +35,19 @@ class Target:
         return self.os == "android"
 
     @property
+    def is_bionic(self) -> bool:
+        """Whether it has the C library of Android, which the sandbox of LFI doesn't."""
+        return self.is_device and not self.lfi
+
+    @property
     def variants(self) -> List[str]:
         """The variant of the architecture, and that of the processor, as far as they are given."""
         return [v for v in self.arch_variation.removeprefix(self.arch).split("_") if v]
 
     @property
     def variation(self) -> str:
-        return ("native_bridge_" if self.native_bridge else "") + (self.arch_variation or self.arch)
+        prefix = "native_bridge_" if self.native_bridge else "lfi_" if self.lfi else ""
+        return prefix + (self.arch_variation or self.arch)
 
 
 @dataclass(frozen=True)
@@ -145,7 +153,8 @@ MODULE_TYPES: Dict[str, ModuleType] = {
         "aconfig_declarations_group otacerts_zip gen_notice global_compat_config "
         "bootclasspath_fragment_test dexpreopt_systemserver_check all_apex_certs all_aconfig_declarations "
         "release_config soong_filesystem_creator combined_apis sanitizer_libraries_txt sdk_library_xml "
-        "android_system_other_image android_info bootconfig recovery_build_prop prebuilt_any",
+        "android_system_other_image android_info bootconfig recovery_build_prop prebuilt_any "
+        "prebuilt_first_stage_ramdisk",
         "device", "common"),
     **_types("autogen_runtime_resource_overlay prebuilt_avb prebuilt_esp_file all_artless_blocked_symbol_files", "device", "first"),
     **_types("ndk_prebuilt_static_stl ndk_prebuilt_shared_stl cc_library_bundle artless_denylist all_artless_denylists",
@@ -349,7 +358,8 @@ IMAGE_RULES: Dict[str, Callable[[ast.Module], List[str]]] = {
         "prebuilt_etc prebuilt_etc_xml prebuilt_etc_cacerts prebuilt_usr_share prebuilt_usr_hyphendata "
         "prebuilt_usr_srec prebuilt_usr_keylayout prebuilt_usr_keychars prebuilt_usr_idc prebuilt_firmware "
         "prebuilt_root prebuilt_dsp prebuilt_rfsa prebuilt_overlay prebuilt_gpu prebuilt_bin prebuilt_lib "
-        "prebuilt_font prebuilt_media prebuilt_res prebuilt_renderscript_bitcode prebuilt_avb prebuilt_any".split(), _etc_images),
+        "prebuilt_font prebuilt_media prebuilt_res prebuilt_renderscript_bitcode prebuilt_avb prebuilt_any "
+        "prebuilt_first_stage_ramdisk".split(), _etc_images),
 }
 
 

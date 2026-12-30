@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 
 from tools.bp2bst.cc_deps import CcResolver, CcVariant, native_api_level
 from tools.bp2bst.check import parse_variant
@@ -119,6 +120,37 @@ class CcDepsTest(unittest.TestCase):
         self.assertEqual(found["static", "s"], "android_x86_64_static_lto-none_apex31")
         self.assertEqual(found["static", "no_lto"], "android_x86_64_static_apex31")
         self.assertEqual(found["shared", "d"], "android_x86_64_shared")
+
+    def test_sanitizers_of_arm64(self):
+        text = """cc_library_shared { name: "x", sanitize: { scs: true, cfi: true }, static_libs: ["s", "never"],
+                shared_libs: ["d", "h"], stl: "none" }
+            cc_library_static { name: "s" } cc_library_static { name: "never", sanitize: { never: true } }
+            cc_library { name: "d" } cc_library { name: "h", sanitize: { hwaddress: true, cfi: true } }"""
+        arm64 = Target("android", "arm64")
+        found = self._resolve(text, CcVariant(arm64, link="shared", scs=True, cfi=True))
+        self.assertEqual(found["static", "s"], "android_arm64_static_scs_cfi")
+        self.assertEqual(found["static", "never"], "android_arm64_static")
+        self.assertEqual(found["shared", "d"], "android_arm64_shared")
+        self.assertEqual(found["shared", "h"], "android_arm64_shared_hwasan")
+        self.assertEqual(self._resolve(text, CcVariant(DEVICE, link="shared"))["shared", "h"], "android_x86_64_shared_cfi")
+        name = "android_arm64_static_hwasan_scs_cfi_apex36"
+        self.assertEqual(parse_variant(name, {("android", "arm64"): arm64}, ["arm64"]).name, name)
+
+    def test_sandbox(self):
+        text = """cc_library_static { name: "x", lfi_libs: ["b"], stl: "none" }
+            cc_binary { name: "b", static_libs: ["s"], static_executable: true, system_shared_libs: [], stl: "none",
+                lfi_supported: true, lfi: { enabled: true } }
+            cc_library_static { name: "s", lfi_supported: true }"""
+        found = self._resolve(text, CcVariant(DEVICE, link="static", cfi=True, apex="apex31"))
+        self.assertEqual(found["lfi", "b"], "android_lfi_x86_64_lfi_stores_and_loads_apex31")
+        tree = Tree()
+        tree.add_files({"": parse_string(text)})
+        resolver = CcResolver(tree, BuildConfig())
+        variant = CcVariant(replace(DEVICE, lfi=True), apex="apex31")
+        deps = resolver.deps(tree.find("b"), variant)
+        self.assertEqual([d.name for d in deps], ["s"])  # no builtins and no crt*.o
+        self.assertEqual(resolver.resolve(tree.find("b"), variant, deps[0])[1].name,
+                         "android_lfi_x86_64_static_lfi_stores_and_loads_apex31")
 
     def test_ubsan_runtime(self):
         text = """cc_binary { name: "x", static_libs: ["s"] } cc_library_static { name: "s", static_libs: ["t"] }

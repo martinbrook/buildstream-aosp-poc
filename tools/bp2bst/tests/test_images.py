@@ -68,6 +68,25 @@ class ImagesTest(unittest.TestCase):
         self.assertEqual(self._contents('multilib: { common: { deps: ["a.conf", "elsewhere"] } }'),
                          {"etc/a.conf": "a.conf", "etc/sub/b.txt": "b.txt", "etc/sub/c": "b.txt"})
 
+    def test_linker_configuration_of_the_system(self):
+        steps = self._steps('''
+            android_system_image { name: "x", linker_config: { gen_linker_config: true }, multilib: { lib64: {
+                deps: ["liba", "libb"] } } }
+            cc_library { name: "liba", stubs: { symbol_file: "a.map.txt" }, stl: "none", system_shared_libs: [] }
+            cc_library { name: "libb", stl: "none", system_shared_libs: [] }
+            cc_library { name: "libm1", llndk: { symbol_file: "m.map.txt", moved_to_apex: true } }''')
+        command, = (s.command for s in steps if s.outs == ["@/linker.config.pb"])
+        self.assertIn("proto --force -s system/core/rootdir/etc/linker.config.json", command)
+        self.assertIn("--value 'liba.so' --system", command)
+        self.assertIn("--key requireLibs --value 'libm1.so'", command)
+
+    def test_first_stage_ramdisk(self):
+        elements = self._make('''
+            android_filesystem { name: "x", type: "cpio", partition_type: "vendor_ramdisk", multilib: { common: { deps: ["f"] } } }
+            prebuilt_first_stage_ramdisk { name: "f", srcs: ["fstab.x"], vendor_ramdisk: true, install_in_root: true }''')
+        contents = elements.filesystems.contents(self.tree.find("x"), CcVariant(DEVICE))
+        self.assertEqual(list(contents.files), ["first_stage_ramdisk/fstab.x"])
+
     def test_modules_that_replace_others(self):
         self.assertEqual(self._contents('multilib: { common: { deps: ["a.conf", "late"] } }'),
                          {"etc/a.conf": "a.conf", "etc/sub/b.txt": "late"})
@@ -158,6 +177,12 @@ class ImagesTest(unittest.TestCase):
         for path in ("d/METADATA", "d/NOTICE", "d/OTHER", "build/soong/licenses/LICENSE"):
             self.assertIn(path, recipe.steps[0].ins)
         self.assertLessEqual(set(recipe.texts), set(recipe.steps[0].ins))  # so that they are there before it runs
+
+    def test_notices_of_the_own_system_image(self):
+        """Not those of the image that products can share."""
+        elements = self._make('android_system_image { name: "phone_system_image" }')
+        self.tree.add_files({"e": parse_string('android_system_image { name: "aosp_shared_system_image" }')})
+        self.assertEqual(elements.notices._image("system").name, "phone_system_image")
 
     def test_notices_of_generated_files(self):
         """The manifest of a program is made for the image but keeps its module, merged settings aren't listed."""

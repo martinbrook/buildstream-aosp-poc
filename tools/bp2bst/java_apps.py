@@ -137,7 +137,7 @@ class AppModule(ResourceModule):
 
     def preopt(self, jar: str, uncompressed: bool):
         own, name = self.properties, self.file_name
-        location = f"/{self.java.partition(own)}/{'priv-app' if own.bool('privileged') else 'app'}/{name}/{name}.apk"
+        location = f"/{self.java.place(own)}/{'priv-app' if own.bool('privileged') else 'app'}/{name}/{name}.apk"
         self.info.installs += Dexpreopt(
             self, self.module.name, jar, location, uncompressed, self.merged_manifest,
             self.out("enforce_uses_libraries.status") if self.checks_libraries else "",
@@ -316,7 +316,7 @@ class AppImport(AppModule):
 
     def run(self) -> JavaInfo:
         own, info, name = self.properties, self.info, self.module.name
-        for unsupported in ("preprocessed", "presigned", "extract_apk", "compress_apk", "strip_unused_jni_arch"):
+        for unsupported in ("preprocessed", "extract_apk", "compress_apk", "strip_unused_jni_arch"):
             if own.map.get(unsupported) is not None:
                 raise Unsupported(f"android_app_import with {unsupported}")
         if self.java.release_flag("RELEASE_STRIP_UNUSED_JNI_ARCH_BY_DEFAULT"):
@@ -331,8 +331,12 @@ class AppImport(AppModule):
         self.preopt(package, uncompressed)
         if uncompressed:
             package = self.add("uncompress-dex", self.out("dex-uncompressed", f"{name}.apk"), [package])
-        certificates = self.certificates(own.string("certificate"), own.strings("additional_certificates"))
-        info.output = self.sign(self.out("signed", own.string("filename") or f"{name}.apk"), package, certificates)
+        file_name = own.string("filename") or f"{name}.apk"
+        if own.bool("presigned"):  # keeps its signature. Soong's check that it has one is left out
+            info.output = self.add("zipalign", self.out("zip-aligned", file_name), [package])
+        else:
+            certificates = self.certificates(own.string("certificate"), own.strings("additional_certificates"))
+            info.output = self.sign(self.out("signed", file_name), package, certificates)
         info.tagged[".apk"] = [info.output]
         return info
 

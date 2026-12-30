@@ -2,7 +2,7 @@
 
 Written on 24 December 2026, before the work began. The estimates and counts are from then, unless a line says otherwise. For what has been built and compared, see the [README](../README.md).
 
-| Phase | Status on 27 December 2026 |
+| Phase | Status on 29 December 2026 |
 |---|---|
 | 0. Reference | done |
 | 1. Planning | done |
@@ -11,7 +11,7 @@ Written on 24 December 2026, before the work began. The estimates and counts are
 | 4. Java and apps | done |
 | 5. Packaging | done |
 | 6. Boot | done: boots to the home screen, and 80 CTS modules show no failure specific to our build |
-| Next: `kw_arm64` | after phase 6 |
+| Next: `kw_arm64` | built, and starts in unkernel to the home screen, and touch works; sound and internet not tested yet |
 
 ## Summary
 
@@ -141,7 +141,29 @@ It is done when the files match the Soong build and the home screen comes up in 
 
 A first look found the parts it takes from other projects, such as Mesa, the display composer, audio and key services, in `android-17.0.0_r2`. One flag setting and one source patch have to move along; the patch is in the network program loader (`NetBpfLoad.cpp`), because unkernel can't compile eBPF programs.
 
-**It needs disk space first.** The second Soong build needs much more than the 105 GB that were free on 26 December, so space has to be cleared or added before step 1.
+**State on 30 December 2026.**
+
+| Step | State |
+|---|---|
+| 1. Move to Android 17 | done: built with Soong in 5 hours, and starts to the home screen in unkernel |
+| 2. Product settings | done: `products/kw_arm64/` |
+| 3. Build for arm64 | done: 22,554 elements, of which the packages and images need 22,177; nothing unsupported and no failures left |
+| 4. Images | done: 3,503 of 3,552 entries of `system` and 384 of 392 of `vendor` have the same contents as Soong's |
+| 5. Start in unkernel | done: starts to the home screen without crashes, and touch works |
+
+The Soong build was started in unkernel's browser page with Linux 7.3.8. In headless Chromium with software graphics, booting took 307 seconds, next to 332 for the previous `kw_arm64` from `android-latest-release`. No app or system process crashed. In a desktop browser over a network, the home screen came after about 320 seconds on the first start and 140 on the second. These are single runs.
+
+The Android built with BuildStream was started next to it in the same way, both at the same time. It finished booting after 312 seconds, Soong's after 324. No process crashed in either. These are single runs too, so the difference means nothing. In a desktop browser over a network, the boot animation of its first start ended after 285 seconds, next to 282 for Soong's, and touch works. Sound and internet have not been tested yet.
+
+The build took about 8 hours for nearly all elements, over three runs, and another 1 hour 45 minutes for 1,242 elements after the last fixes. All paths, types, modes, owners and labels in `system` are the same as Soong's. What still differs:
+
+- Dates and build numbers in `build.prop`, licence texts, and the order of type information in a few BPF programs. In 40 of the 42 APEX packages, only the licence text differs.
+- The linker configuration of `system` names one library too many, `libclang_rt.hwasan.so`.
+- Four device nodes in the ramdisk have mode 755 instead of 644.
+
+It needed a second source patch, see [Keeping it up to date](#keeping-it-up-to-date).
+
+**It needed disk space first.** The second Soong build did not fit in the 105 GB that were free on 26 December, so the disk was extended before step 1.
 
 The Android Emulator would be another product of its own. It adds less, because it is x86_64 like Cuttlefish, so it is not planned.
 
@@ -154,7 +176,7 @@ Google publishes the full source about twice a year, in the second and fourth qu
 | Fixes on the same release | Pin the new commits, regenerate and rebuild. BuildStream rebuilds what changed and what depends on it. |
 | A new release | The generator also has to learn what changed in Soong. The first guess is 5 to 15 hours of Claude's work each time, plus builds. |
 
-No update has been done yet, so the estimate is unproven. These four things come once `kw_arm64` works:
+No update has been done yet, so the estimate is unproven. These four things come next, now that `kw_arm64` works:
 
 1. **One command to move to a new tag.** It replaces the manual steps under "Moving to another tag" in the README: the manifest, tool versions, compiler paths and product settings.
 2. **A scheduled check for new tags.** It runs the generator on a new tag and lists what it can't handle, which shows the size of the job early.
@@ -166,7 +188,7 @@ Builds stay on a fixed tag, never on a moving branch such as `android-latest-rel
 Two questions are open:
 
 - **Security fixes between releases.** Google's `android17-security-release` branch is based on the June release, not on this one.
-- **The patch in `NetBpfLoad.cpp`.** Google had moved the code it changes, so it had to be adapted by hand for this release. If unkernel handled this itself, or Google accepted the change, the patch would go away.
+- **The patch in `NetBpfLoad.cpp`.** Google had moved the code it changes, so it had to be adapted by hand for this release. If unkernel handled this itself, or Google accepted the change, the patch would go away. A second patch there makes Android choose its network programs as if the kernel were 6.6: this release has none for unkernel's 7.3, and restarts without them. It can go when Android has programs for that version, or if unkernel's kernel reported 6.6.
 
 ## Possible follow-up project: Bazel
 

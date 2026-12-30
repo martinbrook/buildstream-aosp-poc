@@ -2,7 +2,7 @@
 
 Building **Android 17** with [BuildStream](https://docs.buildstream.build/) instead of Soong.
 
-The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`). The goal is a whole x86_64 Cuttlefish phone. All of it is built: native code, Java code, apps, APEX packages and partition images, with the same files on every partition as in Soong's build. The phone [boots to the home screen](#booting-the-phone) on Cuttlefish.
+The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`). The goal is a whole x86_64 Cuttlefish phone. All of it is built: native code, Java code, apps, APEX packages and partition images, with the same files on every partition as in Soong's build. The phone [boots to the home screen](#booting-the-phone) on Cuttlefish. A second one, for arm64, [starts in a browser page](#the-arm64-phone-for-unkernel).
 
 ## What it demonstrates
 
@@ -131,12 +131,17 @@ android-tools/**             the compilers and tools of Android's prebuilts, and
 | `elements/android-tools/` | Written by hand, as no `Android.bp` describes these tools |
 | `docs/plan.md` | The plan for replacing Soong, with its state and possible follow-up projects |
 | `examples/` | Our own programs, with an `Android.bp` like that of any module |
-| `products/` | The settings of the phones, and the images of the x86_64 one |
+| `products/` | The settings and images of the phones. `kw_arm64` also has its device project and two source patches |
+| `elements/unkernel/images.bst` | Written by hand: the files that [unkernel](https://github.com/martinbrook/unkernel) starts `kw_arm64` from |
 | `manifests/` | The git projects of the Android release with their commits |
 | `plugins/elements/aosp_ninja.py` | Runs a ninja file in an Android tree with only the declared files |
 | `plugins/sources/` | `aosp_tree` stages files by their path in the Android tree, `aosp_git` files of one git project |
 | `tools/bp2bst/` | The generator and its tests |
 | `tools/compare/` | Compares libraries and programs with those of a Soong build |
+
+The Cuttlefish phone, by its elements:
+
+![Android 17 in 25,458 BuildStream elements: 20,003 modules, 4,603 shared headers, 795 Rust crates, 30 handwritten and 27 others](docs/graphics/bst-elements-cuttlefish.png)
 
 ## The generator
 
@@ -266,6 +271,26 @@ stop_cvd                    # when done
 
 The screen is in the browser at the address that the launcher prints, below `https://localhost:1443`. From another computer on the network, use the name of the PC instead of `localhost`.
 
+## The arm64 phone for unkernel
+
+`products/kw_arm64` is the Android of [unkernel](https://github.com/martinbrook/unkernel), which runs in a browser page. Built with BuildStream, it starts there to the home screen like the one that Soong builds, and touch works. Sound and internet have not been tested yet. The [plan](docs/plan.md#next-project-the-arm64-phone-for-unkernel) has the results. `elements/android/` holds one phone at a time, so use a second clone to keep the Cuttlefish one.
+
+```bash
+python3 -m tools.bp2bst.android ../aosp-bp --packaging --product-dir products/kw_arm64
+bst --builders 8 --max-jobs 4 build unkernel/images.bst
+bst artifact checkout --deps none --directory ../android-serve unkernel/images.bst
+```
+
+The last directory then has `system.raw`, `vendor.raw` and `initrd.cpio`. With unkernel's `kernel.wasm` next to them, it can be its `KW_ANDROID_DIR`.
+
+![kw_arm64 in 22,554 BuildStream elements: 17,646 modules, 4,270 shared headers, 579 Rust crates, 33 handwritten and 26 others](docs/graphics/bst-elements-kw_arm64.png)
+
+How the groups depend on each other:
+
+![From header folders, libraries and tools through generated files, C and C++, Rust and Java to APEX packages, images and the files for unkernel](docs/graphics/elements-flow-kw_arm64.png)
+
+[elements-flow-kw_arm64.html](docs/graphics/elements-flow-kw_arm64.html) is the same as an interactive page: download it and open it in a browser. It counts only what the packages and images need, 22,177 elements.
+
 ## Comparing with Soong
 
 ```bash
@@ -345,8 +370,9 @@ Measured on 2026-12-28 with the APEX package `com.android.runtime` and all it ne
 - [x] Booting the phone
 - [x] A selection of Android's own tests on the phone
 - [x] Remote cache and remote execution
+- [x] An [arm64 phone](#the-arm64-phone-for-unkernel) that starts in a browser page
 
-The [plan](docs/plan.md) has the phases in detail. After the phone boots comes `kw_arm64`, an arm64 phone. Possible after that: a second output of the generator, for Bazel, and building the compilers and tools from source too.
+The [plan](docs/plan.md) has the phases in detail. The arm64 phone `kw_arm64` came after it. Possible next: a second output of the generator, for Bazel, and building the compilers and tools from source too.
 
 ## License
 
@@ -354,5 +380,6 @@ This repository is under the [MIT license](LICENSE), except for what comes from 
 
 - The `Android.bp` files in `tools/bp2bst/tests/data/` are copies from Android and keep the licenses named in each of them.
 - The header of the library permission files in `tools/bp2bst/java_classpath.py` is Soong's, under the [Apache License 2.0](LICENSES/Apache-2.0.txt).
+- `products/kw_arm64/device/` and `products/kw_arm64/patches/` are the device project of unkernel and a change to Android's sources. They are under the Apache License 2.0 too, and two of the audio settings in `device/audio/` say that they come from Android.
 
 `tools/bp2bst` follows the logic of [Soong](https://android.googlesource.com/platform/build/soong/), which is under the Apache License 2.0 as well. Android's sources and prebuilt tools are not in this repository. They are fetched during a build, and they and what is built from them keep their own licenses.

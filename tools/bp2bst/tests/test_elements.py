@@ -108,13 +108,13 @@ class GitTreeTest(ProjectsTest):
 
 
 class ElementsTest(ProjectsTest):
-    def _write(self, text, variant):
+    def _write(self, text, variant, patches=None):
         tree = Tree()
         tree.add_files({"d": parse_string(text.replace("PLAIN", PLAIN))})
         settings = Settings(find=self.files.find, variables={"DeviceName": "phone"})
         resolver = OtherResolver(tree, BuildConfig(), settings, [HOST, DEVICE])
         flags = CcFlags(resolver, NoDefaults())
-        elements = Elements(Actions(flags, ""), JavaActions(flags, ""), self.files, "clang")
+        elements = Elements(Actions(flags, ""), JavaActions(flags, ""), self.files, "clang", patches=patches)
         elements.add(tree.find("x"), variant)
         elements.write(self.root)
         self.assertEqual((elements.missing, elements.unsupported), ({}, {}))
@@ -123,6 +123,20 @@ class ElementsTest(ProjectsTest):
     def _element(self, name):
         with open(os.path.join(self.root, name), encoding="utf-8") as f:
             return yaml.safe_load(f)
+
+    def test_patch(self):
+        """Elements with a file that a patch changes have that as well, and others do not."""
+        patch = os.path.join(self.root, "x.patch")
+        with open(patch, "w", encoding="utf-8") as f:
+            f.write("--- a/a.c\n+++ b/a.c\n@@ -0,0 +1 @@\n+int a;\n")
+        text = """
+            cc_library_static { name: "x", srcs: ["a.c"], PLAIN }"""
+        self._write(text, CcVariant(DEVICE, link="static"), {"d": [patch]})
+        sources = self._element("android/modules/d/x/android_x86_64_static.bst")["sources"]
+        self.assertEqual({"kind": "aosp_patch", "path": patch, "directory": "d"}, sources[-1])
+        self._write(text, CcVariant(DEVICE, link="static"), {"e/f": [patch]})
+        sources = self._element("android/modules/d/x/android_x86_64_static.bst")["sources"]
+        self.assertNotIn("aosp_patch", [s["kind"] for s in sources])
 
     def test_long_name(self):
         prefix = "out/soong/.intermediates/"

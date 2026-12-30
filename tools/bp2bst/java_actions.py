@@ -97,6 +97,11 @@ class JavaActions:
                 return partition
         return "system"
 
+    def place(self, properties: Properties) -> str:
+        """The directory of that on the device, such as "system/product" if there is no image for it."""
+        partition = self.partition(properties)
+        return self.settings.partition_paths.get(partition, partition)
+
     @staticmethod
     def codename_level(level: str) -> str:
         return str(SDK_CODENAMES.get(level, level))

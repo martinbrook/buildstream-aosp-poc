@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, replace
 from typing import Callable, Dict, FrozenSet, Iterable, List, Optional, Set, Tuple
 
 from .cc_actions import Action, unique
-from .cc_deps import CC_TYPES, CcVariant, _is_llndk
+from .cc_deps import BIONIC, CC_TYPES, CcVariant, _is_llndk
 from .cc_flags import CcFlags, Source, shell_escape
 from .generators import HOST_OUT, OWN_TIME, Recipe, Step, Unsupported
 from .java_actions import JavaActions
@@ -21,7 +21,6 @@ from .small_files import PREBUILT_TYPES
 from .tree import TreeModule
 
 BIN = f"{HOST_OUT}/bin"
-BIONIC = {"libc", "libm", "libdl", "libdl_android", "linker", "libclang_rt.hwasan", "libc_hwasan"}
 IMAGE_TYPES = {"vbmeta", "bootimg", "avb_add_hash_footer", "avb_gen_vbmeta_image"}
 BPF_TYPES = {"bpf", "libbpf_prog"}
 # What apexer runs by its full path for EROFS
@@ -217,7 +216,8 @@ class Apexes:
             theirs = self.resolver.properties(file.module, file.variant.target)
             available = theirs.strings("apex_available") or ["//apex_available:platform"]
             if "//apex_available:platform" in available:
-                file.link = f"/{self.java.partition(theirs)}/{file.path}"
+                # Soong has the name of the image here, also if the library is in a directory of it
+                file.link = f"/{self.java.place(theirs).partition('/')[0]}/{file.path}"
 
     def _native_place(self, variant: CcVariant, base: str) -> str:
         return os.path.join(base, variant.target.arch) if variant.target.native_bridge else base
@@ -496,7 +496,7 @@ class Apexes:
                 ) -> Step:
         """The licences of everything in it, with where all of its files would be."""
         product = f"out/target/product/{self.settings.variables['DeviceName']}"
-        partition, prefix = self.java.partition(own), f"{product}/apex"
+        partition, prefix = self.java.place(own), f"{product}/apex"
         installed = []
         if own.bool("installable", True):
             for file in files:

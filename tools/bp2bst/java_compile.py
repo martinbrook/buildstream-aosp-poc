@@ -883,7 +883,7 @@ class Compile(JavaModule):
         if own.string("sdk_library"):
             name = name.removesuffix(".impl")
         apex = preopt.apex_server_jars.get(name)
-        location = preopt.location(apex, name) if apex else f"/{self.java.partition(own)}/framework/{self.jar_name}"
+        location = preopt.location(apex, name) if apex else f"/{self.java.place(own)}/framework/{self.jar_name}"
         self.info.installs += Dexpreopt(self, name, jar, location, uncompressed, profile=self.rewritten_profile).run()
 
     @property
@@ -951,7 +951,7 @@ class Import(JavaModule):
                 (boot if kind == "bootclasspath" else libraries).extend(other.header_jars)
         uncompressed = self._uncompressed()
         output = self.encode_dex(self.dex(jar, boot + libraries, uncompressed), uncompressed)
-        location = f"/{self.java.partition(self.properties)}/framework/{self.jar_name}"
+        location = f"/{self.java.place(self.properties)}/framework/{self.jar_name}"
         self.info.installs += Dexpreopt(self, self.module.name, output, location, uncompressed).run()
         return output
 

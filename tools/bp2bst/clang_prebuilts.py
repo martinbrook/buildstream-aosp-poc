@@ -41,7 +41,7 @@ def _llvm_source(name: str, target: Target, clang: str, runtime: str) -> str:
     return ""
 
 
-def load_hook(kind: str, name: str, own: Dict[str, str], is_llndk: bool, target: Target, clang: str) -> Dict:
+def load_hook(kind: str, name: str, own: Dict[str, str], is_llndk: bool, moved_to_apex: bool, target: Target, clang: str) -> Dict:
     """The properties for a module, given its own lib_name and suffix. Paths are relative to its directory."""
     name = name.removeprefix("prebuilt_")
     runtime = f"{clang}/lib/clang/*/lib/linux"
@@ -70,5 +70,5 @@ def load_hook(kind: str, name: str, own: Dict[str, str], is_llndk: bool, target:
                   pack_relocations=False)
     if is_llndk:
         symbols = f"{runtime}/{stem}.map.txt"
-        result.update(stubs={"versions": ["29", "10000"], "symbol_file": symbols}, llndk={"symbol_file": symbols})
+        result.update(stubs={"versions": ["29", "10000"], "symbol_file": symbols}, llndk={"symbol_file": symbols, "moved_to_apex": moved_to_apex})
     return result

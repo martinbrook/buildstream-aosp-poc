@@ -21,7 +21,7 @@ from .rust_deps import RUST_TYPES
 from .sepolicy import CONTEXTS_TYPES, POLICY_TYPES, TEST_TYPES
 from .small_files import PREBUILT_TYPES, SmallFiles
 from .tree import TreeModule
-from .variants import supports_device
+from .variants import MODULE_TYPES, supports_device
 
 Node = Tuple[TreeModule, CcVariant]
 
@@ -73,7 +73,9 @@ class Installs:
         """The files of one module, without what it needs."""
         key = (id(module), variant)
         if key not in self._found:
-            self._found[key] = self._find(module, variant) if self._is_installed(module, variant) else []
+            found = self._find(module, variant) if self._is_installed(module, variant) else []
+            places = self.flags.resolver.settings.partition_paths
+            self._found[key] = [replace(f, partition=places.get(f.partition, f.partition)) for f in found]
         return self._found[key]
 
     def needed(self, module: TreeModule, variant: CcVariant) -> List[Node]:
@@ -193,6 +195,8 @@ class Installs:
             files = self._all(module, variant, base, place)
             name = {"vintf_data": own.string("filename"), "build_prop": own.string("stem")}.get(kind)
             return [replace(f, path=os.path.join(os.path.dirname(f.path), name)) if name else f for f in files]
+        if kind.startswith("prebuilt_") and kind not in MODULE_TYPES:
+            raise Unsupported(f"a file of type {kind}")
         return []
 
     def _all(self, module: TreeModule, variant: CcVariant, base: Installed, directory: str) -> List[Installed]:
@@ -253,7 +257,7 @@ class Installs:
     def _links_to_runtime(module: TreeModule, base: Installed, place: str, names: List[str], library: bool
                           ) -> List[Installed]:
         """See installSymlinkToRuntimeApex()."""
-        directory = f"/apex/com.android.runtime/{os.path.basename(os.path.normpath(place))}"
+        directory = f"/apex/com.android.runtime/{'lib64' if module.name == 'libc_hwasan' else os.path.basename(os.path.normpath(place))}"
         if library:
             directory += "/bionic/hwasan" if module.name == "libc_hwasan" else "/bionic"
         return [replace(base, path=os.path.join(place, n), link=f"{directory}/{names[0]}") for n in names]

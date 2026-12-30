@@ -25,6 +25,7 @@ from .tree import TreeModule
 BIN = f"{HOST_OUT}/bin"
 LOG_TAGS = "out/soong/.intermediates/all-event-log-tags.txt"
 CERTIFICATE = "build/make/target/product/security/testkey"
+SYSTEM_LINKER_CONFIG = "system/core/rootdir/etc/linker.config.json"
 MANIFEST = "system/security/fsverity/AndroidManifest.xml"
 AVB_ALGORITHM = "SHA256_RSA4096"
 CPIO = {"cpio", "compressed_cpio"}
@@ -330,14 +331,28 @@ class Filesystems:
         if not config.bool("gen_linker_config"):
             return
         sources = self.flags.expand(module, variant, config.strings("linker_config_srcs"), [])
-        if not sources and module.type == "android_system_image":
-            return
         provided, required = self._interfaces(partition, contents)
-        if module.type != "android_system_image":
+        system = not sources and module.type == "android_system_image"
+        if system:
+            sources, required = [SYSTEM_LINKER_CONFIG], self._moved_to_apex()
+            provided = [n for n in provided if any(f"{d}/{n}" in contents.files for d in ("lib", "lib64"))]
+        elif module.type != "android_system_image":
             required = []
         path = out("linker.config.pb")
-        steps.append(self.small_files.linker_config(module, sources, path, tuple(provided), tuple(required)))
+        steps.append(self.small_files.linker_config(module, sources, path, tuple(provided), tuple(required), system))
         staging.add(path, "etc/linker.config.pb")
+
+    def _moved_to_apex(self) -> List[str]:
+        """The libraries for vendors that are in an APEX: see movedToApexLlndkLibraries in cc/llndk_library.go."""
+        found = set()
+        for module in self.resolver.tree.all_modules():
+            if module.type in CC_TYPES:
+                for target in (t for t in self.resolver.targets if t.is_device):
+                    own = self.resolver.properties(module, target)
+                    llndk = own.group("llndk")
+                    if own.bool("enabled", True) and llndk.bool("moved_to_apex") and llndk.string("symbol_file"):
+                        found.add(f"{module.name.removeprefix('prebuilt_')}.so")
+        return sorted(found)
 
     def _interfaces(self, partition: str, contents: Contents) -> Tuple[List[str], List[str]]:
         """The libraries with a stable interface that are on an image, and those it needs: see getLibsForLinkerConfig()."""

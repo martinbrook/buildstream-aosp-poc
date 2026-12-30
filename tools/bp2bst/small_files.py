@@ -42,7 +42,7 @@ PREBUILT_TYPES = {
     "prebuilt_renderscript_bitcode": "lib", "prebuilt_rfsa": "lib/rfsa", "prebuilt_tee": "tee",
     "prebuilt_media": "media", "prebuilt_voicepack": "tts", "prebuilt_bin": "bin", "prebuilt_wallpaper": "wallpaper",
     "prebuilt_priv_app": "priv-app", "prebuilt_radio": "radio", "prebuilt_rfs": "rfs", "prebuilt_framework": "framework",
-    "prebuilt_res": "res", "prebuilt_wlc_upt": "wlc_upt"}
+    "prebuilt_res": "res", "prebuilt_wlc_upt": "wlc_upt", "prebuilt_first_stage_ramdisk": "first_stage_ramdisk"}
 PARTITION_FILES = {
     "system": "SystemPropFiles", "system_ext": "SystemExtPropFiles", "product": "ProductPropFiles",
     "odm": "OdmPropFiles", "vendor": "VendorPropFiles"}
@@ -124,6 +124,8 @@ class SmallFiles:
                 return []
             name = own.string("stem") or module.name
             return [Source(self.flags.gen_dir(module, variant, name), name)]
+        if kind == "vintf_data" and not self._manifest(own)[1]:
+            return []
         if kind == "kernel_config":
             variant = NO_VARIANT
         name = {
@@ -296,7 +298,8 @@ class SmallFiles:
         return [self._assemble(module, [self._file(module, variant, own.string("src"))], self._output(module, variant),
                                "VINTF_IGNORE_TARGET_FCM_VERSION=true ")]
 
-    def _vintf_data(self, module: TreeModule, own: Properties, variant: CcVariant) -> List[Step]:
+    def _manifest(self, own: Properties) -> Tuple[str, List[str]]:
+        """What a vintf_data is made from. Without files, there is no manifest."""
         def files(name: str) -> List[str]:
             return self.variables.get(name) or []
 
@@ -304,7 +307,7 @@ class SmallFiles:
             return f'"{" ".join(files(name))}"'
 
         kind = own.string("type")
-        variable, inputs = {
+        return {
             "device_cm": lambda: (f"BOARD_SYSTEMSDK_VERSIONS={versions('DeviceSystemSdkVersions')}", files(
                 "DeviceMatrixFile") or [f"{VINTF_DATA}/device_compatibility_matrix.default.xml"]),
             "system_manifest": lambda: (f"PLATFORM_SYSTEMSDK_VERSIONS={versions('Platform_systemsdk_versions')}",
@@ -317,6 +320,9 @@ class SmallFiles:
                 f'BOARD_SEPOLICY_VERS="{self.settings.board_sepolicy_version}"', files("DeviceManifestFiles")),
             "odm_manifest": lambda: ("VINTF_IGNORE_TARGET_FCM_VERSION=true", files("OdmManifestFiles")),
         }[kind]()
+
+    def _vintf_data(self, module: TreeModule, own: Properties, variant: CcVariant) -> List[Step]:
+        variable, inputs = self._manifest(own)
         if not inputs:
             return []
         return [self._assemble(module, inputs, self._output(module, variant), f"{variable} " if variable else "")]
@@ -396,10 +402,16 @@ class SmallFiles:
                                    self._output(module, variant))]
 
     def linker_config(self, module: TreeModule, sources: List[str], out: str, provided: Tuple[str, ...] = (),
-                      required: Tuple[str, ...] = ()) -> Step:
-        """See BuildLinkerConfig()."""
+                      required: Tuple[str, ...] = (), system: bool = False) -> Step:
+        """See BuildLinkerConfig(), and for the system BuildLinkerConfigFile() in filesystem/system_image.go."""
         option = f"-s {':'.join(sources)} " if sources else ""
         commands = [f"{BIN}/conv_linker_config proto --force {option}-o {out}.0"]
+        if system and provided:
+            # This leaves out what the sources have already. It wants to see the libraries in a directory.
+            names, provided = " ".join(sorted(set(provided))), ()
+            commands = [f"{commands[0]} && mkdir -p {out}.d/lib64 && (cd {out}.d/lib64 && touch {names}) && "
+                        f"{BIN}/conv_linker_config systemprovide --source {out}.0 --output {out}.0 --value '{names}' "
+                        f"--system {out}.d && rm -r {out}.d"]
         for key, names in (("provideLibs", provided), ("requireLibs", required)):
             if names:
                 last = len(commands) - 1
@@ -475,7 +487,10 @@ class SmallFiles:
     # ---- Flags of the release ----------------------------------------------------------
 
     def _build_flags(self, module: TreeModule, own: Properties, variant: CcVariant) -> Recipe:
-        content = self.settings.partition_flags.get(JavaActions.partition(own))
+        partition = JavaActions.partition(own)
+        # One that is a directory of the system has the flags of the system
+        partition = self.settings.partition_paths.get(partition, partition).partition("/")[0]
+        content = self.settings.partition_flags.get(partition)
         if content is None:
             raise Unsupported("flags of the release without their declarations")
         return Recipe(texts={self._output(module, variant): content})

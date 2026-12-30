@@ -190,13 +190,17 @@ class Defaults:
         return self._targets[target]
 
     def _device(self, target: Target) -> Dict[str, List[str]]:
+        if target.lfi:
+            # See arm64_lfi_device.go: the same for all processors
+            result = self._device(Target(target.os, target.arch, arch_variation=f"{target.arch}_armv8-a-branchprot_cortex-a53"))
+            return {**result, "cflags": result["cflags"] + ["-mno-outline-atomics"]}
         file, arch = f"{target.arch}_device.go", target.arch
         source = self._source(file)
         late = ["-m64"] if arch == "x86_64" else []
         for variant in target.variants:
             late += go_variant_flags(source, variant)
         for feature in self.features(target):
-            found = re.search(r'"%s":\s*(?:\[\]string)?\{("-m[^}]*)\}' % feature, source)
+            found = re.search(r'"%s":\s*(?:\[\]string)?\{\s*("-m[^}]*)\}' % feature, source)
             late += re.findall(r'"([^"]*)"', found[1]) if found else []
         macro = "-D__BIONIC_DEPRECATED_PAGE_SIZE_MACRO" if self.page_size_macro else "-D__BIONIC_NO_PAGE_SIZE_MACRO"
         ldflags = self._list(file, f"{arch}Ldflags") + [f"-Wl,-z,max-page-size={self.page_size}"]
@@ -470,7 +474,13 @@ class CcFlags:
             if edge.dep.kind == "generated" and edge.dep.name in properties.strings("generated_sources") \
                     and edge.dep.name not in image.strings("exclude_generated_sources"):
                 result += self.outputs(edge.module, edge.variant)
+            elif edge.dep.kind == "lfi":
+                result += [Source(p, os.path.basename(p)) for p in self.lfi_sources(edge.module, edge.variant)]
         return result
+
+    def lfi_sources(self, module: TreeModule, variant: CcVariant) -> List[str]:
+        """What a library that contains a program in a sandbox compiles for it. The header is elsewhere."""
+        return [self.gen_dir(module, variant, "lfi_bind_gendir", n) for n in ("init.c", "trampolines.S")]
 
     def _reuses(self, module: TreeModule, variant: CcVariant) -> bool:
         """Whether a shared library consists of the object files of the static one."""
@@ -546,6 +556,8 @@ class CcFlags:
                 reexport = dep.name in reexported
             elif dep.kind == "aidl":
                 rank = 9
+            elif dep.kind == "lfi":
+                rank = 12
             elif dep.kind == "sanitizer":
                 rank = 11
             elif dep.kind == "runtime static":
@@ -578,7 +590,7 @@ class CcFlags:
             available = theirs.strings("apex_available") + theirs.group("shared").strings("apex_available")
             if not available or "//apex_available:platform" in available or properties.bool("bootstrap"):
                 return resolved
-        return replace(resolved, version=versions[-1], apex="", cfi=False, sabi=False)
+        return replace(resolved.unsanitized, version=versions[-1], apex="", sabi=False)
 
     def _reexported(self, module: TreeModule, properties: Properties, variant: CcVariant) -> Set[str]:
         groups = [properties] + ([properties.group(variant.link)] if variant.link else [])
@@ -642,9 +654,13 @@ class CcFlags:
         result = Exports(dirs, system_dirs)
         reexported = Exports()
         for edge in self.edges(module, variant):
+            if edge.dep.kind == "lfi":
+                continue
             if edge.reexport:
                 reexported.add(self.exports(edge.module, edge.variant))
         result.add(reexported.unique())
+        result.dirs += [Dir(self.gen_dir(e.module, e.variant, "lfi_bind_includedir"))
+                        for e in self.edges(module, variant) if e.dep.kind == "lfi"]
         if kind in GENERATED_TYPES:
             result.dirs.append(Dir(self.gen_dir(module, variant, "include")))
         extensions = self._extensions(module, variant) if kind not in HEADER_TYPES else set()
@@ -737,6 +753,8 @@ class CcFlags:
         target = variant.target
         if not target.is_device:
             return HOST_TRIPLES[target.arch]
+        if target.lfi:
+            return "aarch64_lfi-unknown-linux-android30"
         version = self.min_sdk_version(module, properties, variant)
         level = native_api_level(version) if version not in ("", "current") else FUTURE_API_LEVEL
         return TRIPLES[target.arch] + (level.partition(".")[0] if level[0].isdigit() else FUTURE_API_LEVEL)
@@ -749,7 +767,7 @@ class CcFlags:
             bool(variant.version) and module.type not in OBJECT_TYPES)
         ld_flags = []
         for edge in self.edges(module, variant):
-            if edge.dep.kind in ("reuse", "aidl"):
+            if edge.dep.kind in ("reuse", "aidl", "lfi"):
                 continue
             inherited.add(self.exports(edge.module, edge.variant))
             if not stubs and (edge.dep.kind == "runtime static" or edge.dep.name == BUILTINS):
@@ -850,6 +868,7 @@ class CcFlags:
             ours.common.append("-D__ANDROID_APEX__")
             if target.arch == "arm64":
                 ours.c += ["-fstack-protector-strong", "-mbranch-protection=standard"]
+                ours.c += ["-mstack-protector-guard=global"] if target.lfi else []
         if target.native_bridge:
             ours.common.append("-D__ANDROID_NATIVE_BRIDGE__")
 
@@ -977,7 +996,10 @@ class CcFlags:
             if not target.is_device and not static:
                 ours.ld.append("-pie")
             ours.c.append("-fPIE")
-            if target.is_device:
+            if target.lfi:
+                ours.ld += ["-static-pie", "-Wl,--export-dynamic", "-nostdlib",
+                            "-Wl,--dynamic-linker=PLACEHOLDER_TO_WORK_AROUND_CLANG_BUG"]
+            elif target.is_device:
                 ours.ld += (["-static"] if "-shared" not in own.ld else []) + ["-nostdlib", "-Bstatic", "-Wl,--gc-sections"] \
                     if static else ["-pie", "-nostdlib", "-Bdynamic", "-Wl,--gc-sections", "-Wl,-z,nocopyreloc"]
             elif static:
@@ -1043,31 +1065,32 @@ class CcFlags:
                 and module.type in BINARY_TYPES else "libc++"
         if name == "libc++_static":
             flags.local.ld += ["-Wl,--exclude-libs,libc++_static.a", "-Wl,--exclude-libs,libc++demangle.a"]
-        if not variant.target.is_device:
+        if not variant.target.is_bionic:
             flags.local.cpp.append("-nostdinc++")
             flags.extra_libs.append("-nostdlib++")
 
     def _sanitizer_flags(self, module: TreeModule, properties: Properties, variant: CcVariant, flags: Flags):
         """See cc/sanitize.go. Those that do not work on x86_64, or are for tests only, are left out."""
         sanitize, own, device = properties.group("sanitize"), flags.local, variant.target.is_device
-        if sanitize.bool("never") or self._uses_sdk(properties, variant):
+        if sanitize.bool("never") or self._uses_sdk(properties, variant) or variant.target.lfi:
             return
         diag = sanitize.group("diag")
         all_undefined = sanitize.bool("all_undefined")
         undefined = sanitize.bool("undefined") and not all_undefined
         misc, overflow = sanitize.strings("misc_undefined"), sanitize.bool("integer_overflow")
         names = ["undefined"] if all_undefined else (UNDEFINED if undefined else []) + misc
-        names = names + (["cfi"] if variant.cfi else [])
+        names = names + ["hwaddress"] * variant.hwasan + ["cfi"] * variant.cfi
         if overflow:
             names += ["unsigned-integer-overflow", "signed-integer-overflow"]
+        names += ["shadow-call-stack"] * variant.scs
         blocklist = [f"-fsanitize-ignorelist={p}" for p in self._paths(module, [sanitize.string("blocklist")])] \
             if sanitize.string("blocklist") else []
         memtag = self.resolver.memtag_heap(module, properties, variant) if module.type in BINARY_TYPES else ""
         if memtag:
             names.append("memtag-heap")
         if not names:
-            # Soong counts those that only a variant with control flow integrity has as well
-            if sanitize.bool("cfi") or self.resolver.ubsan_runtimes(
+            # Soong counts those that only another variant has as well
+            if sanitize.bool("cfi") or any(self.resolver._asks_for(n, module, properties, variant) for n in ("scs", "hwasan")) or self.resolver.ubsan_runtimes(
                     module, variant, self.resolver.static_deps(module, variant))[1]:
                 own.c += blocklist
             return
@@ -1078,6 +1101,13 @@ class CcFlags:
         diag_names += ["unsigned-integer-overflow", "signed-integer-overflow"] if overflow and diag_overflow else []
 
         static_binary = module.type in BINARY_TYPES and properties.bool("static_executable")
+        if variant.hwasan:
+            if module.type in BINARY_TYPES:
+                raise NotImplementedError("a program with HWASan")
+            own.c += ["-fno-omit-frame-pointer", "-Wno-frame-larger-than=", "-fsanitize-hwaddress-abi=platform"]
+            for option in HWASAN_OPTIONS:
+                own.c += ["-mllvm", option]
+                own.ld.append(f"-Wl,-mllvm,{option}")
         if variant.cfi:
             cross = [] if static_binary else ["-fsanitize-cfi-cross-dso"]
             own.c += ["-flto", *cross, "-fsanitize-ignorelist=external/compiler-rt/lib/cfi/cfi_blocklist.txt"]
@@ -1101,7 +1131,7 @@ class CcFlags:
             own.c.append("-fno-sanitize=vptr,function")
         own.c.append("-fsanitize-trap=all" if device else "-fno-sanitize-recover=all")
         if not (diag_overflow or diag.bool("undefined") or diag.strings("misc_undefined") or diag_cfi) \
-                and (overflow or misc or undefined or all_undefined):
+                and not variant.hwasan and (overflow or misc or undefined or all_undefined):
             own.c += ["-fsanitize-minimal-runtime", "-fno-sanitize-trap=integer,undefined",
                       "-fno-sanitize-recover=integer,undefined"]
         disabled = []
@@ -1133,7 +1163,7 @@ class CcFlags:
             own.asm += lto
             own.ld += lto + ([] if not properties.bool("lto_O0") else ["-Wl,--lto-O0"])
             own.ld.append(f"-Wl,-plugin-opt,-import-instr-limit={40 if profile else 5}")
-            if variant.target.arch == "arm64" and not properties.bool("optimize_for_size"):
+            if variant.target.arch == "arm64" and not variant.target.lfi and not properties.bool("optimize_for_size"):
                 own.ld.append("-Wl,-mllvm,-regalloc-enable-advisor=release")
         if profiled:
             own.c[:0] = ["-mllvm", "-improved-fs-discriminator=true", "-mllvm", "-enable-fs-discriminator=true",
@@ -1160,6 +1190,7 @@ class CcFlags:
         return resolved if path else "", properties.bool("incomplete_coverage")
 
 
+HWASAN_OPTIONS = ["-instcombine-lower-dbg-declare=0", "-dom-tree-reachability-max-bbs-to-explore=128"]
 ILLEGAL = {"-w", "-pedantic", "-pedantic-errors", "-Werror=pedantic", "-Wno-all", "-Wno-everything"}
 
 

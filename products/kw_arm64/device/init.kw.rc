@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+# Copyright (C) 2026 martin brook
+on early-init
+    # /metadata: a tmpfs (no metadata disk), empty at every boot, before
+    # aconfigd's early-init action creates its flag storage there
+    mount tmpfs tmpfs /metadata nosuid nodev noexec mode=0771,uid=0,gid=1000
+    restorecon /metadata
+    # binderfs, as Cuttlefish does
+    mkdir /dev/binderfs
+    mount binder binder /dev/binderfs stats=global
+    symlink /dev/binderfs/binder /dev/binder
+    symlink /dev/binderfs/hwbinder /dev/hwbinder
+    symlink /dev/binderfs/vndbinder /dev/vndbinder
+
+# --early mounts the entries without latemount (/data); --late the rest
+on fs
+    mount_all /vendor/etc/fstab.kw --early
+
+on late-fs
+    mount_all /vendor/etc/fstab.kw --late
+
+on post-fs-data
+    setprop vold.post_fs_data_done 1
+
+# adbd on vsock port 5555; the host bridges it with vm.vsock.connect
+on property:ro.debuggable=1
+    setprop service.adb.listen_addrs vsock:5555

@@ -73,7 +73,7 @@ class ApexTest(unittest.TestCase):
         self.tree, flags, licenses = make(d=text)
         apexes = Apexes.__new__(Apexes)
         apexes.flags, apexes.resolver, apexes.settings, apexes.licenses = flags, flags.resolver, flags.resolver.settings, licenses
-        apexes.java = SimpleNamespace(partition=lambda own: "system", release_flag=lambda name: None)
+        apexes.java = SimpleNamespace(partition=lambda own: "system", place=lambda own: "system", release_flag=lambda name: None)
         return apexes
 
     def _links(self, apex, library):

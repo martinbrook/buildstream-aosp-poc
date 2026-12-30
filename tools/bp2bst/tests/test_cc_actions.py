@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 
 from tools.bp2bst.cc_actions import CcActions, Order
 from tools.bp2bst.cc_deps import CcVariant
@@ -72,6 +73,17 @@ class CcActionsTest(unittest.TestCase):
         self.assertEqual([w.split("/")[-1] for w in flags.split()], [
             "m.a", "l.a", "libc++_static.a", "libc++demangle.a", "libm.a", "libc.a", "libunwind.a",
             "-Wl,--start-group", "libc.a", "-Wl,--end-group"])
+
+    def test_sandbox(self):
+        text = """cc_library_static { name: "x", lfi_libs: ["b"], PLAIN }
+            cc_binary { name: "b", srcs: ["b.c"], static_executable: true, version_script: "b.map", PLAIN }"""
+        actions = self._actions(text, CcVariant(DEVICE, link="static"))
+        made = "b/android_lfi_x86_64_lfi_stores_and_loads/gen/lfi_bind_gendir"
+        self.assertEqual([a[1] for a in actions.values() if a[0] == "cc"], [[f"{made}/init.c"], [f"{made}/trampolines.S"]])
+        actions = self._actions(text, CcVariant(replace(DEVICE, lfi=True)), name="b")
+        program = "b/android_lfi_x86_64_lfi_stores_and_loads/unstripped/b"
+        self.assertEqual(actions[f"{made}/lfi_verify.stamp"][:2], ("lfiVerify", [program]))
+        self.assertEqual(actions[f"{made}/init.c"], ("lfiBind", [program], {"name": "b_box"}))
 
     def test_prebuilt(self):
         build = self._build("""cc_prebuilt_library_static { name: "x", srcs: ["x.a"], PLAIN }""",
