@@ -2,7 +2,7 @@
 
 Building **Android 17** with [BuildStream](https://docs.buildstream.build/) instead of Soong.
 
-The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`). The goal is a whole x86_64 Cuttlefish phone. All of it is built: native code, Java code, apps, APEX packages and partition images, with the same files on every partition as in Soong's build. The phone [boots to the home screen](#booting-the-phone) on Cuttlefish.
+The target is `android-17.0.0_r2` (API level 37, release configuration `cp4a`). The goal is a whole x86_64 Cuttlefish phone. All of it is built: native code, Java code, apps, APEX packages and partition images, with the same files on every partition as in Soong's build. The phone [boots to the home screen](#booting-the-phone) on Cuttlefish. A second one, for arm64, [starts in a browser page](#the-arm64-phone-for-unkernel).
 
 ## What it demonstrates
 
@@ -273,7 +273,7 @@ The screen is in the browser at the address that the launcher prints, below `htt
 
 ## The arm64 phone for unkernel
 
-`products/kw_arm64` is the Android of [unkernel](https://github.com/martinbrook/unkernel), which runs in a browser page. This is work in progress: its elements can be generated, but have not been built completely. The [plan](docs/plan.md#next-project-the-arm64-phone-for-unkernel) has the state. `elements/android/` holds one phone at a time, so use a second clone to keep the Cuttlefish one.
+`products/kw_arm64` is the Android of [unkernel](https://github.com/martinbrook/unkernel), which runs in a browser page. Built with BuildStream, it starts there to the home screen like the one that Soong builds. Touch, sound and internet have not been tested yet. The [plan](docs/plan.md#next-project-the-arm64-phone-for-unkernel) has the results. `elements/android/` holds one phone at a time, so use a second clone to keep the Cuttlefish one.
 
 ```bash
 python3 -m tools.bp2bst.android ../aosp-bp --packaging --product-dir products/kw_arm64
@@ -283,13 +283,13 @@ bst artifact checkout --deps none --directory ../android-serve unkernel/images.b
 
 The last directory then has `system.raw`, `vendor.raw` and `initrd.cpio`. With unkernel's `kernel.wasm` next to them, it can be its `KW_ANDROID_DIR`.
 
-![kw_arm64 in 22,340 BuildStream elements: 17,439 modules, 4,265 shared headers, 579 Rust crates, 31 handwritten and 26 others](docs/graphics/bst-elements-kw_arm64.png)
+![kw_arm64 in 22,554 BuildStream elements: 17,646 modules, 4,270 shared headers, 579 Rust crates, 33 handwritten and 26 others](docs/graphics/bst-elements-kw_arm64.png)
 
 How the groups depend on each other:
 
 ![From header folders, libraries and tools through generated files, C and C++, Rust and Java to APEX packages, images and the files for unkernel](docs/graphics/elements-flow-kw_arm64.png)
 
-[elements-flow-kw_arm64.html](docs/graphics/elements-flow-kw_arm64.html) is the same as an interactive page: download it and open it in a browser. It counts only what the images need, 21,967 elements.
+[elements-flow-kw_arm64.html](docs/graphics/elements-flow-kw_arm64.html) is the same as an interactive page: download it and open it in a browser. It counts only what the packages and images need, 22,177 elements.
 
 ## Comparing with Soong
 
@@ -370,8 +370,9 @@ Measured on 2026-12-28 with the APEX package `com.android.runtime` and all it ne
 - [x] Booting the phone
 - [x] A selection of Android's own tests on the phone
 - [x] Remote cache and remote execution
+- [x] An [arm64 phone](#the-arm64-phone-for-unkernel) that starts in a browser page
 
-The [plan](docs/plan.md) has the phases in detail. After the phone boots comes `kw_arm64`, an arm64 phone. Possible after that: a second output of the generator, for Bazel, and building the compilers and tools from source too.
+The [plan](docs/plan.md) has the phases in detail. The arm64 phone `kw_arm64` came after it. Possible next: a second output of the generator, for Bazel, and building the compilers and tools from source too.
 
 ## License
 
