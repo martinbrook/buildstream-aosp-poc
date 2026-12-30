@@ -25,6 +25,8 @@ class Target:
     arch_variation: str = ""
     host_cross: bool = False
     native_bridge: bool = False
+    # For the sandbox of LFI (Lightweight Fault Isolation) in a process of the device
+    lfi: bool = False
     # Whether an x86 device can also run ARM code
     runs_arm: bool = False
 
@@ -33,13 +35,19 @@ class Target:
         return self.os == "android"
 
     @property
+    def is_bionic(self) -> bool:
+        """Whether it has the C library of Android, which the sandbox of LFI doesn't."""
+        return self.is_device and not self.lfi
+
+    @property
     def variants(self) -> List[str]:
         """The variant of the architecture, and that of the processor, as far as they are given."""
         return [v for v in self.arch_variation.removeprefix(self.arch).split("_") if v]
 
     @property
     def variation(self) -> str:
-        return ("native_bridge_" if self.native_bridge else "") + (self.arch_variation or self.arch)
+        prefix = "native_bridge_" if self.native_bridge else "lfi_" if self.lfi else ""
+        return prefix + (self.arch_variation or self.arch)
 
 
 @dataclass(frozen=True)

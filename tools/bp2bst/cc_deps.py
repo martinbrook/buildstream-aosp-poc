@@ -87,16 +87,17 @@ class CcVariant:
         return "_".join(part for part in (
             self.target.os, self.image, self.target.variation, "sdk" if self.sdk else "", self.link, self.version,
             self.rust, self.std, "cfi" if self.cfi else "", f"afdo-{self.afdo}" if self.afdo else "", self.lto,
+            "lfi_stores_and_loads" if self.target.lfi else "",
             self.override, self.apex, "sabi" if self.sabi else "") if part)
 
     @property
     def has_versions(self) -> bool:
         """Whether libraries can have stubs here."""
-        return self.target.is_device and self.image not in STUBLESS_IMAGES
+        return self.target.is_device and not self.target.lfi and self.image not in STUBLESS_IMAGES
 
     @property
     def can_use_sdk(self) -> bool:
-        return self.target.is_device and not self.target.native_bridge and not self.image
+        return self.target.is_device and not self.target.native_bridge and not self.target.lfi and not self.image
 
 
 @dataclass(frozen=True)
@@ -276,7 +277,7 @@ class CcResolver:
         if minimal:
             result.append(Dep("runtime static", "libclang_rt.ubsan_minimal", "static"))
         sanitize = properties.group("sanitize")
-        full = full or not _is_public_stub(properties, variant) and not variant.version and (
+        full = full or not _is_public_stub(properties, variant) and not variant.version and not variant.target.lfi and (
             sanitize.bool("undefined") or sanitize.bool("all_undefined"))
         if full and variant.target.is_device and variant.link != "static" and module.type not in HEADER_TYPES:
             if module.type in BINARY_TYPES and properties.bool("static_executable"):
@@ -312,6 +313,9 @@ class CcResolver:
 
     def resolve(self, module: TreeModule, variant: CcVariant, dep: Dep) -> Tuple[Optional[TreeModule], CcVariant]:
         """The variant of a C or C++ module that a dependency refers to."""
+        if dep.kind == "lfi":
+            # A program that a library contains and runs in a sandbox
+            variant = replace(variant, target=replace(variant.target, lfi=True), cfi=False)
         found = self.find(dep.name, module)
         if found is None:
             return None, variant
@@ -374,7 +378,7 @@ class CcResolver:
                 value = True
             elif variant.target.is_device and module.path.startswith(tuple(settings.cfi_include_paths)):
                 value = True
-        if not settings.enable_cfi or variant.target.os == "windows" or sanitize.bool("address") \
+        if not settings.enable_cfi or variant.target.os == "windows" or variant.target.lfi or sanitize.bool("address") \
                 or sanitize.bool("fuzzer"):
             return None
         return value
@@ -415,7 +419,9 @@ class CcResolver:
 
     def _incoming_lto(self, module: TreeModule, properties: Properties, variant: CcVariant, requested: str) -> str:
         default = "lto-thin" if self._default_lto(properties, variant) else "lto-none"
-        return "" if properties.group("lto").bool("never") or requested == default else requested
+        if properties.group("lto").bool("never") or requested == default or variant.target.lfi and variant.link == "static":
+            return ""
+        return requested
 
     def _transitions_apex(self, own: Properties, theirs: Properties, dep: Dep) -> bool:
         return True
@@ -469,7 +475,7 @@ class CcResolver:
     def memtag_heap(self, module: TreeModule, properties: Properties, variant: CcVariant) -> str:
         """How a program uses memory tagging: "sync", "async" or not at all. See begin() in cc/sanitize.go."""
         sanitize, settings = properties.group("sanitize"), self.settings
-        if variant.target.arch != "arm64" or not variant.target.is_device or sanitize.bool("never"):
+        if variant.target.arch != "arm64" or not variant.target.is_device or variant.target.lfi or sanitize.bool("never"):
             return ""
         allowed = not module.path.startswith(tuple(settings.memtag_heap_exclude_paths))
         sync = allowed and module.path.startswith(tuple(settings.memtag_heap_sync_paths))
@@ -481,7 +487,7 @@ class CcResolver:
     def ubsan_runtimes(self, module: TreeModule, variant: CcVariant, static: List[Dep]) -> Tuple[bool, bool]:
         """Whether the minimal and the full runtime are needed, also by static libraries."""
         properties = self.properties(module, variant.target)
-        if bool(variant.version) or _is_public_stub(properties, variant) or module.type in CLANG_TYPES - {
+        if bool(variant.version) or variant.target.lfi or _is_public_stub(properties, variant) or module.type in CLANG_TYPES - {
                 "llvm_prebuilt_library_static", "ndk_prebuilt_static_stl"}:
             return False, False
         key = (id(module), variant)
@@ -589,7 +595,7 @@ class CcResolver:
         imported = self._imported(module, properties)
         is_static_binary = kind in BINARY_TYPES and properties.bool("static_executable") \
             and variant.target.os != "windows"
-        bionic = variant.target.is_device
+        bionic = variant.target.is_bionic
         use_sdk = self._uses_sdk(properties, variant)
 
         if kind == "cc_aconfig_library" and properties.string("mode", "production") != "force-read-only":
@@ -625,7 +631,7 @@ class CcResolver:
 
     def _add_linker_deps(self, lists: _Lists, properties: Properties, variant: CcVariant, kind: str,
                          is_static_binary: bool, use_sdk: bool):
-        bionic = variant.target.is_device
+        bionic = variant.target.is_bionic
         lists.add(properties, "whole_static", "headers", "static", "shared", "runtime")
         # These leave out no header libraries
         excluded = _Lists(lists.whole_static, lists.static, lists.shared, [], lists.runtime)
@@ -743,7 +749,7 @@ class CcResolver:
         """See cc/stl.go."""
         name = properties.string("stl", "none" if module.type in HEADER_TYPES else "")
         name = {"c++_shared": "libc++", "c++_static": "libc++_static"}.get(name, name)
-        bionic = variant.target.is_device
+        bionic = variant.target.is_bionic
         if variant.version and not use_sdk:
             name = "none"
         if name == "none":

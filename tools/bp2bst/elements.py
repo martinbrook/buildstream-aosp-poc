@@ -80,6 +80,7 @@ PROVIDED = {
         "symbol_inject")},
     **{f"{HOST_OUT}/bin/{name}": "android-tools/zip-tools.bst" for name in (
         "extract_jar_packages", "merge_zips", "package_check", "soong_zip", "split_zips", "zip2zip", "zipsync")},
+    f"{HOST_OUT}/bin/lfi-bind": "android-tools/lfi-bind.bst",
     f"{HOST_OUT}/bin/kernel_modules_builder": "android-tools/packaging-tools.bst",
     **{f"{HOST_OUT}/bin/{name}": "android-tools/licence-tools.bst" for name in ("build_license_metadata", "htmlnotice")},
     f"{HOST_OUT}/bin/textnotice": "android-tools/textnotice.bst",
@@ -135,6 +136,7 @@ OTHER_INCLUDES = {
     "external/lfi/lfi-verifier/src/arm64": ["external/lfi/lfi-verifier/src/arm64/*.instrs"],
     "external/lfi/lfi-verifier/src/x64": ["external/lfi/lfi-verifier/src/x64/*.instrs"],
     "external/mksh/src": ["external/mksh/src/*.gen"],
+    "external/strace/linux/aarch64": ["external/strace/linux/arm/*.c"],
     "external/strace/linux/x86_64": ["external/strace/linux/i386/*.c"],
     "external/swiftshader/third_party/SPIRV-Headers/include": [
         "external/swiftshader/third_party/SPIRV-Headers/include/**/*.hpp11"],
@@ -376,6 +378,9 @@ class Elements:
                 recipe.steps.append(Step(f"{command} -o {out} {action.ins[0]}", [out], action.ins))
                 self._add_options(recipe, options)
                 continue
+            if action.rule in ("lfiBind", "lfiVerify"):
+                recipe.steps.append(self._sandbox_step(module, action))
+                continue
             step = self._step(action)
             if action.rule in ("ld", "partialLd"):
                 step.command += " " + " ".join(flags.link() + flags.extra_libs)
@@ -392,6 +397,19 @@ class Elements:
         if not variant.target.is_device and build.output and not variant.target.runs_arm:
             self._install(module, properties, variant, build.output, recipe)
         return recipe
+
+    def _sandbox_step(self, module: TreeModule, action: Action) -> Step:
+        """Check the program for a sandbox of LFI, and make sources of it that start and call it."""
+        program, out = action.ins[0], action.outs[0]
+        tool = self._tool("lfi-verify" if action.rule == "lfiVerify" else "lfi-bind", module)
+        if action.rule == "lfiVerify":
+            return Step(f"{tool} {program} && touch {out}", action.outs, [program, tool])
+        directory, header = os.path.dirname(out), action.outs[-1]
+        name = action.vars["name"]
+        return Step(
+            f"{tool} -verbose -no-constructor -no-sigaltstack -embed -gen-trampolines {directory}/trampolines.S "
+            f"-gen-init {directory}/init.c -lib {name} -symbols-all {program} && mv {directory}/{name}.h {header}",
+            action.outs, [program, tool])
 
     def _install(self, module, properties: Properties, variant: CcVariant, output: str, recipe: Recipe):
         """Programs for the build machine are used by others, with their libraries."""
@@ -1269,7 +1287,8 @@ class Elements:
                  "  description = $in", "  rspfile = $out.flags", "  rspfile_content = $flags", ""]
         for language, options in recipe.flags.items():
             lines += [f"flags_{language.replace('+', 'x')} = {ninja_escape(response_escape(options))}"]
-        generated = [p for s in recipe.steps if not s.language for p in s.outs if "/gen/" in p]
+        # What is made of the linked program for a sandbox comes last instead
+        generated = [p for s in recipe.steps if not s.language for p in s.outs if "/gen/" in p and "/gen/lfi_bind_" not in p]
         generated += [p for p in recipe.texts if "/gen/" in p]
         for path, text in recipe.texts.items():
             content = printf_escape(text)

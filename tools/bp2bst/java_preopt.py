@@ -186,8 +186,9 @@ class Preopt:
 
     @functools.cached_property
     def processor(self) -> List[str]:
-        variants = self.target.variants
-        return [f"--instruction-set-variant={variants[-1] if variants else 'generic'}", "--instruction-set-features=default"]
+        # The name of the variant leaves "generic" out, so its last part can be that of the architecture instead
+        variant = self.settings.variables.get("Dex2oatTargetCpuVariantRuntime") or "generic"
+        return [f"--instruction-set-variant={variant}", "--instruction-set-features=default"]
 
 
 class BootImages(JavaModule):
