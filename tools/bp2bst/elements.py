@@ -124,11 +124,16 @@ EXTRA_NAMES = sorted(EXTRA_INCLUDES)
 OTHER_INCLUDES = {
     "external/XMP-Toolkit-SDK": ["external/XMP-Toolkit-SDK/**/*.incl_cpp"],
     "external/XMP-Toolkit-SDK/public/include": ["external/XMP-Toolkit-SDK/public/include/**/*.incl_cpp"],
+    # Only for arm
+    "external/aac/cpp/libAACdec/src": ["external/aac/cpp/libAACdec/src/arm/*.cpp"],
+    "external/aac/cpp/libFDK/src": ["external/aac/cpp/libFDK/src/arm/*.cpp"],
     "external/angle/third_party/spirv-headers/src/include": ["external/angle/third_party/spirv-headers/src/include/**/*.hpp11"],
     "external/eigen/blas": ["external/eigen/Eigen/**/*"],
     "external/eigen/lapack": ["external/eigen/Eigen/**/*"],
     "external/flac/src/libFLAC": ["external/flac/src/libFLAC/deduplication/*.c"],
     "external/libaom": ["external/libaom/**/*.asm"],
+    "external/lfi/lfi-verifier/src/arm64": ["external/lfi/lfi-verifier/src/arm64/*.instrs"],
+    "external/lfi/lfi-verifier/src/x64": ["external/lfi/lfi-verifier/src/x64/*.instrs"],
     "external/mksh/src": ["external/mksh/src/*.gen"],
     "external/strace/linux/x86_64": ["external/strace/linux/i386/*.c"],
     "external/swiftshader/third_party/SPIRV-Headers/include": [
