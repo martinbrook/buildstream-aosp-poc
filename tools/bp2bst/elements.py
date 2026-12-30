@@ -401,9 +401,11 @@ class Elements:
     def _sandbox_step(self, module: TreeModule, action: Action) -> Step:
         """Check the program for a sandbox of LFI, and make sources of it that start and call it."""
         program, out = action.ins[0], action.outs[0]
-        tool = self._tool("lfi-verify" if action.rule == "lfiVerify" else "lfi-bind", module)
-        if action.rule == "lfiVerify":
-            return Step(f"{tool} {program} && touch {out}", action.outs, [program, tool])
+        name = "lfi-verify" if action.rule == "lfiVerify" else "lfi-bind"
+        tool = self._tool(name, module)
+        if name == "lfi-verify":
+            # It finds its libraries from there
+            return Step(f"{HOST_OUT}/bin/{name} {program} && touch {out}", action.outs, [program, tool])
         directory, header = os.path.dirname(out), action.outs[-1]
         name = action.vars["name"]
         return Step(
