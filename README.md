@@ -291,6 +291,31 @@ How the groups depend on each other:
 
 [elements-flow-kw_arm64.html](docs/graphics/elements-flow-kw_arm64.html) is the same as an interactive page: download it and open it in a browser. It counts only what the packages and images need, 22,177 elements.
 
+## Building with Bazel
+
+`tools/bst2bazel` writes a [Bazel](https://bazel.build/) workspace from the same elements. Both builds have one plan: the generator stays as it is, and the elements in `elements/android-tools` are converted too. Each command of a module becomes an action of its own, which is cached and can be run elsewhere, while BuildStream does this for a module at a time.
+
+```bash
+python3 -m tools.bp2bst.android AOSP --native                                  # the elements, if not done yet
+python3 -m tools.bst2bazel.convert ../aosp-bazel android/native.bst            # or only some elements
+(cd ../aosp-bazel && bazel build //:native)
+python3 -m tools.bst2bazel.compare ../aosp-bazel android/native.bst            # after building them with BuildStream, too
+```
+
+This was tested with Bazel 9.4.0. The workspace has:
+
+- a package for each output directory, at Soong's path (`out/soong/.intermediates/...`), and a target with the name of each element in `//`
+- `aosp/`, the files of Android that are needed, as the repository `@aosp`. The commands run in there, unchanged
+- `root/`, the shell and the C library of Android's prebuilts. Together with the inputs, these are all that the sandbox has
+
+Only the headers that a file includes count as inputs of its compilation, so a change to another one doesn't compile it again.
+
+State on 2027-01-01, all for x86_64:
+
+- All native code of the phone loads: 16,771 variants with 136,145 commands, in 33 seconds. It has not been built as a whole yet.
+- 568 variants with 2,655 commands were built with both: `libbase`, `libc`, `toybox`, `libbinder`, `logd` and `aconfigd-system`, with everything they need, such as the AIDL compiler, Rust's libraries and generated protobuf code. All 2,872 files that both make are identical. BuildStream's artifacts have 220 more: lists of dependencies from `rustc`, which Bazel doesn't keep (190), copies of Android's own files (24) and `mod.rs` files that nothing reads (6).
+- Java, APEX packages and images are not converted yet, and neither are `patches` of a product, which `kw_arm64` needs.
+
 ## Comparing with Soong
 
 ```bash
@@ -371,8 +396,9 @@ Measured on 2026-12-28 with the APEX package `com.android.runtime` and all it ne
 - [x] A selection of Android's own tests on the phone
 - [x] Remote cache and remote execution
 - [x] An [arm64 phone](#the-arm64-phone-for-unkernel) that starts in a browser page
+- [ ] The same phone [with Bazel](#building-with-bazel)
 
-The [plan](docs/plan.md) has the phases in detail. The arm64 phone `kw_arm64` came after it. Possible next: a second output of the generator, for Bazel, and building the compilers and tools from source too.
+The [plan](docs/plan.md) has the phases in detail. The arm64 phone `kw_arm64` came after it. Work on [Bazel](#building-with-bazel) has started. Possible next: building the compilers and tools from source too.
 
 ## License
 
