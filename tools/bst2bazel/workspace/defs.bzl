@@ -7,10 +7,12 @@ from there, with Bazel's output directory linked in as "out". What an action lea
 # What is not below out/ in Android, but made by a command, is in this directory of the output
 OVERLAY = "overlay/"
 
+# The links in path/ are files in the sandbox, from where bash and diff don't find their libraries. So the
+# directory with the programs is the first
 _PROLOGUE = """set -e
 top=$PWD
 cd {tree}
-export PATH=$PWD/prebuilts/build-tools/path/linux-x86:$PWD/prebuilts/build-tools/linux-x86/bin LC_ALL=C TZ=UTC TMPDIR=/tmp
+export PATH=$PWD/prebuilts/build-tools/linux-x86/bin:$PWD/prebuilts/build-tools/path/linux-x86 LC_ALL=C TZ=UTC TMPDIR=/tmp
 [ -e out ] || ln -s $top/{bin}/out out
 """
 
