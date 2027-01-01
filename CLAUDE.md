@@ -20,6 +20,7 @@ python3 -m tools.bp2bst.android AOSP --checkout   # get the Android.bp files, on
 python3 -m tools.bp2bst.android AOSP --selection  # update elements/x86_64 and elements/arm64
 python3 -m tools.bp2bst.android AOSP --native     # write elements/android/native.bst, all native code of the phone
 python3 -m tools.bp2bst.android AOSP --packaging  # write packaging.bst, apexes.bst and images.bst there
+python3 -m tools.bst2bazel.convert WORKSPACE ELEMENT...   # write a Bazel workspace from elements
 python3 -m tools.compare.cli REFERENCE OURS    # compare with a Soong build
 ```
 
@@ -41,3 +42,5 @@ python3 -m tools.compare.cli REFERENCE OURS    # compare with a Soong build
 - Generated files often have their own name in them. Commands run through `in_sbox()` to have it as in Soong's sandbox (`./out/...`).
 - The generator exits with 1 when something is unsupported or missing. A few such lines are normal, see their list in the output.
 - `tools/remote/` is a remote cache and remote execution with BuildGrid. BuildStream sends `unixUID` and `unixGID`, which the scheduler has to list as known. Buildbarn was not retested for Android 17.
+- `tools/bst2bazel` reads the elements, so whatever builds a module differently belongs in `tools/bp2bst`. Bazel has to know all inputs of a command: it finds those that an element doesn't list by looking for paths in the command.
+- The inputs in Bazel's sandbox are hard links to the files in `aosp/`. Replace such a file rather than writing into it.

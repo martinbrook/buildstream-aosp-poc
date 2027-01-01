@@ -1,0 +1,11 @@
+common --registry=https://raw.githubusercontent.com/bazelbuild/bazel-central-registry/main/
+common --lockfile_mode=off
+build --incompatible_strict_action_env
+# Actions only see their inputs, and the shell and C library of Android's prebuilts in root/
+build --spawn_strategy=linux-sandbox --genrule_strategy=linux-sandbox
+build --experimental_use_hermetic_linux_sandbox
+build --nosandbox_default_allow_network
+build --sandbox_add_mount_pair=@WORKSPACE@/root/bin:/bin
+build --sandbox_add_mount_pair=@WORKSPACE@/root/lib:/lib
+build --sandbox_add_mount_pair=@WORKSPACE@/root/lib64:/lib64
+build --sandbox_add_mount_pair=@WORKSPACE@/root/usr/bin:/usr/bin
