@@ -401,9 +401,10 @@ class Converter:
                 self.hidden += len(inputs) + len(made) - listed
                 step["c"] = command.command
                 inputs += [self.source_label(p) for p in unnamed]
-                if any(p.endswith(".asm") for p in command.ins):
-                    # These include each other, also those with a command of their own
-                    inputs += [self.source_label(p) for p in files if p.endswith(".asm")]
+                # These include each other, also those with a command of their own
+                kinds = tuple({os.path.splitext(p)[1] for p in command.ins} & {".asm", ".proto"})
+                if kinds:
+                    inputs += [self.source_label(p) for p in files if p.endswith(kinds)]
                 if command.response is not None:
                     step.update(r=command.response, p=command.response_file)
                 # A tool reads what it wants of the directories that it gets
