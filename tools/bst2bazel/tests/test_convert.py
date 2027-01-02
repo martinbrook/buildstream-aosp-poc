@@ -18,7 +18,7 @@ def git(directory, *arguments):
 class ConvertTest(unittest.TestCase):
     """A library with a generated header, and a program that links it, as elements."""
 
-    FILES = {"a.c": "", "inc/a.h": "", "real/b.h": "", "link": "->real", "gone": "->nowhere", "BUILD": "x", "lost": "->lost"}
+    FILES = {"a.c": "", "inc/a.h": "", "real/b.h": "", "link": "->real", "gone": "->nowhere", "x.asm": "", "y.asm": "", "BUILD": "x", "lost": "->lost"}
     ELEMENTS = {
         "android-tools/base.bst": "kind: stack\n",
         "android/headers/d/inc.bst": "kind: import\nsources:\n- kind: aosp_tree\n  directory: aosp\n  headers: [d/inc]\n",
@@ -51,7 +51,7 @@ build {TOP}/gen/inner/t: run
 build-depends: [android-tools/base.bst, android/headers/d/inc.bst, android/modules/gen.bst, android/modules/gen/inner.bst]
 sources:
 - kind: aosp_tree
-  files: [d/a.c, d/link, d/real, d/gone, d/lost]
+  files: [d/a.c, d/x.asm, d/y.asm, d/inc/a.h, d/link, d/real, d/gone, d/lost]
 config: {{ninja-file: lib.ninja, output: {TOP}/lib}}
 """,
         "android/modules/lib.ninja": f"""
@@ -63,6 +63,12 @@ build {TOP}/lib/a.o: cc d/a.c
 
 build {TOP}/lib/lib.so: run {TOP}/lib/a.o
   cmd = out/host/linux-x86/bin/t --script={TOP}/gen/other {TOP}/lib/a.o
+
+build {TOP}/lib/x.o: run d/x.asm d/inc/a.h
+  cmd = yasm d/x.asm
+
+build {TOP}/lib/y.o: run d/y.asm
+  cmd = yasm d/y.asm
 
 build {TOP}/lib/crate.rlib: run {TOP}/gen/mod.rs
   cmd = out/host/linux-x86/bin/t {TOP}/gen/mod.rs
@@ -106,14 +112,18 @@ build {TOP}/lib/crate.rlib: run {TOP}/gen/mod.rs
 
     def test_inputs(self):
         library = self.attributes(f"{TOP}/lib")["variant"]
-        compiled, linked, crate = map(json.loads, library["steps"])
+        compiled, linked, assembled, _, crate = map(json.loads, library["steps"])
         srcs = library["srcs"]
         # The generated header is not listed by the element, and the file next to it is not needed
-        self.assertEqual({srcs[i] for i in library["included"]}, {f"//{TOP}/gen:inc/g.h", "@aosp//d:a.c", "@aosp//d:real/b.h"})
+        self.assertEqual({srcs[i] for i in library["included"]}, {
+            f"//{TOP}/gen:inc/g.h", *(f"@aosp//d:{name}" for name in ("a.c", "real/b.h", "inc/a.h", "x.asm", "y.asm"))})
         self.assertEqual([srcs[i] for i in compiled["i"]], ["@aosp//d:a.c"])
         self.assertEqual(library["headers"], ["//groups/android/headers/d/inc:files"])
         self.assertIn(f"//{TOP}/gen:other", [srcs[i] for i in linked["i"]])
         self.assertEqual(linked["m"], [0])
+        self.assertLessEqual({"@aosp//d:x.asm", "@aosp//d:y.asm"}, {srcs[i] for i in assembled["i"]})
+        self.assertEqual(assembled["h"], [0])
+        self.assertNotIn("h", linked)
         self.assertLessEqual({f"//{TOP}/gen:mod.rs", f"//{TOP}/gen:part.rs"}, {srcs[i] for i in crate["i"]})
         self.assertEqual(library["tools"], ["//out/host/linux-x86:bin/t"])
         self.assertFalse(self.converter.missing)
@@ -131,7 +141,7 @@ build {TOP}/lib/crate.rlib: run {TOP}/gen/mod.rs
 
     def test_tree(self):
         tree = os.path.join(self.root, "tree")
-        self.assertEqual(self.sources.write(tree), 6)
+        self.assertEqual(self.sources.write(tree), 8)
         self.assertEqual(os.readlink(os.path.join(tree, "d/link")), "real")
         self.assertFalse(os.path.exists(os.path.join(tree, "d/BUILD")))
         self.assertEqual(self.sources.write(tree), 0)

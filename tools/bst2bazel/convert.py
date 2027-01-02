@@ -366,6 +366,9 @@ class Converter:
                     made.append(path)
                 elif path in in_files:
                     inputs.append(self.source_label(path))
+                    if not command.language and path.endswith(".h"):
+                        # It can include the headers next to it
+                        headers = headers + [group_of[d] for d in parents(path) if d in group_of][:1]
                 elif path.startswith("out/") or path in self._elsewhere:
                     found = self._find(path, names, element)
                     if found:
@@ -394,6 +397,9 @@ class Converter:
                 self.hidden += len(inputs) + len(made) - listed
                 step["c"] = command.command
                 inputs += [self.source_label(p) for p in unnamed]
+                if any(p.endswith(".asm") for p in command.ins):
+                    # These include each other, also those with a command of their own
+                    inputs += [self.source_label(p) for p in files if p.endswith(".asm")]
                 if command.response is not None:
                     step.update(r=command.response, p=command.response_file)
                 # A tool reads what it wants of the directories that it gets
