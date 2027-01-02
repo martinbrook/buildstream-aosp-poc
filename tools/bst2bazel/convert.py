@@ -291,6 +291,8 @@ class Converter:
         for variable, value in element.variables.items():
             text = text.replace("%{" + variable + "}", value)
         text = re.sub(r"(?<![\w.])/tools/", "$aosp/tools/", text.replace("%{install-root}", "$install"))
+        # With --config=fast the inputs are links to files that can't be changed
+        text = text.replace("cp -a /aosp/", "cp -aL /aosp/")
         search = element.environment.get("PATH", "")
         needed = self.needs(element.name)
         # Outputs have to be below the package, so these targets are not in tools/
