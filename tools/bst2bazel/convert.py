@@ -29,7 +29,9 @@ from tools.bst2bazel.sources import Sources, place as place_file
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = "android-tools/"
-COMPILER = ("android-tools/base.bst", "android-tools/clang.bst", "android-tools/host-sysroot.bst")
+# What compilations need. All others are only for commands that are not compilations
+COMPILER = ("android-tools/base.bst", "android-tools/clang.bst", "android-tools/host-sysroot.bst",
+            "android-tools/flex-headers.bst", "android-tools/llvm-headers.bst")
 CLANG = os.path.dirname(next(p for p in PROVIDED if p.endswith("/lib/libclang.so")))[:-len("/lib")] + "/bin"
 HOST_OUT = "out/host/linux-x86"
 OVERLAY = "overlay/"
