@@ -308,6 +308,8 @@ This was tested with Bazel 9.4.0. The workspace has:
 - `aosp/`, the files of Android that are needed, as the repository `@aosp`. The commands run in there, unchanged
 - `root/`, the shell and the C library of Android's prebuilts. Together with the inputs, these are all that the sandbox has
 
+The sandbox takes much of the time, so there is a cheaper one: `bazel build --config=fast`. It still gives a command only links to its inputs, but the command could read other files of the computer.
+
 Only the headers that a file includes count as inputs of its compilation, so a change to another one doesn't compile it again.
 
 State on 2027-01-01, all for x86_64:

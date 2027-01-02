@@ -9,3 +9,6 @@ build --sandbox_add_mount_pair=@WORKSPACE@/root/bin:/bin
 build --sandbox_add_mount_pair=@WORKSPACE@/root/lib:/lib
 build --sandbox_add_mount_pair=@WORKSPACE@/root/lib64:/lib64
 build --sandbox_add_mount_pair=@WORKSPACE@/root/usr/bin:/usr/bin
+# --config=fast: links instead of hard links in the sandbox, and its directories are used again. Less strict, as
+# commands can read the rest of the computer
+build:fast --noexperimental_use_hermetic_linux_sandbox

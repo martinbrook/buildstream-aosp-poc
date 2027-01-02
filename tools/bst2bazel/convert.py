@@ -505,8 +505,10 @@ def write_root(converter: Converter, root: str, tree: str):
     # The shell looks for its own libraries next to it, and in lib64 one directory above
     for name in os.listdir(os.path.join(tools, "lib64")):
         copy(os.path.join(tools, "lib64", name), os.path.join(root, "lib64", name))
-    for name, program in (("bin/bash", "bash"), ("bin/sh", "bash"), ("usr/bin/env", "toybox")):
-        copy(os.path.join(tools, "bin", program), os.path.join(root, name))
+    for name, program in (("bash", "bash"), ("sh", "bash"), ("env", "toybox")):
+        # Both have all, as /bin is a link to /usr/bin on many systems
+        for directory in ("bin", "usr/bin"):
+            copy(os.path.join(tools, "bin", program), os.path.join(root, directory, name))
 
 
 def copy(source: str, target: str):
